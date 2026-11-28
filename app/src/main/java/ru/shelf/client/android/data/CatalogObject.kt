@@ -99,12 +99,13 @@ val mockCatalogObjects = listOf(
         id = "1",
         category = mockCategory[0],
         title = "1984",
-        rating = 8.8f,
+        rating = 8.9f,
         ratingsCount = 1420,
         reviewsCount = 310,
         status = mockCategory[0].listAvailableStatus[1],
         progress = 44,
-        limitProgress = 96
+        limitProgress = 96,
+        myRating = 8
     ),
     CatalogObject(
         id = "2",
@@ -115,7 +116,8 @@ val mockCatalogObjects = listOf(
         reviewsCount = 450,
         status = mockCategory[1].listAvailableStatus[1],
         progress = 23,
-        limitProgress = 143
+        limitProgress = 143,
+        myRating = 8
     ),
     CatalogObject(
         id = "3",
@@ -126,7 +128,8 @@ val mockCatalogObjects = listOf(
         reviewsCount = 120,
         status = mockCategory[2].listAvailableStatus[0],
         progress = 0,
-        limitProgress = 42
+        limitProgress = 42,
+        myRating = 8
     ),
     CatalogObject(
         id = "4",
@@ -137,7 +140,8 @@ val mockCatalogObjects = listOf(
         reviewsCount = 890,
         status = mockCategory[3].listAvailableStatus[2],
         progress = 7,
-        limitProgress = 7
+        limitProgress = 7,
+        myRating = 8
     ),
     CatalogObject(
         id = "5",
@@ -148,7 +152,8 @@ val mockCatalogObjects = listOf(
         reviewsCount = 1100,
         status = mockCategory[4].listAvailableStatus[0],
         progress = 0,
-        limitProgress = 9
+        limitProgress = 9,
+        myRating = 8
     ),
     CatalogObject(
         id = "6",
@@ -159,7 +164,8 @@ val mockCatalogObjects = listOf(
         reviewsCount = 280,
         status = mockCategory[0].listAvailableStatus[0],
         progress = 0,
-        limitProgress = 100
+        limitProgress = 100,
+        myRating = 8
     ),
     CatalogObject(
         id = "7",
@@ -170,7 +176,8 @@ val mockCatalogObjects = listOf(
         reviewsCount = 190,
         status = mockCategory[0].listAvailableStatus[0],
         progress = 0,
-        limitProgress = 100
+        limitProgress = 100,
+        myRating = 8
     ),
     CatalogObject(
         id = "8",
@@ -178,7 +185,8 @@ val mockCatalogObjects = listOf(
         title = "Геральт из Ривии",
         rating = null,
         ratingsCount = 0,
-        reviewsCount = 0
+        reviewsCount = 0,
+        myRating = 8
     ),
     CatalogObject(
         id = "9",
@@ -189,7 +197,8 @@ val mockCatalogObjects = listOf(
         reviewsCount = 240,
         status = mockCategory[0].listAvailableStatus[0],
         progress = 0,
-        limitProgress = 100
+        limitProgress = 100,
+        myRating = 8
     ),
     CatalogObject(
         id = "10",
@@ -200,7 +209,8 @@ val mockCatalogObjects = listOf(
         reviewsCount = 380,
         status = mockCategory[0].listAvailableStatus[0],
         progress = 0,
-        limitProgress = 100
+        limitProgress = 100,
+        myRating = 8
     ),
     CatalogObject(
         id = "11",
@@ -211,7 +221,8 @@ val mockCatalogObjects = listOf(
         reviewsCount = 420,
         status = mockCategory[1].listAvailableStatus[0],
         progress = 0,
-        limitProgress = 100
+        limitProgress = 100,
+        myRating = 8
     ),
     CatalogObject(
         id = "12",
@@ -222,7 +233,8 @@ val mockCatalogObjects = listOf(
         reviewsCount = 920,
         status = mockCategory[1].listAvailableStatus[0],
         progress = 0,
-        limitProgress = 100
+        limitProgress = 100,
+        myRating = 8
     ),
     CatalogObject(
         id = "13",
@@ -233,7 +245,8 @@ val mockCatalogObjects = listOf(
         reviewsCount = 480,
         status = mockCategory[3].listAvailableStatus[0],
         progress = 0,
-        limitProgress = 100
+        limitProgress = 100,
+        myRating = 8
     ),
     CatalogObject(
         id = "14",
@@ -244,6 +257,7 @@ val mockCatalogObjects = listOf(
         reviewsCount = 290,
         status = mockCategory[2].listAvailableStatus[0],
         progress = 0,
-        limitProgress = 100
+        limitProgress = 100,
+        myRating = 8
     )
 )

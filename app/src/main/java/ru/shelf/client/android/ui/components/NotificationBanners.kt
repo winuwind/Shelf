@@ -44,10 +44,13 @@ fun NotificationBanner(
     message: String,
     typeError: BannerType = BannerType.Failed
 ) {
+
     Card(
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = if (typeError == BannerType.Blocked) Color(0xFFFFE8DA) else Color(0xFFFFF8F4)),
-        border = BorderStroke(1.dp, Color(0xFFEEDFD6)),
+        colors = CardDefaults.cardColors(containerColor = if (typeError == BannerType.Blocked) Color(0xFFFFE8DA) else (if (typeError ==
+                BannerType.Success) Color(0xFFEDF4EA) else Color(0xFFF9E1E1))),
+        border = BorderStroke(1.dp, color = if (typeError == BannerType.Blocked) Color(0xFFFFE8DA) else (if (typeError ==
+            BannerType.Success) Color(0xFFDEE3D0) else Color(0xFFFAADAD)) ),
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp, vertical = 6.dp)
@@ -62,16 +65,16 @@ fun NotificationBanner(
                 Icon(
                     painter = painterResource(id = R.drawable.check),
                     contentDescription = null,
-                    tint = Color(0xFFC87A58),
+                    tint = Color.Unspecified,
                     modifier = Modifier.size(18.dp)
                 )
-                color = Color(0xFF352A26)
+                color = Color(0xFF487154)
             }
             else if (typeError == BannerType.Blocked){
                 Icon(
                     painter = painterResource(id = R.drawable.collection_access_settings),
                     contentDescription = null,
-                    tint = Color(0xFFC87A58),
+                    tint = Color.Unspecified,
                     modifier = Modifier.size(18.dp)
                 )
                 color = Color(0xFFA54E32)
@@ -173,3 +176,12 @@ fun Preview_Banner_SendMessageFailed() {
         NotificationBanner(message = BannerErrorType.MESSAGING_BLOCKED.message, typeError = BannerType.Blocked)
     }
 }
+
+@Preview(name = "8. Успех", showBackground = true)
+@Composable
+fun Preview_Banner_Success() {
+    ShelfTheme {
+        NotificationBanner(message = "Успех", typeError = BannerType.Success)
+    }
+}
+

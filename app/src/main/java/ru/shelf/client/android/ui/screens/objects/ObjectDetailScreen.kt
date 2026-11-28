@@ -17,18 +17,23 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ru.shelf.client.android.R
 import ru.shelf.client.android.data.ApplicationStatus
+import ru.shelf.client.android.data.CURRENT_USER_ID
 import ru.shelf.client.android.data.CatalogObject
 import ru.shelf.client.android.data.Rating
 import ru.shelf.client.android.data.Review
@@ -65,12 +70,17 @@ fun ObjectDetailScreen(
         reviews = uiState.reviews,
         ratings = uiState.ratings,
         bannerNotification = uiState.bannerNotification,
+        typeBanner = uiState.bannerType,
         isAddCollectionDialogShown = uiState.isAddCollectionDialogShown,
         isRateDialogShown = uiState.isRateDialogShown,
         isUpdateStatusShown = uiState.isStatusChangeShown,
         isDialogRemoveStatusShown = uiState.isStatusRemoveDialogShown,
+        isDialogRemoveRatingShown = uiState.isRatingRemoveDialogShown,
+        isDialogRemoveReviewShown = uiState.isRatingRemoveReviewShown,
         isUpdateProgressShown = uiState.isProgressChangeShown,
         isAddReviewDialogShown = uiState.isAddReviewDialogShown,
+        isEditReviewDialogShown = uiState.isEditReviewDialogShown,
+        isMyReviewExist = uiState.myReviewExist,
         selectedRatingInDialog = uiState.selectedRatingInDialog,
         draftReviewText = uiState.draftReviewText,
         userCollections = uiState.userCollections,
@@ -80,21 +90,30 @@ fun ObjectDetailScreen(
         onStatusToggle = { viewModel.toggleUserStatus(it) },
         onSetStatus = { viewModel.onSetStatus(it) },
         onRemoveStatusDialog = { viewModel.onRemoveStatusDialog() },
+        onDismissRemoveStatusDialog = { viewModel.onDismissRemoveStatusDialog() },
         onProgressUpdate = { viewModel.onUpdateProgress() },
         onDismissProgressUpdate = { viewModel.onUpdateProgressDismiss() },
         onSetProgress = { viewModel.setUserProgress(it) },
         onRatingClick = { viewModel.openRateDialog() },
         onRemoveRatingClick = { viewModel.removeRating() },
         onAddCollectionClick = { viewModel.openCollectionDialog() },
-        onAddReviewClick = { viewModel.openReviewDialog() },
+        onAddReviewClick = { viewModel.openAddReviewDialog() },
+        onEditReviewClick = { viewModel.openEditReviewDialog() },
+        onRemoveReview = { viewModel.removeReview() },
+        onRemoveReviewClick = { viewModel.onRemoveReviewDialog() },
         onDismissBanner = { viewModel.dismissBanner() },
         onDismissCollectionDialog = { viewModel.closeCollectionDialog() },
         onDismissRateDialog = { viewModel.closeRateDialog() },
-        onDismissReviewDialog = { viewModel.closeReviewDialog() },
+        onDismissAddReviewDialog = { viewModel.closeAddReviewDialog() },
+        onDismissEditReviewDialog = { viewModel.closeEditReviewDialog() },
+        onDismissRemoveReviewDialog = { viewModel.onDismissRemoveReviewDialog() },
         onSelectRatingInDialog = { viewModel.selectRatingInDialog(it) },
         onConfirmRating = { viewModel.confirmRating() },
+        onResetRating = { viewModel.resetRating() },
+        onDismissRemoveRatingDialog = { viewModel.dismissRatingRemove() },
         onDraftReviewTextChange = { viewModel.onDraftReviewTextChange(it) },
-        onConfirmReview = { viewModel.confirmAddReview() },
+        onConfirmAddReview = { viewModel.confirmAddReview() },
+        onConfirmEditReview = { viewModel.confirmEditReview() },
         onToggleCollectionSelection = { viewModel.toggleCollectionSelection(it) },
         onConfirmCollectionSelection = { viewModel.confirmCollectionSelection() },
         onNumberException = { viewModel.onNumberException() }
@@ -112,12 +131,17 @@ fun ObjectDetailContent(
     reviews: List<Review>,
     ratings: List<Rating>,
     bannerNotification: String?,
+    typeBanner: BannerType?,
     isAddCollectionDialogShown: Boolean,
     isRateDialogShown: Boolean,
     isUpdateStatusShown: Boolean,
     isDialogRemoveStatusShown: Boolean,
+    isDialogRemoveRatingShown: Boolean,
+    isDialogRemoveReviewShown: Boolean,
     isUpdateProgressShown: Boolean,
     isAddReviewDialogShown: Boolean,
+    isEditReviewDialogShown: Boolean,
+    isMyReviewExist: Boolean,
     selectedRatingInDialog: Int,
     draftReviewText: String,
     userCollections: List<UserCollectionSelection>,
@@ -127,6 +151,7 @@ fun ObjectDetailContent(
     onStatusToggle: (String) -> Unit,
     onSetStatus: (String?) -> Unit,
     onRemoveStatusDialog: () -> Unit,
+    onDismissRemoveStatusDialog: () -> Unit,
     onProgressUpdate: () -> Unit,
     onDismissProgressUpdate: () -> Unit,
     onSetProgress: (Int) -> Unit,
@@ -134,14 +159,22 @@ fun ObjectDetailContent(
     onRemoveRatingClick: () -> Unit,
     onAddCollectionClick: () -> Unit,
     onAddReviewClick: () -> Unit,
+    onEditReviewClick: () -> Unit,
+    onRemoveReviewClick: () -> Unit,
+    onRemoveReview: () -> Unit,
     onDismissBanner: () -> Unit,
     onDismissCollectionDialog: () -> Unit,
     onDismissRateDialog: () -> Unit,
-    onDismissReviewDialog: () -> Unit,
+    onDismissAddReviewDialog: () -> Unit,
+    onDismissEditReviewDialog: () -> Unit,
+    onDismissRemoveReviewDialog: () -> Unit,
     onSelectRatingInDialog: (Int) -> Unit,
     onConfirmRating: () -> Unit,
+    onResetRating: () -> Unit,
+    onDismissRemoveRatingDialog: () -> Unit,
     onDraftReviewTextChange: (String) -> Unit,
-    onConfirmReview: () -> Unit,
+    onConfirmAddReview: () -> Unit,
+    onConfirmEditReview: () -> Unit,
     onToggleCollectionSelection: (String) -> Unit,
     onConfirmCollectionSelection: () -> Unit,
     onNumberException: () -> Unit
@@ -155,23 +188,50 @@ fun ObjectDetailContent(
             onToggleCollection = onToggleCollectionSelection,
             onConfirm = onConfirmCollectionSelection
         )
-    }
-
-    if (isRateDialogShown) {
+    } else if (isRateDialogShown) {
         RateObjectDialog(
             selectedRating = selectedRatingInDialog,
             onSelectRating = onSelectRatingInDialog,
             onDismiss = onDismissRateDialog,
             onConfirm = onConfirmRating
         )
-    }
-
-    if (isAddReviewDialogShown) {
+    } else if (isAddReviewDialogShown) {
         AddReviewDialog(
             reviewText = draftReviewText,
             onReviewTextChange = onDraftReviewTextChange,
-            onDismiss = onDismissReviewDialog,
-            onConfirm = onConfirmReview
+            onDismiss = onDismissAddReviewDialog,
+            onConfirm = onConfirmAddReview,
+            isEdit = false
+        )
+    }
+    else if (isEditReviewDialogShown) {
+        AddReviewDialog(
+            reviewText = draftReviewText,
+            onReviewTextChange = onDraftReviewTextChange,
+            onDismiss = onDismissEditReviewDialog,
+            onConfirm = onConfirmEditReview,
+            isEdit = true
+        )
+    } else if (isDialogRemoveStatusShown) {
+        RemoveDialog(
+            title = "Убрать статус",
+            description = "Статус будет удалён. Сохранённый прогресс останется.",
+            onConfirm = { onSetStatus(null) },
+            onDismiss = onDismissRemoveStatusDialog
+        )
+    } else if (isDialogRemoveRatingShown) {
+        RemoveDialog(
+            title = "Удалить оценку",
+            description = "Ваша оценка будет удалена из всех коллекций и больше не будет учитываться в средней оценке этого объекта.",
+            onConfirm = onResetRating,
+            onDismiss = onDismissRemoveRatingDialog
+        )
+    } else if (isDialogRemoveReviewShown) {
+        RemoveDialog(
+            title = "Удалить отзыв",
+            description = "Ваш отзыв на \"${catalogObject.title}\" будет удален.",
+            onConfirm = onRemoveReview,
+            onDismiss = onDismissRemoveReviewDialog
         )
     }
 
@@ -214,7 +274,7 @@ fun ObjectDetailContent(
 
         FloatingNotificationBannerHost(
             message = activeBanner,
-            typeError = BannerType.Success,
+            typeError = typeBanner ?: BannerType.Success,
             onDismiss = {
                 activeBanner = null
                 onDismissBanner()
@@ -453,8 +513,8 @@ fun ObjectDetailContent(
 
                             if (userRating != null) {
                                 Button(
-                                    modifier = Modifier.fillMaxSize(),
-                                    shape = RoundedCornerShape(16.dp),
+                                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                                    shape = RoundedCornerShape(14.dp),
                                     onClick = onRatingClick,
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = Color(
@@ -471,8 +531,8 @@ fun ObjectDetailContent(
                                 }
 
                                 Button(
-                                    modifier = Modifier.fillMaxSize(),
-                                    shape = RoundedCornerShape(16.dp),
+                                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                                    shape = RoundedCornerShape(14.dp),
                                     onClick = onRemoveRatingClick,
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = Color(
@@ -492,7 +552,7 @@ fun ObjectDetailContent(
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .height(50.dp),
-                                    shape = RoundedCornerShape(12.dp),
+                                    shape = RoundedCornerShape(14.dp),
                                     onClick = onRatingClick,
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = Color(
@@ -587,7 +647,7 @@ fun ObjectDetailContent(
                                         modifier = Modifier
                                             .fillMaxSize()
                                             .height(50.dp),
-                                        shape = RoundedCornerShape(12.dp),
+                                        shape = RoundedCornerShape(14.dp),
                                         onClick = { onSetStatus(userStatus) },
                                         colors = ButtonDefaults.buttonColors(
                                             containerColor = Color(
@@ -596,7 +656,7 @@ fun ObjectDetailContent(
                                         )
                                     ) {
                                         Text(
-                                            "Изменить статус",
+                                            "Сохранить статус",
                                             color = Color(0xFFA54E32),
                                             fontSize = 14.sp,
                                             fontWeight = FontWeight.SemiBold
@@ -607,7 +667,7 @@ fun ObjectDetailContent(
                                         modifier = Modifier
                                             .fillMaxSize()
                                             .height(50.dp),
-                                        shape = RoundedCornerShape(12.dp),
+                                        shape = RoundedCornerShape(14.dp),
                                         onClick = onRemoveStatusDialog,
                                         colors = ButtonDefaults.buttonColors(
                                             containerColor = Color(
@@ -617,6 +677,26 @@ fun ObjectDetailContent(
                                     ) {
                                         Text(
                                             "Убрать статус",
+                                            color = Color(0xFFA54E32),
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+
+                                    Button(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .height(50.dp),
+                                        shape = RoundedCornerShape(14.dp),
+                                        onClick = onDismissStatusUpdate,
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = Color(
+                                                0xFFFFE8DA
+                                            )
+                                        )
+                                    ) {
+                                        Text(
+                                            "Отмена",
                                             color = Color(0xFFA54E32),
                                             fontSize = 14.sp,
                                             fontWeight = FontWeight.SemiBold
@@ -659,7 +739,7 @@ fun ObjectDetailContent(
                                             modifier = Modifier
                                                 .fillMaxSize()
                                                 .height(50.dp),
-                                            shape = RoundedCornerShape(12.dp),
+                                            shape = RoundedCornerShape(14.dp),
                                             onClick = onStatusUpdate,
                                             colors = ButtonDefaults.buttonColors(
                                                 containerColor = Color(
@@ -679,7 +759,7 @@ fun ObjectDetailContent(
                                             modifier = Modifier
                                                 .fillMaxSize()
                                                 .height(50.dp),
-                                            shape = RoundedCornerShape(12.dp),
+                                            shape = RoundedCornerShape(14.dp),
                                             onClick = onRemoveStatusDialog,
                                             colors = ButtonDefaults.buttonColors(
                                                 containerColor = Color(
@@ -730,7 +810,7 @@ fun ObjectDetailContent(
                                             modifier = Modifier
                                                 .fillMaxSize()
                                                 .height(50.dp),
-                                            shape = RoundedCornerShape(12.dp),
+                                            shape = RoundedCornerShape(14.dp),
                                             onClick = onStatusUpdate,
                                             colors = ButtonDefaults.buttonColors(
                                                 containerColor = Color(
@@ -781,7 +861,7 @@ fun ObjectDetailContent(
                                 )
                                 {
                                     Text(
-                                        "$userProgress из ${catalogObject.limitProgress} ${catalogObject.category.unitProgress}",
+                                        "${userProgress ?: 0} из ${catalogObject.limitProgress} ${catalogObject.category.unitProgress}",
                                         fontSize = 15.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = Color(0xFF352A26)
@@ -810,7 +890,7 @@ fun ObjectDetailContent(
                                     drawStopIndicator = {}
                                 )
 
-                                if(isUpdateProgressShown){
+                                if (isUpdateProgressShown) {
                                     Text(
                                         "Установите прогресс",
                                         fontSize = 20.sp,
@@ -818,8 +898,17 @@ fun ObjectDetailContent(
                                         color = Color(0xFF352A26)
                                     )
                                     var chosen by rememberSaveable { mutableStateOf(false) }
-                                    var progressPercent by rememberSaveable { mutableStateOf(((userProgress ?: 0) * 100  / (catalogObject.limitProgress ?: 100))) }
-                                    var progress by rememberSaveable{ mutableStateOf(userProgress ?: 0) }
+                                    var progressPercent by rememberSaveable {
+                                        mutableStateOf(
+                                            ((userProgress
+                                                ?: 0) * 100 / (catalogObject.limitProgress ?: 100))
+                                        )
+                                    }
+                                    var progress by rememberSaveable {
+                                        mutableStateOf(
+                                            userProgress ?: 0
+                                        )
+                                    }
 
                                     var line by rememberSaveable { mutableStateOf(if (chosen) progressPercent.toString() else progress.toString()) }
 
@@ -828,20 +917,21 @@ fun ObjectDetailContent(
                                         modifier = Modifier
                                             .fillMaxWidth(),
 
-                                    ){
+                                        ) {
                                         Button(
                                             modifier = Modifier
                                                 .weight(1f),
-                                            shape = RoundedCornerShape(12.dp),
+                                            shape = RoundedCornerShape(14.dp),
                                             onClick = {
-                                                if(chosen)
-                                                {
+                                                if (chosen) {
                                                     chosen = false
                                                     line = progress.toString()
                                                 }
                                             },
                                             colors = ButtonDefaults.buttonColors(
-                                                containerColor = if (chosen) Color.White else Color (0xFFFFE8DA)
+                                                containerColor = if (chosen) Color.White else Color(
+                                                    0xFFFFE8DA
+                                                )
                                             )
                                         ) {
                                             Text(
@@ -854,15 +944,17 @@ fun ObjectDetailContent(
                                         Button(
                                             modifier = Modifier
                                                 .weight(1f),
-                                            shape = RoundedCornerShape(12.dp),
+                                            shape = RoundedCornerShape(14.dp),
                                             onClick = {
-                                                if(!chosen){
+                                                if (!chosen) {
                                                     line = progressPercent.toString()
                                                     chosen = true
                                                 }
                                             },
                                             colors = ButtonDefaults.buttonColors(
-                                                containerColor = if (!chosen) Color.White else Color (0xFFFFE8DA)
+                                                containerColor = if (!chosen) Color.White else Color(
+                                                    0xFFFFE8DA
+                                                )
                                             )
                                         ) {
                                             Text(
@@ -892,8 +984,8 @@ fun ObjectDetailContent(
                                         value = line,
                                         onValueChange = {
                                             try {
-                                                var x = if(it.isNotEmpty()) it.toInt() else 0
-                                                
+                                                var x = if (it.isNotEmpty()) it.toInt() else 0
+
                                                 if (chosen) {
                                                     progressPercent = x
                                                     progress = (catalogObject.limitProgress
@@ -901,13 +993,13 @@ fun ObjectDetailContent(
                                                 } else {
                                                     progress = x
                                                     progressPercent = (progress
-                                                         * 100 / (catalogObject.limitProgress
+                                                            * 100 / (catalogObject.limitProgress
                                                         ?: 100))
                                                 }
 
-                                                if(progress > (catalogObject.limitProgress
+                                                if (progress > (catalogObject.limitProgress
                                                         ?: 100) || progress < 0 || progressPercent > 100 || progressPercent < 0
-                                                ){
+                                                ) {
                                                     x = line.toInt()
                                                     if (chosen) {
                                                         progressPercent = x
@@ -919,18 +1011,21 @@ fun ObjectDetailContent(
                                                                 * 100 / (catalogObject.limitProgress
                                                             ?: 100))
                                                     }
-                                                }
-                                                else{
+                                                } else {
                                                     line = it
                                                 }
-                                            }
-                                            catch (_: NumberFormatException){
-                                                if(it.isNotEmpty()){
+                                            } catch (_: NumberFormatException) {
+                                                if (it.isNotEmpty()) {
                                                     onNumberException()
                                                 }
                                             }
                                         },
-                                        placeholder = { Text("Введите число от 0 до ${if(chosen) 100 else catalogObject.limitProgress ?: 100}", color = Color(0xFF84736B)) },
+                                        placeholder = {
+                                            Text(
+                                                "Введите число от 0 до ${if (chosen) 100 else catalogObject.limitProgress ?: 100}",
+                                                color = Color(0xFF84736B)
+                                            )
+                                        },
                                         textStyle = inputTextStyle,
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -951,7 +1046,7 @@ fun ObjectDetailContent(
                                         modifier = Modifier
                                             .fillMaxSize()
                                             .height(50.dp),
-                                        shape = RoundedCornerShape(12.dp),
+                                        shape = RoundedCornerShape(14.dp),
                                         onClick = { onSetProgress(progress) },
                                         colors = ButtonDefaults.buttonColors(
                                             containerColor = Color(
@@ -971,7 +1066,7 @@ fun ObjectDetailContent(
                                         modifier = Modifier
                                             .fillMaxSize()
                                             .height(50.dp),
-                                        shape = RoundedCornerShape(12.dp),
+                                        shape = RoundedCornerShape(14.dp),
                                         onClick = onDismissProgressUpdate,
                                         colors = ButtonDefaults.buttonColors(
                                             containerColor = Color(
@@ -986,13 +1081,12 @@ fun ObjectDetailContent(
                                             fontWeight = FontWeight.SemiBold
                                         )
                                     }
-                                }
-                                else{
+                                } else {
                                     Button(
                                         modifier = Modifier
                                             .fillMaxSize()
                                             .height(50.dp),
-                                        shape = RoundedCornerShape(12.dp),
+                                        shape = RoundedCornerShape(14.dp),
                                         onClick = onProgressUpdate,
                                         colors = ButtonDefaults.buttonColors(
                                             containerColor = Color(
@@ -1035,25 +1129,76 @@ fun ObjectDetailContent(
                 }
             }
 
-            item {
-                Button(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp),
-                    onClick = onAddReviewClick,
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(
-                            0xFFDE6B3B
-                        )
-                    )
-                ) {
-                    Text(
-                        text = "Написать отзыв",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White
-                    )
+            if(isAuthorized){
+                item {
+                    if(isMyReviewExist){
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .height(50.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                onClick = onEditReviewClick,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(
+                                        0xFFFFE8DA
+                                    )
+                                )
+                            ) {
+                                Text(
+                                    "Редактировать отзыв",
+                                    color = Color(0xFFA54E32),
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+
+                            Button(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .height(50.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                onClick = onRemoveReviewClick,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(
+                                        0xFFFFE8DA
+                                    )
+                                )
+                            ) {
+                                Text(
+                                    "Удалить отзыв",
+                                    color = Color(0xFFA54E32),
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
+                    else{
+                        Button(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(50.dp),
+                            onClick = onAddReviewClick,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(
+                                    0xFFDE6B3B
+                                )
+                            )
+                        ) {
+                            Text(
+                                text = "Написать отзыв",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.White
+                            )
+                        }
+                    }
                 }
             }
 
@@ -1138,8 +1283,8 @@ fun RatingCard(
             )
 
             Text(
-                "${rating.rating}/10",
-                fontSize = 22.sp,
+                "${rating.rating} / 10",
+                fontSize = 24.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = Color(0xFF352A26)
             )
@@ -1182,12 +1327,32 @@ fun ReviewCard(
                             .size(34.dp)
                     )
 
-                    Text(
-                        text = review.authorName,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFFA54E32)
-                    )
+                    Column(
+                        modifier = Modifier
+                            ,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Text(
+                            text = review.authorName,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFFA54E32),
+                            modifier = Modifier.customUnderline(
+                                color = Color(0xFFA54E32),
+                                thickness = if(review.id == CURRENT_USER_ID) 2.dp else 1.dp,
+                                paddingBottom = 0.dp
+                            )
+                        )
+
+                        if(review.id == CURRENT_USER_ID){
+                            Text(
+                                text = "Ваш отзыв",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Normal,
+                                color = Color(0xFF84736B)
+                            )
+                        }
+                    }
                 }
 
                 if (review.rating != null) {
@@ -1230,6 +1395,22 @@ fun ReviewCard(
             }
         }
     }
+}
+
+fun Modifier.customUnderline(
+    color: Color,
+    thickness: Dp = 2.dp,
+    paddingBottom: Dp = 4.dp
+): Modifier = this.drawBehind {
+    val strokeWidth = thickness.toPx()
+    val y = size.height + paddingBottom.toPx()
+
+    drawLine(
+        color = color,
+        start = Offset(0f, y),
+        end = Offset(size.width, y),
+        strokeWidth = strokeWidth
+    )
 }
 
 @Composable
@@ -1281,7 +1462,7 @@ fun AddCollectionDialog(
                 Button(
                     onClick = onConfirm,
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFA6541F)),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("Готово", color = Color.White)
@@ -1300,76 +1481,253 @@ fun RateObjectDialog(
 ) {
     Dialog(onDismissRequest = onDismiss) {
         Card(
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF9F5))
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp),
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF9F5)),
+            border = BorderStroke(width = 1.dp, color = Color(0xFFEEDFD6)),
         ) {
             Column(
-                modifier = Modifier.padding(20.dp),
+                modifier = Modifier.padding(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = "Оцените произведение",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
+                    text = "Ваша новая оценка",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.SemiBold,
                     color = Color(0xFF352A26)
                 )
-                Spacer(modifier = Modifier.height(16.dp))
-                Text(
-                    text = "$selectedRating / 10",
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFFA6541F)
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly
+                Spacer(modifier = Modifier.height(20.dp))
+
+                LazyRow(
+                    modifier = Modifier,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    (1..5).forEach { i ->
-                        FilledTonalButton(
-                            onClick = { onSelectRating(i) },
-                            colors = ButtonDefaults.filledTonalButtonColors(
-                                containerColor = if (selectedRating == i) Color(0xFFA6541F) else Color(
-                                    0xFFFDECE5
+                    items((0..5).toList()) { i ->
+                        Column(
+                            modifier = Modifier,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Card(
+                                modifier = Modifier
+                                    .size(52.dp)
+                                    .clickable(onClick = { onSelectRating(i) }),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = if (selectedRating == i) Color(0xFFDE6B3B) else Color.White
+                                ),
+                                border = BorderStroke(
+                                    width = 1.dp,
+                                    color = if (selectedRating == i) Color(0xFFDE6B3B) else Color(
+                                        0xFFEEDFD6
+                                    )
                                 )
                             )
-                        ) {
-                            Text(
-                                "$i",
-                                color = if (selectedRating == i) Color.White else Color(0xFF352A26)
-                            )
+                            {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize(),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        "$i",
+                                        fontSize = 18.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (selectedRating == i) Color.White else Color(
+                                            0xFF352A26
+                                        )
+                                    )
+                                }
+                            }
+
+                            if (i != 5) {
+                                Card(
+                                    modifier = Modifier
+                                        .size(52.dp)
+                                        .clickable(onClick = { onSelectRating(i + 6) }),
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = if (selectedRating == i + 6) Color(
+                                            0xFFDE6B3B
+                                        ) else Color.White
+                                    ),
+                                    border = BorderStroke(
+                                        width = 1.dp,
+                                        color = if (selectedRating == i + 6) Color(0xFFDE6B3B) else Color(
+                                            0xFFEEDFD6
+                                        )
+                                    )
+                                )
+                                {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize(),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            "${i + 6}",
+                                            fontSize = 18.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (selectedRating == i + 6) Color.White else Color(
+                                                0xFF352A26
+                                            )
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly
+
+                Spacer(modifier = Modifier.height(20.dp))
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(66.dp),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = Color.White
+                    ),
+                    border = BorderStroke(width = 1.dp, color = Color(0xFFEEDFD6)),
                 ) {
-                    (6..10).forEach { i ->
-                        FilledTonalButton(
-                            onClick = { onSelectRating(i) },
-                            colors = ButtonDefaults.filledTonalButtonColors(
-                                containerColor = if (selectedRating == i) Color(0xFFA6541F) else Color(
-                                    0xFFFDECE5
-                                )
-                            )
-                        ) {
-                            Text(
-                                "$i",
-                                color = if (selectedRating == i) Color.White else Color(0xFF352A26)
-                            )
-                        }
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "$selectedRating / 10",
+                            fontSize = 28.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFFA54E32)
+                        )
                     }
                 }
                 Spacer(modifier = Modifier.height(20.dp))
                 Button(
                     onClick = onConfirm,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFA6541F)),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDE6B3B)),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
                 ) {
-                    Text("Сохранить оценку", color = Color.White)
+                    Text(
+                        "Сохранить оценку",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(20.dp))
+                Button(
+                    onClick = onDismiss,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFE8DA)),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                ) {
+                    Text(
+                        "Отмена",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color(0xFFA54E32)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun RemoveDialog(
+    title: String,
+    description: String,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    Dialog(
+        onDismissRequest = onDismiss
+    ) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = Color(0xFFFFF9F5),
+            ),
+            shape = RoundedCornerShape(24.dp),
+            border = BorderStroke(width = 1.dp, color = Color(0xFFEEDFD6)),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(all = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp),
+                horizontalAlignment = Alignment.Start
+            )
+            {
+                Text(
+                    "$title?",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFF352A26)
+                )
+
+                Text(
+                    description,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Normal,
+                    color = Color(0xFF84736B)
+                )
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                )
+                {
+                    Button(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        onClick = onConfirm,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(
+                                0xFFB44736
+                            )
+                        )
+                    ) {
+                        Text(
+                            title,
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+
+                    Button(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        onClick = onDismiss,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(
+                                0xFFFFE8DA
+                            )
+                        )
+                    ) {
+                        Text(
+                            "Отмена",
+                            color = Color(0xFFA54E32),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                 }
             }
         }
@@ -1381,41 +1739,103 @@ fun AddReviewDialog(
     reviewText: String,
     onReviewTextChange: (String) -> Unit,
     onDismiss: () -> Unit,
-    onConfirm: () -> Unit
+    onConfirm: () -> Unit,
+    isEdit: Boolean
 ) {
     Dialog(onDismissRequest = onDismiss) {
         Card(
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF9F5))
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = Color(0xFFFFF9F5),
+            ),
+            shape = RoundedCornerShape(24.dp),
+            border = BorderStroke(width = 1.dp, color = Color(0xFFEEDFD6)),
         ) {
             Column(
                 modifier = Modifier.padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = "Написать отзыв",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
+                    text = if(!isEdit) "Поделитесь впечатлениями!" else "Ваш отзыв",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Normal,
+                    color = Color(0xFF84736B)
+                )
+                Spacer(modifier = Modifier.height(20.dp))
+                Text(
+                    text = "Текст отзыва *",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
                     color = Color(0xFF352A26)
                 )
-                Spacer(modifier = Modifier.height(12.dp))
                 OutlinedTextField(
                     value = reviewText,
                     onValueChange = onReviewTextChange,
-                    placeholder = { Text("Поделитесь своими впечатлениями...") },
+                    placeholder = {
+                        Text(
+                            "Что вам понравилось? Что запомнилось?",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Normal,
+                            color = Color(0xFF84736B)
+                        )
+                    },
+                    textStyle = TextStyle(
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Normal,
+                        color = Color(0xFF352A26)
+                    ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(120.dp),
-                    shape = RoundedCornerShape(12.dp)
+                        .height(200.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Color(0xFFEEDFD6),
+                        unfocusedBorderColor = Color(0xFFEEDFD6),
+                        disabledBorderColor = Color(0xFFEEDFD6),
+
+                        focusedContainerColor = Color.White,
+                        unfocusedContainerColor = Color.White,
+                        disabledContainerColor = Color.White
+                    )
                 )
+                Text(
+                    "${reviewText.length} / 5000",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Normal,
+                    color = Color(0xFF84736B),
+                    textAlign = TextAlign.End
+                )
+                
                 Spacer(modifier = Modifier.height(20.dp))
                 Button(
                     onClick = onConfirm,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFA6541F)),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDE6B3B)),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth().height(50.dp)
                 ) {
-                    Text("Опубликовать", color = Color.White)
+                    Text(
+                        if (isEdit) "Сохранить изменения" else "Опубликовать",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(20.dp))
+                Button(
+                    onClick = onDismiss,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFE8DA)),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth().height(50.dp)
+                ) {
+                    Text(
+                        "Отмена",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color(0xFFA54E32)
+                    )
                 }
             }
         }
@@ -1425,20 +1845,19 @@ fun AddReviewDialog(
 @Composable
 fun ObjectNotFoundScreen(
     namePreviousScreen: String,
-    onBackClick: () -> Unit
+    onBackClick: () -> Unit,
+    onCatalogClick: () -> Unit
 ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xFFFFF9F5))
             .padding(20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Row(
             modifier = Modifier
-                .fillMaxWidth()
                 .clickable { onBackClick() }
-                .padding(vertical = 12.dp),
+                .padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
@@ -1455,28 +1874,50 @@ fun ObjectNotFoundScreen(
             )
         }
 
-        Spacer(modifier = Modifier.weight(1f))
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Text(
+            text = "Об объекте",
+            fontSize = 24.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFF352A26)
+        )
+
+        Spacer(modifier = Modifier.height(20.dp))
 
         Column(
+            modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            Spacer(modifier = Modifier.height(32.dp))
             Box(
                 modifier = Modifier,
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    painter = painterResource(id = R.drawable.profile_not_found),
+                    painter = painterResource(id = R.drawable.object_unavailable),
                     contentDescription = null,
                     tint = Color.Unspecified
                 )
             }
 
+            Spacer(modifier = Modifier.height(16.dp))
+
             Text(
-                text = "Объект не найден",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Medium,
+                text = "Объект недоступен",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.SemiBold,
                 color = Color(0xFF352A26),
+                textAlign = TextAlign.Center
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Text(
+                text = "Объект больше недоступен в каталоге. Невозможно опубликовать отзыв, оценить объект, добавить в коллекцию, изменить статус или прогресс.",
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Normal,
+                color = Color(0xFF84736B),
                 textAlign = TextAlign.Center
             )
         }
@@ -1484,19 +1925,18 @@ fun ObjectNotFoundScreen(
         Spacer(modifier = Modifier.height(32.dp))
 
         Button(
-            onClick = onBackClick,
+            onClick = onCatalogClick,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(50.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFE8DA)),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDE6B3B)),
             shape = RoundedCornerShape(14.dp),
-            elevation = ButtonDefaults.buttonElevation(0.dp)
         ) {
             Text(
-                text = "Вернуться в каталог",
+                text = "Перейти в каталог",
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = Color(0xFFA54E32)
+                color = Color.White
             )
         }
 
@@ -1603,14 +2043,14 @@ fun ObjectNotFoundScreen(
 //        )
 //    }
 //}
-//
-//@Preview(name = "3. Экран: Объект не найден", showBackground = true)
-//@Composable
-//fun Preview_ObjectNotFound() {
-//    ShelfTheme {
-//        ObjectNotFoundScreen("Каталог", onBackClick = {})
-//    }
-//}
+
+@Preview(name = "3. Экран: Объект не найден", showBackground = true)
+@Composable
+fun Preview_ObjectNotFound() {
+    ShelfTheme {
+        ObjectNotFoundScreen("Каталог", onBackClick = {}, onCatalogClick = {})
+    }
+}
 
 @Preview(name = "4. Превью с viewModel", showBackground = true, heightDp = 2000)
 @Composable
@@ -1618,6 +2058,42 @@ fun Preview_All() {
     ShelfTheme {
         ObjectDetailScreen {
 
+        }
+    }
+}
+
+@Preview(name = "5. Превью диалог удаления", showBackground = true)
+@Composable
+fun Preview_RemoveDialog() {
+    ShelfTheme() {
+        Box(
+            modifier = Modifier.fillMaxSize()
+        ) {
+
+            RemoveDialog(
+                title = "Удалить оценку",
+                description = "Ваша оценка будет удалена из всех коллекций и больше не будет учитываться в средней оценке этого объекта.",
+                onConfirm = {},
+                onDismiss = {}
+            )
+        }
+    }
+}
+
+@Preview(name = "6. Превью диалог оценки", showBackground = true, widthDp = 380)
+@Composable
+fun Preview_DialogRating() {
+    ShelfTheme() {
+        Box(
+            modifier = Modifier.fillMaxSize()
+        ) {
+
+            RateObjectDialog(
+                selectedRating = 7,
+                onSelectRating = {},
+                onConfirm = {},
+                onDismiss = {}
+            )
         }
     }
 }
