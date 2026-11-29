@@ -1,7 +1,7 @@
 package ru.shelf.client.android.ui.screens.account
 
 import androidx.annotation.DrawableRes
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -10,6 +10,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.window.Dialog
 import androidx.compose.material3.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,20 +24,40 @@ import ru.shelf.client.android.R
 import ru.shelf.client.android.data.*
 import ru.shelf.client.android.ui.theme.ShelfTheme
 
+private enum class SessionDialog {
+    NONE,
+    END_SESSION,
+    END_ALL_SESSIONS,
+    END_SESSION_ERROR,
+    END_ALL_SESSIONS_ERROR
+}
+
 @Composable
 fun SecuritySettingsScreen(
-    email: String = "anna@example.com", //вынести в моки
+    email: String,
+    isEmailVerified: Boolean = true,
+    pendingEmail: String? = null,
+    sessions: List<UserSession>,
     onBackClick: () -> Unit = {},
     onChangeEmailClick: () -> Unit = {},
     onChangePasswordClick: () -> Unit = {},
-    onEndSessionsClick: () -> Unit = {},
-    onEndSession: (UserSession) -> Unit = {},
-    onBlockedUsersClick: () -> Unit = {}
+    onEndSessionsClick: ((Boolean) -> Unit) -> Unit,
+    onEndSession: (UserSession, (Boolean) -> Unit) -> Unit,
+    onBlockedUsersClick: () -> Unit = {},
+    onResendConfirmation: () -> Unit = {},
+    onCancelEmailChange: () -> Unit = {}
 ) {
+    var sessionDialog by remember {
+        mutableStateOf(SessionDialog.NONE)
+    }
+
+    var selectedSession by remember {
+        mutableStateOf<UserSession?>(null)
+    }
     Column(
         modifier = Modifier.
         fillMaxSize().
-        background(Color(0xFFFFF9F5)).
+        background(Color(0xFFFFF3EC)).
         verticalScroll(rememberScrollState()).
         padding(horizontal = 20.dp)
     ) {
@@ -96,6 +117,46 @@ fun SecuritySettingsScreen(
                 R.drawable.settings_email_security,
                 onChangeEmailClick
             )
+
+            if (!isEmailVerified || pendingEmail != null) {
+                Column(
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = if (pendingEmail != null) {
+                            "Ожидает подтверждения: $pendingEmail"
+                        } else {
+                            "Почта не подтверждена"
+                        },
+                        color = Color(0xFFB64D27),
+                        fontSize = 13.sp
+                    )
+
+                    Button(
+                        onClick = onResendConfirmation,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 10.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFFFFE8DA)
+                        )
+                    ) {
+                        Text(
+                            "Отправить письмо повторно",
+                            color = Color(0xFFB64D27)
+                        )
+                    }
+
+                    Text(
+                        text = "Отменить изменение",
+                        modifier = Modifier
+                            .clickable(onClick = onCancelEmailChange)
+                            .align(Alignment.CenterHorizontally)
+                            .padding(top = 10.dp),
+                        color = Color(0xFFB64D27)
+                    )
+                }
+            }
         }
 
         Spacer(modifier = Modifier.height(18.dp))
@@ -118,13 +179,12 @@ fun SecuritySettingsScreen(
                 onBlockedUsersClick
             )
         }
-
-        val sessions = mockSessions
+        Spacer(modifier = Modifier.height(18.dp))
 
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 8.dp),
+                .padding(bottom = 2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
@@ -153,7 +213,10 @@ fun SecuritySettingsScreen(
             sessions.forEachIndexed { index, session ->
                 SessionRow(
                     session = session,
-                    onEndSessionClick = { onEndSession(session) }
+                    onEndSessionClick = {
+                        selectedSession = session
+                        sessionDialog = SessionDialog.END_SESSION
+                    }
                 )
 
                 if (index != sessions.lastIndex) {
@@ -166,7 +229,9 @@ fun SecuritySettingsScreen(
             Spacer(modifier = Modifier.height(28.dp))
 
             Button(
-                onClick = onEndSessionsClick,
+                onClick = {
+                    sessionDialog = SessionDialog.END_ALL_SESSIONS
+                },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp),
@@ -181,6 +246,234 @@ fun SecuritySettingsScreen(
                 )
             }
         }
+    }
+    when (sessionDialog) {
+
+        SessionDialog.END_SESSION -> {
+            selectedSession?.let { session ->
+                EndSessionDialog(
+                    session = session,
+                    onConfirm = {
+                        onEndSession(session) { success ->
+                            sessionDialog = if (success) {
+                                SessionDialog.NONE
+                            } else {
+                                SessionDialog.END_SESSION_ERROR
+                            }
+                        }
+                    },
+                    onDismiss = {
+                        sessionDialog = SessionDialog.NONE
+                    }
+                )
+            }
+        }
+
+        SessionDialog.END_ALL_SESSIONS -> {
+            EndAllSessionsDialog(
+                onConfirm = {
+                    onEndSessionsClick { success ->
+                        sessionDialog = if (success) {
+                            SessionDialog.NONE
+                        } else {
+                            SessionDialog.END_ALL_SESSIONS_ERROR
+                        }
+                    }
+                },
+                onDismiss = {
+                    sessionDialog = SessionDialog.NONE
+                }
+            )
+        }
+
+        SessionDialog.END_SESSION_ERROR -> {
+            selectedSession?.let { session ->
+                EndSessionErrorDialog(
+                    session = session,
+                    onRetry = {
+                        onEndSession(session) { success ->
+                            sessionDialog = if (success) {
+                                SessionDialog.NONE
+                            } else {
+                                SessionDialog.END_SESSION_ERROR
+                            }
+                        }
+                    },
+                    onDismiss = {
+                        sessionDialog = SessionDialog.NONE
+                    }
+                )
+            }
+        }
+
+        SessionDialog.END_ALL_SESSIONS_ERROR -> {
+            EndAllSessionsErrorDialog(
+                onRetry = {
+                    onEndSessionsClick { success ->
+                        sessionDialog = if (success) {
+                            SessionDialog.NONE
+                        } else {
+                            SessionDialog.END_ALL_SESSIONS_ERROR
+                        }
+                    }
+                },
+                onDismiss = {
+                    sessionDialog = SessionDialog.NONE
+                }
+            )
+        }
+
+        SessionDialog.NONE -> Unit
+    }
+}
+
+@Composable
+fun EndSessionDialog(
+    session: UserSession,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    SessionDialogCard(
+        onDismiss = onDismiss
+    ) {
+        DialogIcon(isError = false)
+
+        Text(
+            text = "Завершить выбранную сессию?",
+            color = Color(0xFF352A26),
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Medium
+        )
+
+        Text(
+            text = "Для доступа к аккаунту на этом устройстве потребуется войти снова.",
+            color = Color(0xFF9C8173),
+            fontSize = 12.sp,
+            lineHeight = 17.sp
+        )
+
+        SessionInfo(session)
+
+        DialogPrimaryButton(
+            text = "Завершить",
+            onClick = onConfirm
+        )
+
+        DialogSecondaryButton(
+            text = "Отмена",
+            onClick = onDismiss
+        )
+    }
+}
+
+@Composable
+fun EndAllSessionsDialog(
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    SessionDialogCard(
+        onDismiss = onDismiss
+    ) {
+        DialogIcon(isError = false)
+
+        Text(
+            text = "Завершить все активные сессии?",
+            color = Color(0xFF352A26),
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Medium
+        )
+
+        Text(
+            text = "Вы выйдете из системы на всех устройствах.",
+            color = Color(0xFF9C8173),
+            fontSize = 12.sp,
+            lineHeight = 17.sp
+        )
+
+        DialogPrimaryButton(
+            text = "Завершить все сессии",
+            onClick = onConfirm
+        )
+
+        DialogSecondaryButton(
+            text = "Отмена",
+            onClick = onDismiss
+        )
+    }
+}
+
+@Composable
+fun EndSessionErrorDialog(
+    session: UserSession,
+    onRetry: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    SessionDialogCard(
+        onDismiss = onDismiss
+    ) {
+        DialogIcon(isError = true)
+
+        Text(
+            text = "Не удалось завершить сессию. Попробуйте позже",
+            color = Color(0xFF352A26),
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Medium
+        )
+
+        Text(
+            text = "Сессия по-прежнему активна. Вы можете вернуться к списку активных сессий.",
+            color = Color(0xFF9C8173),
+            fontSize = 12.sp,
+            lineHeight = 17.sp
+        )
+
+        SessionInfo(session)
+
+        DialogPrimaryButton(
+            text = "Попробовать снова",
+            onClick = onRetry
+        )
+
+        DialogSecondaryButton(
+            text = "К активным сессиям",
+            onClick = onDismiss
+        )
+    }
+}
+
+@Composable
+fun EndAllSessionsErrorDialog(
+    onRetry: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    SessionDialogCard(
+        onDismiss = onDismiss
+    ) {
+        DialogIcon(isError = true)
+
+        Text(
+            text = "Не удалось завершить все сессии. Попробуйте позже",
+            color = Color(0xFF352A26),
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Medium
+        )
+
+        Text(
+            text = "Не все сессии завершены. Проверьте список активных сессий.",
+            color = Color(0xFF9C8173),
+            fontSize = 12.sp,
+            lineHeight = 17.sp
+        )
+
+        DialogPrimaryButton(
+            text = "Попробовать снова",
+            onClick = onRetry
+        )
+
+        DialogSecondaryButton(
+            text = "К активным сессиям",
+            onClick = onDismiss
+        )
     }
 }
 
@@ -248,7 +541,7 @@ private fun SessionRow(session: UserSession, onEndSessionClick: () -> Unit) {
         ) {
             Icon(
                 painter = painterResource(
-                    getDeviceIcon(session.deviceType)
+                    getDeviceIcon()
                 ),
                 contentDescription = null,
                 tint = Color.Unspecified,
@@ -284,7 +577,7 @@ private fun SessionRow(session: UserSession, onEndSessionClick: () -> Unit) {
                 Spacer(modifier = Modifier.height(3.dp))
 
                 Text(
-                    text = session.browser,
+                    text = session.system,
                     color = Color(0xFF9C8173),
                     fontSize = 12.sp
                 )
@@ -348,27 +641,195 @@ private fun BlockedUsers(title: String, icon: Int, onBlockedClick: () -> Unit) {
         )
     }
 }
-@DrawableRes
-private fun getDeviceIcon(type: DeviceType): Int {
-    return when (type) {
-        DeviceType.COMPUTER ->
-            R.drawable.settings_device_type_computer
 
-        DeviceType.PHONE ->
-            R.drawable.settings_device_type_phone
-
-        DeviceType.TABLET ->
-            R.drawable.settings_device_type_tablet
-
-        DeviceType.UNKNOWN ->
-            R.drawable.settings_device_type_unknown
+@Composable
+private fun SessionDialogCard(
+    onDismiss: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 340.dp),
+            shape = RoundedCornerShape(16.dp),
+            color = Color.White
+        ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                content = content
+            )
+        }
     }
 }
 
-@Preview(showBackground = true)
+@Composable
+private fun DialogIcon(isError: Boolean) {
+    Box(
+        modifier = Modifier
+            .size(38.dp)
+            .clip(RoundedCornerShape(11.dp))
+            .background(Color(0xFFFFE8DA)),
+        contentAlignment = Alignment.Center
+    ) {
+        if (isError) {
+            Text(
+                text = "!",
+                color = Color(0xFFB64D27),
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Normal
+            )
+        } else {
+            Icon(
+                painter = painterResource(R.drawable.settings_ending_sessions),
+                contentDescription = null,
+                tint = Color(0xFFB64D27),
+                modifier = Modifier.size(19.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun SessionInfo(session: UserSession) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(Color(0xFFFFF8F4))
+            .padding(horizontal = 10.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            painter = painterResource(getDeviceIcon()),
+            contentDescription = null,
+            tint = Color.Unspecified,
+            modifier = Modifier.size(19.dp)
+        )
+
+        Spacer(modifier = Modifier.width(10.dp))
+
+        Column {
+            Text(
+                text = "${session.deviceName} ${session.system}",
+                color = Color(0xFF352A26),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium
+            )
+
+            Text(
+                text = session.date,
+                color = Color(0xFF9C8173),
+                fontSize = 10.sp
+            )
+        }
+    }
+}
+
+@Composable
+private fun DialogPrimaryButton(
+    text: String,
+    onClick: () -> Unit
+) {
+    Button(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(42.dp),
+        shape = RoundedCornerShape(9.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = Color(0xFFB64D27),
+            contentColor = Color.White
+        ),
+        contentPadding = PaddingValues(horizontal = 8.dp)
+    ) {
+        Text(
+            text = text,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+    }
+}
+
+@Composable
+private fun DialogSecondaryButton(
+    text: String,
+    onClick: () -> Unit
+) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(42.dp),
+        shape = RoundedCornerShape(9.dp),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            Color(0xFFF0DED4)
+        ),
+        colors = ButtonDefaults.outlinedButtonColors(
+            contentColor = Color(0xFF352A26)
+        ),
+        contentPadding = PaddingValues(horizontal = 8.dp)
+    ) {
+        Text(
+            text = text,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium
+        )
+    }
+}
+
+@DrawableRes
+private fun getDeviceIcon(): Int {
+    return R.drawable.settings_device_type_phone
+}
+
+@Preview(name = "1. Безопасность", showBackground = true)
 @Composable
 fun SecuritySettingsScreenPreview() {
     ShelfTheme {
-        SecuritySettingsScreen()
+        SecuritySettingsScreen(
+            email = mockUserMe.email,
+            isEmailVerified = true,
+            pendingEmail = null,
+            sessions = mockSessions,
+            onEndSessionsClick = { result ->
+                result(false)
+            },
+            onEndSession = { _, result ->
+                result(false)
+            }
+        )
+    }
+}
+
+@Preview(name = "2. Безопасность - ожидание подтверждения почты", showBackground = true)
+@Composable
+fun Preview_Security_PendingEmail() {
+    ShelfTheme {
+        SecuritySettingsScreen(
+            email = mockUserMe.email,
+            isEmailVerified = true,
+            pendingEmail = "new.anna@example.com",
+            sessions = mockSessions,
+            onEndSessionsClick = { result -> result(true) },
+            onEndSession = { _, result -> result(true) }
+        )
+    }
+}
+
+@Preview(name = "3. Безопасность - почта не подтверждена", showBackground = true)
+@Composable
+fun Preview_Security_EmailNotVerified() {
+    ShelfTheme {
+        SecuritySettingsScreen(
+            email = mockUserMe.email,
+            isEmailVerified = false,
+            pendingEmail = null,
+            sessions = mockSessions,
+            onEndSessionsClick = { result -> result(true) },
+            onEndSession = { _, result -> result(true) }
+        )
     }
 }

@@ -12,20 +12,12 @@ enum class FriendRequestStatus {
     INCOMING
 }
 
-enum class DeviceType {
-    COMPUTER,
-    PHONE,
-    TABLET,
-    UNKNOWN
-}
-
 data class UserSession(
     val id: String,
     val deviceName: String,
-    val browser: String,
+    val system: String,
     val date: String,
-    val isCurrent: Boolean = false,
-    val deviceType: DeviceType
+    val isCurrent: Boolean = false
 )
 
 data class Friend(
@@ -58,6 +50,7 @@ const val CURRENT_USER_ID = "current_user_id"
 data class User(
     val id: String,
     val name: String,
+    val email: String = "",
     val bio: String,
     val avatarUrl: String? = null,
     val coverUrl: String? = null,
@@ -83,6 +76,7 @@ data class User(
 val mockUserAnna = User(
     id = "user_anna_123",
     name = "Anna",
+    email = "anna@example.com",
     bio = "Не всё интересное можно рассказать словами.",
     avatarUrl = null,
     coverUrl = null,
@@ -167,31 +161,21 @@ val mockUserDeleted = mockUserAnna.copy(
 val mockSessions = listOf(
     UserSession(
         id = "1",
-        deviceName = "Компьютер",
-        browser = "Chrome",
+        deviceName = "Телефон",
+        system = "Android",
         date = "20.10.2026 14:52",
-        isCurrent = true,
-        deviceType = DeviceType.COMPUTER
+        isCurrent = true
     ),
     UserSession(
         id = "2",
         deviceName = "Телефон",
-        browser = "Safari",
-        date = "20.10.2026 12:38",
-        deviceType = DeviceType.PHONE
-    ),
-    UserSession(
-        id = "3",
-        deviceName = "Планшет",
-        browser = "Firefox",
-        date = "19.10.2026 18:06",
-        deviceType = DeviceType.TABLET
-    ),
-    UserSession(
-        id = "4",
-        deviceName = "Неизвестное устройство",
-        browser = "Неизвестный браузер",
-        date = "17.10.2026 09:14",
-        deviceType = DeviceType.UNKNOWN
+        system = "iOS",
+        date = "20.10.2026 12:38"
     )
+)
+
+val mockBlockedUsers = listOf(
+    Friend("blocked_1", "Максим", "М", 0xFFDAE2D6),
+    Friend("blocked_2", "Вадим", "В", 0xFFE8D6C8),
+    Friend("blocked_3", "Арина", "А", 0xFFE7DCEB)
 )
