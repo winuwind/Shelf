@@ -27,6 +27,7 @@ fun ProfileSettingsScreen(
     name: String = "",
     bio: String = "",
     onBackClick: () -> Unit = {},
+    onEditBannerClick: () -> Unit = {},
     onSaveClick: (String, String, String, String) -> Unit = { _, _, _, _ -> },
     onExit: () -> Unit = {}
 ) {
@@ -87,10 +88,13 @@ fun ProfileSettingsScreen(
             contentAlignment = Alignment.BottomEnd
         ) {
             Icon(
-                painterResource(R.drawable.settings_edit_banner),
-                null,
+                painter = painterResource(R.drawable.settings_edit_banner),
+                contentDescription = "Изменить баннер",
                 tint = Color.Unspecified,
-                modifier = Modifier.padding(10.dp)
+                modifier = Modifier
+                    .padding(10.dp)
+                    .clip(CircleShape)
+                    .clickable { onEditBannerClick() }
             )
         }
 
@@ -194,17 +198,17 @@ fun ProfileSettingsScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
-                painter = painterResource(R.drawable.settings_ending_sessions),
+                painter = painterResource(R.drawable.exit),
                 contentDescription = "Выход",
                 tint = Color.Unspecified,
-                modifier = Modifier.size(22.dp)
+                modifier = Modifier.size(20.dp)
             )
 
             Spacer(modifier = Modifier.width(10.dp))
 
             Text(
                 text = "Выход",
-                color = Color(0xFFB64D27),
+                color = Color(0xFFDC2626),
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Medium
             )
