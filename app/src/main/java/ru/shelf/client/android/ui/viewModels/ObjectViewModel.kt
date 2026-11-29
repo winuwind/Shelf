@@ -8,16 +8,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import ru.shelf.client.android.data.CURRENT_USER_ID
 import ru.shelf.client.android.data.CatalogObject
+import ru.shelf.client.android.data.Collection
+import ru.shelf.client.android.data.CollectionVisibility
 import ru.shelf.client.android.data.Rating
 import ru.shelf.client.android.data.Review
 import ru.shelf.client.android.data.mockCatalogObjects
 import ru.shelf.client.android.ui.components.BannerType
 
-data class UserCollectionSelection(
-    val id: String,
-    val name: String,
-    val isSelected: Boolean = false
-)
 
 data class ObjectDetailUiState(
     val catalogObject: CatalogObject = mockCatalogObjects.first(),
@@ -25,18 +22,19 @@ data class ObjectDetailUiState(
     val userStatus: String? = null,
     val userProgress: Int? = null,
     val userRating: Int? = null,
+    val userCollectionId: String? = null,
     val reviewCount: Int = 0,
     val reviews: MutableList<Review> = mutableListOf(
-        Review("1", "Анна Смирнова", rating = 9, dateCreated = "24 октября 2026", dateChanged = null, text = "Великолепное произведение! Захватывает с первых страниц и держит в напряжении до самого конца.", likesCount = 14),
-        Review("2", "Максим Петров", rating = 8, dateCreated = "20 октября 2026", dateChanged = "30 октября 2026", text = "Очень глубокий смысл, заставляет задуматься о многом. Рекомендую к прочтению каждому.", likesCount = 8)
+        Review("1", "Анна Смирнова", dateCreated = "24 октября 2026", dateChanged = null, text = "Великолепное произведение! Захватывает с первых страниц и держит в напряжении до самого конца."),
+        Review("2", "Максим Петров", dateCreated = "20 октября 2026", dateChanged = "30 октября 2026", text = "Очень глубокий смысл, заставляет задуматься о многом. Рекомендую к прочтению каждому.")
     ),
     val ratings: List<Rating> = listOf(
         Rating(rating = 8.8, "Кинопоиск"),
         Rating(rating = 6.1, "IMDb")
     ),
-    val isAddCollectionDialogShown: Boolean = false,
     val isRateDialogShown: Boolean = false,
     val isAddReviewDialogShown: Boolean = false,
+    val isAddCollectionShown: Boolean = false,
     val isEditReviewDialogShown: Boolean = false,
     val isStatusChangeShown: Boolean = false,
     val isProgressChangeShown: Boolean = false,
@@ -47,10 +45,22 @@ data class ObjectDetailUiState(
     val bannerType: BannerType? = null,
     val selectedRatingInDialog: Int = 8,
     val draftReviewText: String = "",
-    val userCollections: List<UserCollectionSelection> = listOf(
-        UserCollectionSelection("1", "Избранное", isSelected = true),
-        UserCollectionSelection("2", "Любимые книги", isSelected = false),
-        UserCollectionSelection("3", "Хочу посмотреть", isSelected = false)
+    val userCollections: List<ru.shelf.client.android.data.Collection> = listOf(
+        ru.shelf.client.android.data.Collection(
+            "1",
+            "Книги",
+            visibility = CollectionVisibility.PUBLIC
+        ),
+        ru.shelf.client.android.data.Collection(
+            "2",
+            "Фильмы",
+            visibility = CollectionVisibility.PRIVATE
+        ),
+        ru.shelf.client.android.data.Collection(
+            "3",
+            "Новые сериалы",
+            visibility = CollectionVisibility.PUBLIC
+        )
     ),
     val myReviewExist: Boolean = false
 )
@@ -253,7 +263,6 @@ class ObjectViewModel : ViewModel() {
             dateCreated = "Сегодня",
             dateChanged = null,
             text = text,
-            rating = currentState.userRating
         )
         _uiState.update { state ->
             state.copy(
@@ -272,15 +281,15 @@ class ObjectViewModel : ViewModel() {
         val text = currentState.draftReviewText.ifBlank { "Отличное произведение!" }
 
         val reviews = currentState.reviews.toMutableList()
+        val oldReview = reviews.find{ it.id == CURRENT_USER_ID }
         reviews.removeIf { review -> review.id == CURRENT_USER_ID }
 
         val newReview = Review(
             id = CURRENT_USER_ID,
             authorName = "Вы",
-            dateCreated = "Сегодня",
-            dateChanged = null,
+            dateCreated = oldReview?.dateCreated ?: "Сегодня",
+            dateChanged = "Сегодня", //TODO: получение даты
             text = text,
-            rating = currentState.userRating
         )
         _uiState.update { state ->
             state.copy(
@@ -303,40 +312,57 @@ class ObjectViewModel : ViewModel() {
     }
 
     fun openCollectionDialog() {
-        _uiState.update { it.copy(isAddCollectionDialogShown = true) }
+        _uiState.update { it.copy(isAddCollectionShown = true) }
     }
 
     fun closeCollectionDialog() {
-        _uiState.update { it.copy(isAddCollectionDialogShown = false) }
+        _uiState.update { it.copy(isAddCollectionShown = false) }
     }
 
     fun toggleCollectionSelection(collectionId: String) {
         _uiState.update { currentState ->
-            val updated = currentState.userCollections.map { col ->
-                if (col.id == collectionId) col.copy(isSelected = !col.isSelected) else col
-            }
-            currentState.copy(userCollections = updated)
+            currentState.copy(userCollectionId = collectionId)
         }
     }
 
     fun confirmCollectionSelection() {
         _uiState.update { currentState ->
-            currentState.copy(
-                isAddCollectionDialogShown = false,
-                bannerNotification = "Список коллекций обновлен",
-                bannerType = BannerType.Success
-            )
-        }
-    }
+            val collection = currentState.userCollections.find{it.id == currentState.userCollectionId}
 
-    fun toggleLikeReview(reviewId: String) {
-        _uiState.update { currentState ->
-            val updatedReviews = currentState.reviews.map { review ->
-                if (review.id == reviewId) {
-                    review.copy(likesCount = review.likesCount + 1)
-                } else review
+            if(collection != null){
+                if(collection.objects.find { it.id == currentState.userCollectionId } != null){
+                    currentState.copy(
+                        bannerNotification = "Объект уже добавлен в коллекцию",
+                        bannerType = BannerType.Failed
+                    )
+                }
+                else{
+                    val objects = collection.objects + currentState.catalogObject
+                    val newCollection = Collection(
+                        id = collection.id,
+                        name = collection.name,
+                        dateCreate = collection.dateCreate,
+                        isPrivate = collection.isPrivate,
+                        visibility = collection.visibility,
+                        countObject = collection.countObject + 1,
+                        objects = objects
+                    )
+                    val newCollections = currentState.userCollections.filterNot { it.id == currentState.userCollectionId } + newCollection
+                    currentState.copy(
+                        isAddCollectionShown = false,
+                        bannerNotification = "Объект добавлен в коллекцию",
+                        bannerType = BannerType.Success,
+                        userCollectionId = null,
+                        userCollections = newCollections
+                    )
+                }
             }
-            currentState.copy(reviews = updatedReviews.toMutableList())
+            else{
+                currentState.copy(
+                    bannerNotification = "Коллекция не доступна",
+                    bannerType = BannerType.Failed
+                )
+            }
         }
     }
 

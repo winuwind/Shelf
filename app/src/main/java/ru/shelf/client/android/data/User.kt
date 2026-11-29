@@ -48,7 +48,9 @@ data class Collection(
     val name: String,
     val dateCreate: String = "24 октября 2026",
     val isPrivate: Boolean = false,
-    val visibility: CollectionVisibility = if (isPrivate) CollectionVisibility.PRIVATE else CollectionVisibility.PUBLIC
+    val visibility: CollectionVisibility = if (isPrivate) CollectionVisibility.PRIVATE else CollectionVisibility.PUBLIC,
+    val objects: List<CatalogObject> = listOf(),
+    val countObject: Int = 0
 )
 
 const val CURRENT_USER_ID = "current_user_id"

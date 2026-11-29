@@ -35,6 +35,8 @@ import ru.shelf.client.android.R
 import ru.shelf.client.android.data.ApplicationStatus
 import ru.shelf.client.android.data.CURRENT_USER_ID
 import ru.shelf.client.android.data.CatalogObject
+import ru.shelf.client.android.data.Collection
+import ru.shelf.client.android.data.CollectionVisibility
 import ru.shelf.client.android.data.Rating
 import ru.shelf.client.android.data.Review
 import ru.shelf.client.android.data.mockCatalogObjects
@@ -42,7 +44,6 @@ import ru.shelf.client.android.ui.components.BannerType
 import ru.shelf.client.android.ui.components.FloatingNotificationBannerHost
 import ru.shelf.client.android.ui.theme.ShelfTheme
 import ru.shelf.client.android.ui.viewModels.ObjectViewModel
-import ru.shelf.client.android.ui.viewModels.UserCollectionSelection
 import kotlin.collections.List
 
 @Composable
@@ -51,7 +52,8 @@ fun ObjectDetailScreen(
     objectId: String = "1",
     isAuthorized: Boolean = true,
     viewModel: ObjectViewModel = viewModel(),
-    onBackClick: () -> Unit = {}
+    onBackClick: () -> Unit = {},
+    onCreateCollectionClick: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
@@ -66,12 +68,14 @@ fun ObjectDetailScreen(
         isAuthorized = uiState.isAuthorized,
         userStatus = uiState.userStatus,
         userProgress = uiState.userProgress,
+        selectedCollectionId = uiState.userCollectionId,
+        myCollections = uiState.userCollections,
         userRating = uiState.userRating,
         reviews = uiState.reviews,
         ratings = uiState.ratings,
         bannerNotification = uiState.bannerNotification,
         typeBanner = uiState.bannerType,
-        isAddCollectionDialogShown = uiState.isAddCollectionDialogShown,
+        isAddCollectionShown = uiState.isAddCollectionShown,
         isRateDialogShown = uiState.isRateDialogShown,
         isUpdateStatusShown = uiState.isStatusChangeShown,
         isDialogRemoveStatusShown = uiState.isStatusRemoveDialogShown,
@@ -83,7 +87,6 @@ fun ObjectDetailScreen(
         isMyReviewExist = uiState.myReviewExist,
         selectedRatingInDialog = uiState.selectedRatingInDialog,
         draftReviewText = uiState.draftReviewText,
-        userCollections = uiState.userCollections,
         onBackClick = onBackClick,
         onStatusUpdate = { viewModel.onUpdateUserStatus() },
         onDismissStatusUpdate = { viewModel.onUpdateUserStatusDismiss() },
@@ -116,7 +119,8 @@ fun ObjectDetailScreen(
         onConfirmEditReview = { viewModel.confirmEditReview() },
         onToggleCollectionSelection = { viewModel.toggleCollectionSelection(it) },
         onConfirmCollectionSelection = { viewModel.confirmCollectionSelection() },
-        onNumberException = { viewModel.onNumberException() }
+        onNumberException = { viewModel.onNumberException() },
+        onCreateCollectionClick = onCreateCollectionClick
     )
 }
 
@@ -124,15 +128,17 @@ fun ObjectDetailScreen(
 fun ObjectDetailContent(
     previousScreenName: String = "Лента",
     catalogObject: CatalogObject,
+    myCollections: List<Collection>,
     isAuthorized: Boolean,
     userStatus: String?,
     userProgress: Int?,
     userRating: Int?,
+    selectedCollectionId: String?,
     reviews: List<Review>,
     ratings: List<Rating>,
     bannerNotification: String?,
     typeBanner: BannerType?,
-    isAddCollectionDialogShown: Boolean,
+    isAddCollectionShown: Boolean,
     isRateDialogShown: Boolean,
     isUpdateStatusShown: Boolean,
     isDialogRemoveStatusShown: Boolean,
@@ -144,7 +150,6 @@ fun ObjectDetailContent(
     isMyReviewExist: Boolean,
     selectedRatingInDialog: Int,
     draftReviewText: String,
-    userCollections: List<UserCollectionSelection>,
     onBackClick: () -> Unit,
     onStatusUpdate: () -> Unit,
     onDismissStatusUpdate: () -> Unit,
@@ -177,18 +182,12 @@ fun ObjectDetailContent(
     onConfirmEditReview: () -> Unit,
     onToggleCollectionSelection: (String) -> Unit,
     onConfirmCollectionSelection: () -> Unit,
-    onNumberException: () -> Unit
+    onNumberException: () -> Unit,
+    onCreateCollectionClick: () -> Unit
 ) {
     var activeBanner by remember(bannerNotification) { mutableStateOf(bannerNotification) }
 
-    if (isAddCollectionDialogShown) {
-        AddCollectionDialog(
-            userCollections = userCollections,
-            onDismiss = onDismissCollectionDialog,
-            onToggleCollection = onToggleCollectionSelection,
-            onConfirm = onConfirmCollectionSelection
-        )
-    } else if (isRateDialogShown) {
+    if (isRateDialogShown) {
         RateObjectDialog(
             selectedRating = selectedRatingInDialog,
             onSelectRating = onSelectRatingInDialog,
@@ -203,8 +202,7 @@ fun ObjectDetailContent(
             onConfirm = onConfirmAddReview,
             isEdit = false
         )
-    }
-    else if (isEditReviewDialogShown) {
+    } else if (isEditReviewDialogShown) {
         AddReviewDialog(
             reviewText = draftReviewText,
             onReviewTextChange = onDraftReviewTextChange,
@@ -413,46 +411,246 @@ fun ObjectDetailContent(
                             }
                         }
                     }
+                    Spacer(modifier = Modifier.height(16.dp))
                 }
             }
 
             item {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(Color(0xFFDE6B3B)),
-                ) {
-                    Row(
+                if (isAddCollectionShown) {
+                    Spacer(modifier = Modifier.height(13.dp))
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(20.dp),
+                        horizontalAlignment = Alignment.Start
+                    ) {
+                        Text(
+                            text = "В какую коллекцию добавить?",
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFF352A26)
+                        )
+
+                        if(myCollections.isNotEmpty()){
+                            Text(
+                                text = "Показаны только ваши коллекции",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Normal,
+                                color = Color(0xFF84736B)
+                            )
+
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            )
+                            {
+                                myCollections.forEach { collection ->
+                                    CollectionItem(
+                                        collection = collection,
+                                        isSelected = collection.id == selectedCollectionId,
+                                        onSelect = onToggleCollectionSelection
+                                    )
+                                }
+                            }
+
+                            Button(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(50.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                onClick = onConfirmCollectionSelection,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFFDE6B3B)
+                                )
+                            ) {
+                                Text(
+                                    text = "Добавить в выбранную коллекцию",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color.White
+                                )
+                            }
+
+                            Button(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(50.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                onClick = onCreateCollectionClick,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFFFFE8DA)
+                                )
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ){
+                                    Row(
+                                        modifier = Modifier.weight(1f),
+
+                                    ){
+                                        Icon(
+                                            painter = painterResource(R.drawable.plus),
+                                            contentDescription = null,
+                                            tint = Color.Unspecified
+                                        )
+                                        Spacer(modifier = Modifier.weight(1f))
+                                    }
+
+                                    Text(
+                                        "Создать коллекцию",
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Color(0xFFA54E32)
+                                    )
+
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
+                            }
+
+                            Button(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(50.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                onClick = onDismissCollectionDialog,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFFFFE8DA)
+                                )
+                            ){
+                                Text(
+                                    text = "Отмена",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color(0xFFA54E32)
+                                )
+                            }
+                        }
+                        else{
+                            Spacer(modifier = Modifier.height(12.dp))
+
+                            Icon(
+                                painter = painterResource(R.drawable.object_collection_empty),
+                                contentDescription = null,
+                                tint = Color.Unspecified
+                            )
+
+                            Text(
+                                text = "У вас пока нет коллекций",
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF352A26),
+                                textAlign = TextAlign.Center
+                            )
+
+                            Text(
+                                text = "Создайте первую коллекцию, чтобы сохранить этот объект.",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Normal,
+                                color = Color(0xFF84736B),
+                                textAlign = TextAlign.Center
+                            )
+
+                            Button(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(50.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                onClick = onCreateCollectionClick,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFFDE6B3B)
+                                )
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ){
+                                    Row(
+                                        modifier = Modifier.weight(1f),
+
+                                        ){
+                                        Icon(
+                                            painter = painterResource(R.drawable.plus),
+                                            contentDescription = null,
+                                            tint = Color.White
+                                        )
+                                        Spacer(modifier = Modifier.weight(1f))
+                                    }
+
+                                    Text(
+                                        "Создать коллекцию",
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Color.White
+                                    )
+
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
+                            }
+
+                            Button(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(50.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                onClick = onDismissCollectionDialog,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFFFFE8DA)
+                                )
+                            ){
+                                Text(
+                                    text = "Отмена",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color(0xFFA54E32)
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable(onClick = { onAddCollectionClick() })
-                            .padding(vertical = 16.dp, horizontal = 16.dp)
-                            .background(Color.Transparent),
-                        horizontalArrangement = Arrangement.Center,
+                            .height(50.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color(0xFFDE6B3B)),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clickable(onClick = { onAddCollectionClick() })
+                                .padding(vertical = 16.dp, horizontal = 16.dp)
+                                .background(Color.Transparent),
+                            horizontalArrangement = Arrangement.Center,
 
-                        ) {
-                        Box(
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.plus),
-                                contentDescription = null,
-                                tint = Color.White
+                            ) {
+                            Box(
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.plus),
+                                    contentDescription = null,
+                                    tint = Color.White
+                                )
+                            }
+
+
+                            Text(
+                                "Добавить в коллекцию",
+                                color = Color.White,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+
+                            Spacer(
+                                modifier = Modifier.weight(1f)
                             )
                         }
-
-
-                        Text(
-                            "Добавить в коллекцию",
-                            color = Color.White,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-
-                        Spacer(
-                            modifier = Modifier.weight(1f)
-                        )
                     }
                 }
             }
@@ -513,7 +711,9 @@ fun ObjectDetailContent(
 
                             if (userRating != null) {
                                 Button(
-                                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(50.dp),
                                     shape = RoundedCornerShape(14.dp),
                                     onClick = onRatingClick,
                                     colors = ButtonDefaults.buttonColors(
@@ -531,7 +731,9 @@ fun ObjectDetailContent(
                                 }
 
                                 Button(
-                                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(50.dp),
                                     shape = RoundedCornerShape(14.dp),
                                     onClick = onRemoveRatingClick,
                                     colors = ButtonDefaults.buttonColors(
@@ -1121,7 +1323,7 @@ fun ObjectDetailContent(
                         color = Color(0xFF352A26)
                     )
                     Text(
-                        text = "${reviews.size}",
+                        text = "${catalogObject.reviewsCount}",
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Normal,
                         color = Color(0xFF84736B)
@@ -1129,9 +1331,47 @@ fun ObjectDetailContent(
                 }
             }
 
-            if(isAuthorized){
+
+            if (catalogObject.reviewsCount == 0) {
                 item {
-                    if(isMyReviewExist){
+                    Column(
+                        modifier = Modifier,
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Spacer(modifier = Modifier.height(32.dp))
+
+                        Icon(
+                            painter = painterResource(R.drawable.object_review_unavailable),
+                            contentDescription = null,
+                            tint = Color.Unspecified
+                        )
+
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        Text(
+                            text = "У этого объекта пока нет отзывов",
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFF352A26)
+                        )
+
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        Text(
+                            text = "Расскажите о своих впечатлениях первым",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Normal,
+                            color = Color(0xFF84736B)
+                        )
+
+                        Spacer(modifier = Modifier.height(32.dp))
+                    }
+                }
+            }
+
+            if (isAuthorized) {
+                item {
+                    if (isMyReviewExist) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth(),
@@ -1177,8 +1417,7 @@ fun ObjectDetailContent(
                                 )
                             }
                         }
-                    }
-                    else{
+                    } else {
                         Button(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1207,6 +1446,90 @@ fun ObjectDetailContent(
                     review = review
                 )
             }
+        }
+    }
+}
+
+@Composable
+fun CollectionItem(
+    collection: Collection,
+    isSelected: Boolean,
+    onSelect: (String) -> Unit
+) {
+    val backgroundColor = if (isSelected) Color(0xFFFFF1E8) else Color.White
+    val borderColor = if (isSelected) Color(0xFFDE6B3B) else Color(0xFFEEDFD6)
+    val contentColor = Color(0xFF352A26)
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(68.dp)
+            .clickable { onSelect(collection.id) },
+        shape = RoundedCornerShape(14.dp),
+        color = backgroundColor,
+        border = BorderStroke(1.dp, borderColor)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(all = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(0.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth().height(20.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Start
+            ) {
+                Row(
+                    modifier = Modifier,
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Start
+                ){
+                    RadioButton(
+                        selected = isSelected,
+                        onClick = { onSelect(collection.id) },
+                        colors = RadioButtonDefaults.colors(
+                            selectedColor = Color(0xFF352A26),
+                            unselectedColor = Color(0xFF352A26)
+                        ),
+                        modifier = Modifier.size(20.dp),
+                    )
+
+                    Spacer(modifier = Modifier.width(8.dp))
+
+                    Text(
+                        text = collection.name,
+                        fontSize = 15.sp,
+                        fontWeight = if(isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                        color = contentColor
+                    )
+                }
+
+                Spacer(modifier = Modifier.weight(1f))
+
+                Text(
+                    text = collection.visibility.name,
+                    fontSize = 10.sp,
+                    fontStyle = FontStyle.Normal,
+                    color = Color(0xFF84736B)
+                )
+            }
+
+            var str = "объектов"
+            if(collection.countObject % 10 == 1 && collection.countObject % 100 != 11){
+                str = "объект"
+            }
+            else if(collection.countObject % 10 in 2..4 && collection.countObject % 100 !in 12..14){
+                str = "объекта"
+            }
+
+            Text(
+                text = "${collection.countObject} $str",
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Normal,
+                color = Color(0xFF84736B)
+            )
         }
     }
 }
@@ -1251,7 +1574,7 @@ fun StatusItem(
             Text(
                 text = status,
                 fontSize = 15.sp,
-                fontWeight = FontWeight.Medium,
+                fontWeight = if(isSelected) FontWeight.SemiBold else FontWeight.Medium,
                 color = contentColor
             )
         }
@@ -1328,8 +1651,7 @@ fun ReviewCard(
                     )
 
                     Column(
-                        modifier = Modifier
-                            ,
+                        modifier = Modifier,
                         verticalArrangement = Arrangement.Center
                     ) {
                         Text(
@@ -1339,12 +1661,12 @@ fun ReviewCard(
                             color = Color(0xFFA54E32),
                             modifier = Modifier.customUnderline(
                                 color = Color(0xFFA54E32),
-                                thickness = if(review.id == CURRENT_USER_ID) 2.dp else 1.dp,
+                                thickness = if (review.id == CURRENT_USER_ID) 2.dp else 1.dp,
                                 paddingBottom = 0.dp
                             )
                         )
 
-                        if(review.id == CURRENT_USER_ID){
+                        if (review.id == CURRENT_USER_ID) {
                             Text(
                                 text = "Ваш отзыв",
                                 fontSize = 11.sp,
@@ -1353,15 +1675,6 @@ fun ReviewCard(
                             )
                         }
                     }
-                }
-
-                if (review.rating != null) {
-                    Text(
-                        text = "${review.rating}/10",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFFA54E32)
-                    )
                 }
             }
 
@@ -1411,65 +1724,6 @@ fun Modifier.customUnderline(
         end = Offset(size.width, y),
         strokeWidth = strokeWidth
     )
-}
-
-@Composable
-fun AddCollectionDialog(
-    userCollections: List<UserCollectionSelection>,
-    onDismiss: () -> Unit,
-    onToggleCollection: (String) -> Unit,
-    onConfirm: () -> Unit
-) {
-    Dialog(onDismissRequest = onDismiss) {
-        Card(
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF9F5))
-        ) {
-            Column(
-                modifier = Modifier.padding(20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    text = "Добавить в коллекцию",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF352A26)
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    userCollections.forEach { col ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable { onToggleCollection(col.id) }
-                                .padding(vertical = 4.dp, horizontal = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Checkbox(
-                                checked = col.isSelected,
-                                onCheckedChange = { onToggleCollection(col.id) },
-                                colors = CheckboxDefaults.colors(checkedColor = Color(0xFFA6541F))
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(col.name, fontSize = 14.sp, color = Color(0xFF352A26))
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(20.dp))
-                Button(
-                    onClick = onConfirm,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFA6541F)),
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Готово", color = Color.White)
-                }
-            }
-        }
-    }
 }
 
 @Composable
@@ -1758,7 +2012,7 @@ fun AddReviewDialog(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = if(!isEdit) "Поделитесь впечатлениями!" else "Ваш отзыв",
+                    text = if (!isEdit) "Поделитесь впечатлениями!" else "Ваш отзыв",
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Normal,
                     color = Color(0xFF84736B)
@@ -1807,13 +2061,15 @@ fun AddReviewDialog(
                     color = Color(0xFF84736B),
                     textAlign = TextAlign.End
                 )
-                
+
                 Spacer(modifier = Modifier.height(20.dp))
                 Button(
                     onClick = onConfirm,
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDE6B3B)),
                     shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth().height(50.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
                 ) {
                     Text(
                         if (isEdit) "Сохранить изменения" else "Опубликовать",
@@ -1828,7 +2084,9 @@ fun AddReviewDialog(
                     onClick = onDismiss,
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFE8DA)),
                     shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth().height(50.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
                 ) {
                     Text(
                         "Отмена",
@@ -2093,6 +2351,23 @@ fun Preview_DialogRating() {
                 onSelectRating = {},
                 onConfirm = {},
                 onDismiss = {}
+            )
+        }
+    }
+}
+
+@Preview(name = "7. Кнопка выбора коллекции", showBackground = true, widthDp = 380)
+@Composable
+fun Preview_AddCollectionItem() {
+    ShelfTheme() {
+        Box(
+            modifier = Modifier.fillMaxSize()
+        ) {
+
+            CollectionItem(
+                collection = Collection("1", "Книги", visibility = CollectionVisibility.PUBLIC),
+                isSelected = true,
+                onSelect = {},
             )
         }
     }

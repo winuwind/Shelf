@@ -27,11 +27,9 @@ data class Review(
     val id: String,
     val authorName: String,
     val authorAvatar: String? = null,
-    val rating: Int? = null,
     val dateCreated: String,
     val dateChanged: String?,
     val text: String,
-    val likesCount: Int = 0
 )
 
 data class Rating(
