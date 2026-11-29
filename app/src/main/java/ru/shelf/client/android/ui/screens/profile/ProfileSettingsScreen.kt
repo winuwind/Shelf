@@ -24,7 +24,7 @@ import ru.shelf.client.android.ui.theme.ShelfTheme
 
 @Composable
 fun ProfileSettingsScreen(
-    name: String = "Пользователь",
+    name: String = "",
     bio: String = "",
     onBackClick: () -> Unit = {},
     onSaveClick: (String, String, String, String) -> Unit = { _, _, _, _ -> },
@@ -40,7 +40,7 @@ fun ProfileSettingsScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFFFF9F5))
+            .background(Color(0xFFFFF3EC))
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp)
     ) {
