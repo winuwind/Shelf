@@ -666,29 +666,19 @@ private fun SessionDialogCard(
 
 @Composable
 private fun DialogIcon(isError: Boolean) {
-    Box(
-        modifier = Modifier
-            .size(38.dp)
-            .clip(RoundedCornerShape(11.dp))
-            .background(Color(0xFFFFE8DA)),
-        contentAlignment = Alignment.Center
-    ) {
-        if (isError) {
-            Text(
-                text = "!",
-                color = Color(0xFFB64D27),
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Normal
-            )
-        } else {
-            Icon(
-                painter = painterResource(R.drawable.settings_ending_sessions),
-                contentDescription = null,
-                tint = Color(0xFFB64D27),
-                modifier = Modifier.size(19.dp)
-            )
-        }
-    }
+        Icon(
+            painter = painterResource(
+                if (isError) {
+                    R.drawable.settings_ending_sessions_error
+                }
+                else {
+                    R.drawable.settings_ending_sessions
+                }
+            ),
+            contentDescription = null,
+            tint = Color.Unspecified,
+            modifier = Modifier.size(44.dp)
+        )
 }
 
 @Composable
