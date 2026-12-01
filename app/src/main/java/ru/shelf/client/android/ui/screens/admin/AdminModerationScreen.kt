@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -13,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -24,6 +26,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import ru.shelf.client.android.R
 import ru.shelf.client.android.data.ApplicationStatus
 import ru.shelf.client.android.data.mockApplicationsList
+import ru.shelf.client.android.ui.components.BannerType
+import ru.shelf.client.android.ui.components.FloatingNotificationBannerHost
 import ru.shelf.client.android.ui.screens.objects.ApplicationDetail
 import ru.shelf.client.android.ui.theme.ShelfTheme
 import ru.shelf.client.android.ui.viewModels.AdminModerationViewModel
@@ -35,6 +39,10 @@ fun AdminModerationScreen(
     onApplicationClick: (String) -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
+
+    LaunchedEffect(Unit) {
+        viewModel.loadApplications()
+    }
 
     AdminModerationContent(
         applications = uiState.applications,
@@ -63,24 +71,15 @@ fun AdminModerationContent(
     onApplicationClick: (String) -> Unit,
     onRetryClick: () -> Unit
 ) {
-    if (isFilterDialogVisible) {
-        StatusFilterDialog(
-            currentStatus = filterStatus,
-            onDismiss = onCloseFilterClick,
-            onSelect = onSelectFilterStatus
-        )
-    }
-
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xFFFFF9F5))
+            .padding(horizontal = 20.dp, vertical = 10.dp)
     ) {
-        // Top Bar
         Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -96,127 +95,191 @@ fun AdminModerationContent(
                     )
                 }
                 Text(
-                    text = "Модерация заявок",
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF352A26)
+                    text = "Профиль",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Normal,
+                    color = Color(0xFFA54E32)
                 )
             }
         }
 
-        // Filter Bar
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "Статус фильтра:",
-                fontSize = 14.sp,
-                color = Color(0xFF84736B)
-            )
+        Spacer(modifier = Modifier.height(20.dp))
 
-            Surface(
+        Text(
+            text = "Административная панель",
+            fontSize = 24.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = Color(0xFF352A26)
+        )
+
+        Spacer(modifier = Modifier.height(20.dp))
+
+        Text(
+            text = "Заявки на добавление объектов",
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = Color(0xFF352A26)
+        )
+
+        Spacer(modifier = Modifier.height(20.dp))
+
+        Text(
+            text = "Статус",
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = Color(0xFF352A26)
+        )
+
+        OutlinedButton(
+            onClick = onOpenFilterClick,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Color(0xFFFFF8F4)
+            ),
+            border = BorderStroke(width = 1.dp, color = Color(0xFFF5C4A8))
+        ) {
+            Row(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable { onOpenFilterClick() },
-                shape = RoundedCornerShape(8.dp),
-                color = filterStatus?.bgColor ?: Color(0xFFFFF8F4),
-                border = BorderStroke(1.dp, Color(0xFFEEDFD6))
+                    .fillMaxWidth()
+                    .height(50.dp)
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = filterStatus?.title ?: "Все статусы",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = filterStatus?.textColor ?: Color(0xFF352A26)
+                Text(
+                    text = filterStatus?.title ?: "Все статусы",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Normal,
+                    color = Color(0xFF3D2B1F)
+                )
+
+                if (isFilterDialogVisible) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.up_arrow),
+                        contentDescription = "Выбрать фильтр",
+                        tint = Color.Unspecified,
                     )
+                } else {
                     Icon(
                         painter = painterResource(id = R.drawable.down_arrow),
                         contentDescription = "Выбрать фильтр",
-                        tint = filterStatus?.textColor ?: Color(0xFF352A26),
-                        modifier = Modifier.size(16.dp)
+                        tint = Color.Unspecified,
                     )
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        if(isFilterDialogVisible){
+            Spacer(modifier = Modifier.height(20.dp))
 
-        // Content States
+            FilterButton(
+                onClick = { onSelectFilterStatus(null) },
+                filterName = "Все",
+                filterStatus = filterStatus
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            FilterButton(
+                onClick = { onSelectFilterStatus(ApplicationStatus.MODERATION) },
+                filterName = ApplicationStatus.MODERATION.title,
+                filterStatus = filterStatus
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            FilterButton(
+                onClick = { onSelectFilterStatus(ApplicationStatus.APPROVED) },
+                filterName = ApplicationStatus.APPROVED.title,
+                filterStatus = filterStatus
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            FilterButton(
+                onClick = { onSelectFilterStatus(ApplicationStatus.REJECTED) },
+                filterName = ApplicationStatus.REJECTED.title,
+                filterStatus = filterStatus
+            )
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Text(
+            text = "Сначала ранние заявки",
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Normal,
+            color = Color(0xFF84736B)
+        )
+
+        Spacer(modifier = Modifier.height(20.dp))
+
         when {
             isLoadingError -> {
-                // Load Error View (680-4315)
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(24.dp),
-                    contentAlignment = Alignment.Center
+
+                FloatingNotificationBannerHost(
+                    modifier = Modifier.fillMaxWidth(),
+                    message = "Не удалось загрузить заявки. Попробуйте позже",
+                    typeError = BannerType.Failed
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                OutlinedButton(
+                    onClick = onRetryClick,
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFFFF8F4)
+                    ),
+                    border = BorderStroke(width = 1.dp, color = Color(0xFFF5C4A8))
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            text = "Не удалось загрузить заявки",
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF352A26),
-                            textAlign = TextAlign.Center
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = "Проверьте подключение к сети и попробуйте позже",
-                            fontSize = 14.sp,
-                            color = Color(0xFF84736B),
-                            textAlign = TextAlign.Center
-                        )
-                        Spacer(modifier = Modifier.height(20.dp))
-                        Button(
-                            onClick = onRetryClick,
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFA6541F)),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Text("Повторить", color = Color.White)
-                        }
-                    }
+                    Text(
+                        text = "Повторить загрузку",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color(0xFFA6541F)
+                    )
                 }
             }
 
             applications.isEmpty() -> {
-                // Empty List View (680-4274)
-                Box(
+                Card(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .padding(24.dp),
-                    contentAlignment = Alignment.Center
+                        .fillMaxWidth()
+                        ,
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = Color.White
+                    ),
+                    border = BorderStroke(width = 1.dp, color = Color(0xFFEEDFD6))
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(all = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
                         Text(
-                            text = "Заявок нет",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
+                            text = "Заявки не найдены",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
                             color = Color(0xFF352A26)
                         )
-                        Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "Заявок с выбранным статусом фильтрации пока не поступало",
+                            text = "По выбранному статусу заявок нет. Попробуйте изменить фильтр.",
                             fontSize = 14.sp,
                             color = Color(0xFF84736B),
-                            textAlign = TextAlign.Center
+                            fontWeight = FontWeight.Normal
                         )
                     }
                 }
             }
 
             else -> {
-                // List of Applications (680-3619)
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(applications) { app ->
@@ -230,6 +293,56 @@ fun AdminModerationContent(
         }
     }
 }
+
+@Composable
+fun FilterButton(
+    onClick: () -> Unit,
+    filterName: String,
+    filterStatus: ApplicationStatus?,
+){
+    val isChoose = filterStatus == null && filterName == "Все" || filterStatus?.title == filterName
+
+    OutlinedButton(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = if(isChoose) Color(0xFFEEDFD6) else Color.White
+        ),
+        border = BorderStroke(width = 1.dp, color = Color(0xFFEEDFD6))
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(50.dp)
+                .padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = filterName,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Normal,
+                color = if(isChoose) Color(0xFFA6541F) else Color(0xFF352A26)
+            )
+
+            if (isChoose) {
+                Icon(
+                    painter = painterResource(id = R.drawable.check),
+                    contentDescription = null,
+                    tint = Color.Unspecified,
+                )
+            } else {
+                Icon(
+                    painter = painterResource(id = R.drawable.right_arrow),
+                    contentDescription = null,
+                    tint = Color.Unspecified,
+                )
+            }
+        }
+    }
+}
+
 
 @Composable
 fun AdminApplicationCard(
@@ -246,39 +359,33 @@ fun AdminApplicationCard(
         border = BorderStroke(1.dp, Color(0xFFEEDFD6))
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
+
+            Text(
+                text = "Заявка № ${application.id}",
+                fontSize = 12.sp,
+                color = Color(0xFF84736B)
+            )
+
+            Spacer(modifier = Modifier.height(4.dp))
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Заявка № ${application.id}",
-                    fontSize = 12.sp,
-                    color = Color(0xFF84736B)
+                    text = application.title,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF352A26)
                 )
 
-                Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = application.status.bgColor
-                ) {
-                    Text(
-                        text = application.status.title,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = application.status.textColor,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                    )
-                }
+                Icon(
+                    painter = painterResource(R.drawable.right_arrow),
+                    contentDescription = null,
+                    tint = Color.Unspecified
+                )
             }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Text(
-                text = application.title,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFF352A26)
-            )
 
             Spacer(modifier = Modifier.height(4.dp))
 
@@ -290,20 +397,27 @@ fun AdminApplicationCard(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            Text(
-                text = application.description,
-                fontSize = 14.sp,
-                color = Color(0xFF5A4A42),
-                maxLines = 2
-            )
-
-            Spacer(modifier = Modifier.height(10.dp))
 
             Text(
                 text = "Дата подачи: ${application.sendDate}",
                 fontSize = 12.sp,
                 color = Color(0xFF84736B)
             )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Surface(
+                shape = RoundedCornerShape(6.dp),
+                color = application.status.bgColor
+            ) {
+                Text(
+                    text = application.status.title,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = application.status.textColor,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                )
+            }
         }
     }
 }
@@ -381,11 +495,50 @@ fun StatusFilterDialog(
 @Composable
 fun Preview_AdminModerationScreen() {
     ShelfTheme {
+//        AdminModerationContent(
+//            applications = mockApplicationsList,
+//            filterStatus = ApplicationStatus.MODERATION,
+//            isFilterDialogVisible = false,
+//            isLoadingError = false,
+//            onBackClick = {},
+//            onOpenFilterClick = {},
+//            onCloseFilterClick = {},
+//            onSelectFilterStatus = {},
+//            onApplicationClick = {},
+//            onRetryClick = {}
+//        )
+        AdminModerationScreen ()
+    }
+}
+
+@Preview(name = "Admin Moderation Screen Empty", showBackground = true)
+@Composable
+fun Preview_AdminModerationEmptyScreen() {
+    ShelfTheme {
         AdminModerationContent(
-            applications = mockApplicationsList,
+            applications = listOf(),
+            filterStatus = ApplicationStatus.MODERATION,
+            isFilterDialogVisible = true,
+            isLoadingError = false,
+            onBackClick = {},
+            onOpenFilterClick = {},
+            onCloseFilterClick = {},
+            onSelectFilterStatus = {},
+            onApplicationClick = {},
+            onRetryClick = {}
+        )
+    }
+}
+
+@Preview(name = "Admin Moderation Screen Error", showBackground = true)
+@Composable
+fun Preview_AdminModerationErrorScreen() {
+    ShelfTheme {
+        AdminModerationContent(
+            applications = listOf(),
             filterStatus = ApplicationStatus.MODERATION,
             isFilterDialogVisible = false,
-            isLoadingError = false,
+            isLoadingError = true,
             onBackClick = {},
             onOpenFilterClick = {},
             onCloseFilterClick = {},

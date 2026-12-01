@@ -1,5 +1,7 @@
 package ru.shelf.client.android.data
 
+import androidx.compose.runtime.mutableStateListOf
+
 data class Category(
     val id: String,
     val name: String,
@@ -37,7 +39,7 @@ data class Rating(
     val platformName: String
 )
 
-val mockCategory = listOf(
+val mockCategory = mutableStateListOf(
     Category(
         id = "1",
         name = "Книги",
@@ -89,10 +91,28 @@ val mockCategory = listOf(
         listAvailableStatus = listOf(),
         isProgressAvailable = false,
         unitProgress = null
+    ),
+    Category(
+        id = "7",
+        name = "Мультфильмы",
+        listAvailableStatus = listOf(
+            "Не просмотрен", "Не досмотрен", "Просмотрен"
+        ),
+        isProgressAvailable = true,
+        unitProgress = "мин."
+    ),
+    Category(
+        id = "8",
+        name = "Сериалы",
+        listAvailableStatus = listOf(
+            "Не просмотрен", "Смотрю", "Просмотрен"
+        ),
+        isProgressAvailable = true,
+        unitProgress = "серий"
     )
 )
 
-val mockCatalogObjects = listOf(
+val mockCatalogObjects = mutableStateListOf(
     CatalogObject(
         id = "1",
         category = mockCategory[0],

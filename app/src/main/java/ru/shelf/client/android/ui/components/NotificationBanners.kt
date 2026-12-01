@@ -18,6 +18,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import kotlinx.coroutines.delay
 import ru.shelf.client.android.R
 import ru.shelf.client.android.ui.theme.ShelfTheme
@@ -53,7 +54,7 @@ fun NotificationBanner(
             BannerType.Success) Color(0xFFDEE3D0) else Color(0xFFFAADAD)) ),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 6.dp)
+            .padding(vertical = 6.dp)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
@@ -93,6 +94,7 @@ fun NotificationBanner(
 
 @Composable
 fun FloatingNotificationBannerHost(
+    modifier: Modifier = Modifier,
     message: String?,
     typeError: BannerType = BannerType.Failed,
     onDismiss: () -> Unit = {}
@@ -107,16 +109,23 @@ fun FloatingNotificationBannerHost(
         }
     }
 
-    AnimatedVisibility(
-        visible = visibleMessage != null,
-        enter = fadeIn() + slideInVertically(initialOffsetY = { -it }),
-        exit = fadeOut() + slideOutVertically(targetOffsetY = { -it })
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .zIndex(100f),
+        contentAlignment = Alignment.TopCenter
     ) {
-        visibleMessage?.let { msg ->
-            NotificationBanner(
-                message = msg,
-                typeError = typeError
-            )
+        AnimatedVisibility(
+            visible = visibleMessage != null,
+            enter = fadeIn() + slideInVertically(initialOffsetY = { -it }),
+            exit = fadeOut() + slideOutVertically(targetOffsetY = { -it })
+        ) {
+            visibleMessage?.let { msg ->
+                NotificationBanner(
+                    message = msg,
+                    typeError = typeError
+                )
+            }
         }
     }
 }

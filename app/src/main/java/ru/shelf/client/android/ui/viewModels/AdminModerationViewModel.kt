@@ -10,7 +10,7 @@ import ru.shelf.client.android.data.mockApplicationsList
 import ru.shelf.client.android.ui.screens.objects.ApplicationDetail
 
 data class AdminModerationUiState(
-    val filterStatus: ApplicationStatus? = ApplicationStatus.MODERATION, // null means "Все"
+    val filterStatus: ApplicationStatus? = ApplicationStatus.MODERATION,
     val isFilterDialogVisible: Boolean = false,
     val isLoadingError: Boolean = false,
     val applications: List<ApplicationDetail> = emptyList()

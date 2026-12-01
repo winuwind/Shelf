@@ -39,35 +39,15 @@ fun AdminProfileScreen(
             .verticalScroll(scrollState)
             .padding(horizontal = 20.dp, vertical = 24.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "Профиль",
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFF352A26)
-            )
-
-            Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = Color(0xFFFDECE5)
-            ) {
-                Text(
-                    text = "Администратор",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFFA6541F),
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                )
-            }
-        }
+        Text(
+            text = "Профиль",
+            fontSize = 24.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFF352A26)
+        )
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        // Admin Info Card
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
@@ -81,20 +61,11 @@ fun AdminProfileScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(60.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFFFDECE5)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = user.name.take(1).uppercase(),
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFFA6541F)
-                    )
-                }
+                Icon(
+                    painter = painterResource(R.drawable.standard_avatar),
+                    contentDescription = null,
+                    tint = Color.Unspecified
+                )
 
                 Column {
                     Text(
@@ -122,14 +93,14 @@ fun AdminProfileScreen(
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        // Moderation Panel Button
         Card(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
-                .clickable { onOpenModerationClick() },
+                .clickable { onOpenModerationClick() }
+            ,
             shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3EC)),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
             border = BorderStroke(1.dp, Color(0xFFF5C4A8))
         ) {
             Row(
@@ -146,26 +117,18 @@ fun AdminProfileScreen(
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF352A26)
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "Модерация заявок на создание объектов и разделов",
-                        fontSize = 13.sp,
-                        color = Color(0xFF84736B)
-                    )
                 }
 
                 Icon(
                     painter = painterResource(id = R.drawable.right_arrow),
                     contentDescription = "Перейти",
-                    tint = Color(0xFFA6541F),
-                    modifier = Modifier.size(24.dp)
+                    tint = Color.Unspecified
                 )
             }
         }
 
         Spacer(modifier = Modifier.height(32.dp))
 
-        // Logout Button
         OutlinedButton(
             onClick = onLogoutClick,
             modifier = Modifier

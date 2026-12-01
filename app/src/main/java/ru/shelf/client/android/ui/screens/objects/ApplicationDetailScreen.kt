@@ -35,11 +35,16 @@ data class ApplicationDetail(
     val reviewDate: String? = null,
     val objectId: String? = null,
     val rejectionReason: String? = null,
+    val authorName: String = "Анна Соколова",
     val hasNewCategoryProposal: Boolean = false,
+    val proposedNewCategoryName: String? = null,
     val proposedCategoryStatuses: List<String> = listOf("Читаю", "Просмотрено", "Запланировано"),
     val proposedCategoryHasProgress: Boolean = true,
     val proposedCategoryProgressUnit: String? = "стр.",
-    val proposedObjectProgressLimit: Int? = 350
+    val proposedObjectProgressLimit: Int? = 350,
+    val finalCategory: String? = null,
+    val isNewCategoryCreated: Boolean = false,
+    val reviewerName: String? = null
 )
 
 @Composable

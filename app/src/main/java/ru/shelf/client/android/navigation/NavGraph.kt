@@ -43,6 +43,10 @@ import ru.shelf.client.android.ui.screens.objects.CategorySelectionScreen
 import ru.shelf.client.android.ui.screens.profile.ProfileScreen
 import ru.shelf.client.android.data.User
 import ru.shelf.client.android.data.mockUserAdmin
+import ru.shelf.client.android.ui.screens.communities.CommunityDetailScreen
+import ru.shelf.client.android.ui.screens.communities.CommunityManagementScreen
+import ru.shelf.client.android.ui.screens.communities.CreatePublicationScreen
+import ru.shelf.client.android.ui.screens.communities.SuggestPublicationScreen
 import ru.shelf.client.android.ui.screens.admin.AdminAccessDeniedScreen
 import ru.shelf.client.android.ui.screens.admin.AdminApplicationDetailScreen
 import ru.shelf.client.android.ui.screens.admin.AdminModerationScreen
@@ -216,7 +220,13 @@ fun AppNavGraph(
 
                 composable(Routes.Search.route) {
                     if (currentUser?.isAdmin == true) {
-                        AdminAccessDeniedScreen(onNavigateHome = { navController.navigate(Routes.AdminProfile.route) })
+                        AdminAccessDeniedScreen(
+                            title = "Поиск",
+                            onBackClick = {
+                                navController.popBackStack()
+                            },
+                            onNavigateHome = { navController.navigate(Routes.AdminProfile.route) }
+                        )
                     } else {
                         SearchScreen(
                             onNavigateToUser = { userId ->
@@ -224,7 +234,7 @@ fun AppNavGraph(
                                 navController.navigate(Routes.Profile.route)
                             },
                             onNavigateToCommunity = { communityId ->
-                                navController.navigate(Routes.Communities.route)
+                                navController.navigate(Routes.CommunityDetail.createRoute(communityId))
                             },
                             onNavigateToCatalog = {
                                 navController.navigate(Routes.Catalog.route)
@@ -235,7 +245,13 @@ fun AppNavGraph(
 
                 composable(Routes.Messages.route) {
                     if (currentUser?.isAdmin == true) {
-                        AdminAccessDeniedScreen(onNavigateHome = { navController.navigate(Routes.AdminProfile.route) })
+                        AdminAccessDeniedScreen(
+                            title = "Сообщения",
+                            onBackClick = {
+                                navController.popBackStack()
+                            },
+                            onNavigateHome = { navController.navigate(Routes.AdminProfile.route) }
+                        )
                     } else {
                         MessagesPlaceholderScreen()
                     }
@@ -290,6 +306,10 @@ fun AppNavGraph(
                         )
                     } else {
                         AdminAccessDeniedScreen(
+                            title = "Административная панель",
+                            onBackClick = {
+                                navController.popBackStack()
+                            },
                             onNavigateHome = { navController.navigate(Routes.Catalog.route) }
                         )
                     }
@@ -305,6 +325,10 @@ fun AppNavGraph(
                         )
                     } else {
                         AdminAccessDeniedScreen(
+                            title = "Административная панель",
+                            onBackClick = {
+                                navController.popBackStack()
+                            },
                             onNavigateHome = { navController.navigate(Routes.Catalog.route) }
                         )
                     }
@@ -315,10 +339,17 @@ fun AppNavGraph(
                         val appId = backStackEntry.arguments?.getString("applicationId") ?: "1042"
                         AdminApplicationDetailScreen(
                             applicationId = appId,
-                            onBackClick = { navController.popBackStack() }
+                            onBackClick = { navController.popBackStack() },
+                            onNavigateToObject = { objectId ->
+                                navController.navigate(Routes.ObjectDetail.createRoute(objectId))
+                            }
                         )
                     } else {
                         AdminAccessDeniedScreen(
+                            title = "Административная панель",
+                            onBackClick = {
+                                navController.popBackStack()
+                            },
                             onNavigateHome = { navController.navigate(Routes.Catalog.route) }
                         )
                     }
@@ -326,13 +357,21 @@ fun AppNavGraph(
 
                 composable(Routes.AdminAccessDenied.route) {
                     AdminAccessDeniedScreen(
-                        onNavigateHome = { navController.navigate(Routes.Catalog.route) }
+                        title = "Административная панель",
+                        onBackClick = { navController.popBackStack() },
+                        onNavigateHome = { navController.navigate(Routes.AdminProfile.route) }
                     )
                 }
 
                 composable(Routes.Friends.route) {
                     if (currentUser?.isAdmin == true) {
-                        AdminAccessDeniedScreen(onNavigateHome = { navController.navigate(Routes.AdminProfile.route) })
+                        AdminAccessDeniedScreen(
+                            title = "Друзья",
+                            onBackClick = {
+                                navController.popBackStack()
+                            },
+                            onNavigateHome = { navController.navigate(Routes.Catalog.route) }
+                        )
                     } else {
                         FriendsScreen(
                             userId = activeProfileUserId,
@@ -347,18 +386,116 @@ fun AppNavGraph(
 
                 composable(Routes.Communities.route) {
                     if (currentUser?.isAdmin == true) {
-                        AdminAccessDeniedScreen(onNavigateHome = { navController.navigate(Routes.AdminProfile.route) })
+                        AdminAccessDeniedScreen(
+                            title = "Сообщества",
+                            onBackClick = {
+                                navController.popBackStack()
+                            },
+                            onNavigateHome = { navController.navigate(Routes.Catalog.route) }
+                        )
                     } else {
                         ru.shelf.client.android.ui.screens.communities.CommunitiesScreen(
                             userId = activeProfileUserId,
+                            onBackClick = { navController.popBackStack() },
+                            onCommunityClick = { community ->
+                                navController.navigate(Routes.CommunityDetail.createRoute(community.id))
+                            }
+                        )
+                    }
+                }
+
+                composable(Routes.CommunityDetail.route) { backStackEntry ->
+                    if (currentUser?.isAdmin == true) {
+                        AdminAccessDeniedScreen(
+                            title = "Сообщество",
+                            onBackClick = {
+                                navController.popBackStack()
+                            },
+                            onNavigateHome = { navController.navigate(Routes.Catalog.route) }
+                        )
+                    } else {
+                        val communityId = backStackEntry.arguments?.getString("communityId") ?: "1"
+                        CommunityDetailScreen(
+                            communityId = communityId,
+                            onBackClick = { navController.popBackStack() },
+                            onOpenManagementClick = {
+                                navController.navigate(Routes.CommunityManagement.createRoute(communityId))
+                            },
+                            onOpenCreatePublicationClick = {
+                                navController.navigate(Routes.CreatePublication.createRoute(communityId))
+                            },
+                            onOpenSuggestPublicationClick = {
+                                navController.navigate(Routes.SuggestPublication.createRoute(communityId))
+                            }
+                        )
+                    }
+                }
+
+                composable(Routes.CommunityManagement.route) { backStackEntry ->
+                    if (currentUser?.isAdmin == true) {
+                        AdminAccessDeniedScreen(
+                            title = "Сообщество",
+                            onBackClick = {
+                                navController.popBackStack()
+                            },
+                            onNavigateHome = { navController.navigate(Routes.Catalog.route) }
+                        )
+                    } else {
+                        val communityId = backStackEntry.arguments?.getString("communityId") ?: "1"
+                        CommunityManagementScreen(
+                            communityId = communityId,
                             onBackClick = { navController.popBackStack() }
+                        )
+                    }
+                }
+
+                composable(Routes.CreatePublication.route) { backStackEntry ->
+                    if (currentUser?.isAdmin == true) {
+                        AdminAccessDeniedScreen(
+                            title = "Публикации",
+                            onBackClick = {
+                                navController.popBackStack()
+                            },
+                            onNavigateHome = { navController.navigate(Routes.Catalog.route) }
+                        )
+                    } else {
+                        val communityId = backStackEntry.arguments?.getString("communityId") ?: "1"
+                        CreatePublicationScreen(
+                            communityId = communityId,
+                            onBackClick = { navController.popBackStack() },
+                            onSubmitClick = { navController.popBackStack() }
+                        )
+                    }
+                }
+
+                composable(Routes.SuggestPublication.route) { backStackEntry ->
+                    if (currentUser?.isAdmin == true) {
+                        AdminAccessDeniedScreen(
+                            title = "Публикации",
+                            onBackClick = {
+                                navController.popBackStack()
+                            },
+                            onNavigateHome = { navController.navigate(Routes.Catalog.route) }
+                        )
+                    } else {
+                        val communityId = backStackEntry.arguments?.getString("communityId") ?: "1"
+                        SuggestPublicationScreen(
+                            communityId = communityId,
+                            onBackClick = { navController.popBackStack() },
+                            onSubmitClick = { navController.popBackStack() }
                         )
                     }
                 }
 
                 composable(Routes.Collections.route) {
                     if (currentUser?.isAdmin == true) {
-                        AdminAccessDeniedScreen(onNavigateHome = { navController.navigate(Routes.AdminProfile.route) })
+                        AdminAccessDeniedScreen(
+                            title = "Коллекции",
+                            onBackClick = {
+                                navController.popBackStack()
+                            },
+                            onNavigateHome = { navController.navigate(Routes.Catalog.route) }
+                        )
                     } else {
                         ru.shelf.client.android.ui.screens.collections.CollectionsScreen(
                             userId = activeProfileUserId,

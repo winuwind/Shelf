@@ -39,4 +39,16 @@ sealed class Routes(val route: String) {
         fun createRoute(applicationId: String) = "admin_application_detail/$applicationId"
     }
     object AdminAccessDenied : Routes("admin_access_denied")
+    object CommunityDetail : Routes("community_detail/{communityId}") {
+        fun createRoute(communityId: String) = "community_detail/$communityId"
+    }
+    object CommunityManagement : Routes("community_management/{communityId}") {
+        fun createRoute(communityId: String) = "community_management/$communityId"
+    }
+    object CreatePublication : Routes("create_publication/{communityId}") {
+        fun createRoute(communityId: String) = "create_publication/$communityId"
+    }
+    object SuggestPublication : Routes("suggest_publication/{communityId}") {
+        fun createRoute(communityId: String) = "suggest_publication/$communityId"
+    }
 }
