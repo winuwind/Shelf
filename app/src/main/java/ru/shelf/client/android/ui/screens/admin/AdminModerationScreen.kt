@@ -71,12 +71,16 @@ fun AdminModerationContent(
     onApplicationClick: (String) -> Unit,
     onRetryClick: () -> Unit
 ) {
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xFFFFF9F5))
-            .padding(horizontal = 20.dp, vertical = 10.dp)
     ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 20.dp, vertical = 10.dp)
+        ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth(),
@@ -217,13 +221,6 @@ fun AdminModerationContent(
 
         when {
             isLoadingError -> {
-
-                FloatingNotificationBannerHost(
-                    modifier = Modifier.fillMaxWidth(),
-                    message = "Не удалось загрузить заявки. Попробуйте позже",
-                    typeError = BannerType.Failed
-                )
-
                 Spacer(modifier = Modifier.height(12.dp))
 
                 OutlinedButton(
@@ -290,6 +287,15 @@ fun AdminModerationContent(
                     }
                 }
             }
+        }
+        }
+
+        if (isLoadingError) {
+            FloatingNotificationBannerHost(
+                modifier = Modifier.align(Alignment.TopCenter),
+                message = "Не удалось загрузить заявки. Попробуйте позже",
+                typeError = BannerType.Failed
+            )
         }
     }
 }

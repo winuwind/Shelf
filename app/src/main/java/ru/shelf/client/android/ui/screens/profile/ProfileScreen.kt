@@ -141,29 +141,26 @@ fun ProfileContent(
         )
     }
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(ScreenBgColor)
     ) {
-        ProfileTopBar(
-            title = if (isMe) "Профиль" else "Профиль ${user.name}",
-            showMenu = isMe,
-            onBackClick = onBackClick,
-            onSettingsClick = onSettingsClick
-        )
-
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 24.dp)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
         ) {
-            item {
-                ru.shelf.client.android.ui.components.FloatingNotificationBannerHost(
-                    message = activeBanner,
-                    typeError = BannerType.Success,
-                    onDismiss = { activeBanner = null }
-                )
-            }
+            ProfileTopBar(
+                title = if (isMe) "Профиль" else "Профиль ${user.name}",
+                showMenu = isMe,
+                onBackClick = onBackClick,
+                onSettingsClick = onSettingsClick
+            )
+
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = 24.dp)
+            ) {
 
             item {
                 ProfileHeader(user = user, isMe = isMe)
@@ -228,6 +225,14 @@ fun ProfileContent(
                 }
             }
         }
+        }
+
+        ru.shelf.client.android.ui.components.FloatingNotificationBannerHost(
+            modifier = Modifier.align(Alignment.TopCenter),
+            message = activeBanner,
+            typeError = BannerType.Success,
+            onDismiss = { activeBanner = null }
+        )
     }
 }
 

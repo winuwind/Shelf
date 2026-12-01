@@ -1,10 +1,13 @@
 package ru.shelf.client.android.ui.viewModels
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import ru.shelf.client.android.data.CommunitiesRepository
 import ru.shelf.client.android.data.Community
 import ru.shelf.client.android.data.Friend
 import ru.shelf.client.android.data.User
@@ -28,13 +31,6 @@ val mockSearchUsers = listOf(
     )
 )
 
-val mockSearchCommunities = listOf(
-    Community("1", "Мир книгоманов"),
-    Community("2", "Фильмы Нолана"),
-    Community("3", "Клуб любителей манги"),
-    Community("4", "Вселенная Ведьмака")
-)
-
 enum class SearchTab(val title: String) {
     USERS("Пользователи"),
     COMMUNITIES("Сообщества")
@@ -53,7 +49,7 @@ data class SearchUiState(
 
     val isResultsEmpty: Boolean
         get() = isSearchStarted && ((selectedTab == SearchTab.USERS && usersResult.isEmpty()) ||
-                (selectedTab == SearchTab.COMMUNITIES && communitiesResult.isEmpty()))
+            (selectedTab == SearchTab.COMMUNITIES && communitiesResult.isEmpty()))
 }
 
 class SearchViewModel : ViewModel() {
@@ -62,6 +58,11 @@ class SearchViewModel : ViewModel() {
 
     init {
         performSearch()
+        viewModelScope.launch {
+            CommunitiesRepository.communities.collect {
+                performSearch()
+            }
+        }
     }
 
     fun onSearchQueryChange(query: String) {
@@ -101,9 +102,7 @@ class SearchViewModel : ViewModel() {
             it.name.contains(query, ignoreCase = true) || it.bio.contains(query, ignoreCase = true)
         }
 
-        val filteredCommunities = mockSearchCommunities.filter {
-            it.name.contains(query, ignoreCase = true)
-        }
+        val filteredCommunities = CommunitiesRepository.getSearchCommunities(query)
 
         _uiState.update {
             it.copy(

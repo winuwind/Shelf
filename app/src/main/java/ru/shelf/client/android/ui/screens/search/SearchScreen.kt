@@ -342,20 +342,11 @@ fun SearchCommunityCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(46.dp)
-                    .clip(CircleShape)
-                    .background(Color(0xFFFFE8DA)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    painter = painterResource(id = R.drawable.community_not_found_and_standard_avatar),
-                    contentDescription = null,
-                    tint = Color.Unspecified,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
+            ru.shelf.client.android.ui.components.CommunityAvatarImage(
+                avatarUrl = community.imageUrl,
+                modifier = Modifier.size(46.dp),
+                cornerRadius = 12.dp
+            )
 
             Column(
                 modifier = Modifier.weight(1f)

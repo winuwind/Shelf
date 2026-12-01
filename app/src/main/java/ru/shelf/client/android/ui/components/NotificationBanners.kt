@@ -34,7 +34,7 @@ enum class BannerErrorType(val message: String) {
     MESSAGING_BLOCKED("Обмен сообщениями недоступен из-за блокировки")
 }
 
-enum class BannerType{
+enum class BannerType {
     Success,
     Failed,
     Blocked,
@@ -45,47 +45,55 @@ fun NotificationBanner(
     message: String,
     typeError: BannerType = BannerType.Failed
 ) {
+    val containerColor = when (typeError) {
+        BannerType.Success -> Color(0xFFEDF4EA)
+        BannerType.Failed -> Color(0xFFFFF0EB)
+        BannerType.Blocked -> Color(0xFFFFE8DA)
+    }
+    val borderColor = when (typeError) {
+        BannerType.Success -> Color(0xFFD6E3D0)
+        BannerType.Failed -> Color(0xFFEBC5B9)
+        BannerType.Blocked -> Color(0xFFFFE8DA)
+    }
+    val textColor = when (typeError) {
+        BannerType.Success -> Color(0xFF487154)
+        BannerType.Failed -> Color(0xFFB44736)
+        BannerType.Blocked -> Color(0xFFA54E32)
+    }
 
     Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = if (typeError == BannerType.Blocked) Color(0xFFFFE8DA) else (if (typeError ==
-                BannerType.Success) Color(0xFFEDF4EA) else Color(0xFFF9E1E1))),
-        border = BorderStroke(1.dp, color = if (typeError == BannerType.Blocked) Color(0xFFFFE8DA) else (if (typeError ==
-            BannerType.Success) Color(0xFFDEE3D0) else Color(0xFFFAADAD)) ),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 6.dp)
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = containerColor),
+        border = BorderStroke(1.dp, color = borderColor),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        modifier = Modifier.fillMaxWidth()
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            var color = Color(0xFFA54E32);
             if (typeError == BannerType.Success) {
                 Icon(
                     painter = painterResource(id = R.drawable.check),
                     contentDescription = null,
-                    tint = Color.Unspecified,
+                    tint = Color(0xFF487154),
                     modifier = Modifier.size(18.dp)
                 )
-                color = Color(0xFF487154)
-            }
-            else if (typeError == BannerType.Blocked){
+            } else if (typeError == BannerType.Blocked) {
                 Icon(
                     painter = painterResource(id = R.drawable.collection_access_settings),
                     contentDescription = null,
                     tint = Color.Unspecified,
                     modifier = Modifier.size(18.dp)
                 )
-                color = Color(0xFFA54E32)
             }
 
             Text(
                 text = message,
                 fontSize = 14.sp,
-                fontWeight = FontWeight.Normal,
-                color = color,
+                fontWeight = FontWeight.Medium,
+                color = textColor,
                 lineHeight = 20.sp
             )
         }
@@ -97,33 +105,45 @@ fun FloatingNotificationBannerHost(
     modifier: Modifier = Modifier,
     message: String?,
     typeError: BannerType = BannerType.Failed,
+    bannerKey: Any? = message,
     onDismiss: () -> Unit = {}
 ) {
-    var visibleMessage by remember(message) { mutableStateOf(message) }
+    var isVisible by remember(message, bannerKey) { mutableStateOf(message != null) }
+    var lastMessage by remember { mutableStateOf(message) }
+    var lastType by remember { mutableStateOf(typeError) }
 
-    LaunchedEffect(visibleMessage) {
-        if (visibleMessage != null) {
+    if (message != null) {
+        lastMessage = message
+        lastType = typeError
+    }
+
+    LaunchedEffect(message, bannerKey) {
+        if (message != null) {
+            isVisible = true
             delay(5.seconds)
-            visibleMessage = null
+            isVisible = false
             onDismiss()
+        } else {
+            isVisible = false
         }
     }
 
     Box(
         modifier = modifier
             .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 12.dp)
             .zIndex(100f),
         contentAlignment = Alignment.TopCenter
     ) {
         AnimatedVisibility(
-            visible = visibleMessage != null,
+            visible = isVisible && lastMessage != null,
             enter = fadeIn() + slideInVertically(initialOffsetY = { -it }),
             exit = fadeOut() + slideOutVertically(targetOffsetY = { -it })
         ) {
-            visibleMessage?.let { msg ->
+            lastMessage?.let { msg ->
                 NotificationBanner(
                     message = msg,
-                    typeError = typeError
+                    typeError = lastType
                 )
             }
         }
@@ -193,4 +213,3 @@ fun Preview_Banner_Success() {
         NotificationBanner(message = "Успех", typeError = BannerType.Success)
     }
 }
-

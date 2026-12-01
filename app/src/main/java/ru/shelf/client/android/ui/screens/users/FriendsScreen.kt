@@ -104,21 +104,18 @@ fun FriendsScreen(
 
     var activeBanner by remember(bannerNotification) { mutableStateOf(bannerNotification) }
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xFFFFF9F5))
     ) {
-        FriendsTopBar(
-            title = "Друзья",
-            onBackClick = onBackClick
-        )
-
-        FloatingNotificationBannerHost(
-            message = activeBanner,
-            typeError = BannerType.Failed,
-            onDismiss = { activeBanner = null }
-        )
+        Column(
+            modifier = Modifier.fillMaxSize()
+        ) {
+            FriendsTopBar(
+                title = "Друзья",
+                onBackClick = onBackClick
+            )
 
         if (errorState != null) {
             FriendsErrorBanner(
@@ -163,6 +160,14 @@ fun FriendsScreen(
                 onUserClick = onUserClick
             )
         }
+        }
+
+        FloatingNotificationBannerHost(
+            modifier = Modifier.align(Alignment.TopCenter),
+            message = activeBanner,
+            typeError = BannerType.Failed,
+            onDismiss = { activeBanner = null }
+        )
     }
 }
 

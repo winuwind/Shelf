@@ -233,12 +233,16 @@ fun ObjectDetailContent(
         )
     }
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xFFFFF9F5))
-            .padding(horizontal = 20.dp, vertical = 12.dp)
     ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 20.dp, vertical = 12.dp)
+        ) {
         Row(
             modifier = Modifier
                 .clickable { onBackClick() }
@@ -269,15 +273,6 @@ fun ObjectDetailContent(
         )
 
         Spacer(modifier = Modifier.height(16.dp))
-
-        FloatingNotificationBannerHost(
-            message = activeBanner,
-            typeError = typeBanner ?: BannerType.Success,
-            onDismiss = {
-                activeBanner = null
-                onDismissBanner()
-            }
-        )
 
         LazyColumn(
             modifier = Modifier
@@ -1447,6 +1442,17 @@ fun ObjectDetailContent(
                 )
             }
         }
+        }
+
+        FloatingNotificationBannerHost(
+            modifier = Modifier.align(Alignment.TopCenter),
+            message = activeBanner,
+            typeError = typeBanner ?: BannerType.Success,
+            onDismiss = {
+                activeBanner = null
+                onDismissBanner()
+            }
+        )
     }
 }
 

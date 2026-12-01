@@ -35,7 +35,13 @@ class ProfileViewModel : ViewModel() {
 
     private fun fetchUserFromRepository(userId: String): User {
         return when (userId) {
-            CURRENT_USER_ID, mockUserMe.id -> mockUserMe
+            CURRENT_USER_ID, mockUserMe.id -> {
+                val myCommunities = ru.shelf.client.android.data.CommunitiesRepository.getUserCommunities(CURRENT_USER_ID)
+                mockUserMe.copy(
+                    communitiesPreview = myCommunities,
+                    communitiesCount = myCommunities.size
+                )
+            }
             mockUserAnna.id -> mockUserAnna
             mockUserAdmin.id -> mockUserAdmin
             else -> mockUserAnna.copy(id = userId)
