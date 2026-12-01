@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,6 +46,7 @@ import ru.shelf.client.android.data.User
 import ru.shelf.client.android.data.mockUserAdmin
 import ru.shelf.client.android.ui.screens.communities.CommunityDetailScreen
 import ru.shelf.client.android.ui.screens.communities.CommunityManagementScreen
+import ru.shelf.client.android.ui.screens.communities.CreateCommunityScreen
 import ru.shelf.client.android.ui.screens.communities.CreatePublicationScreen
 import ru.shelf.client.android.ui.screens.communities.SuggestPublicationScreen
 import ru.shelf.client.android.ui.screens.admin.AdminAccessDeniedScreen
@@ -70,15 +72,39 @@ fun AppNavGraph(
     var activeProfileUserId by remember { mutableStateOf<String>(CURRENT_USER_ID) }
 
     var pendingTargetRoute by remember { mutableStateOf<String?>(null) }
+    var lastSelectedTabRoute by remember { mutableStateOf(Routes.Catalog.route) }
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route ?: Routes.Catalog.route
+
+    val authRoutes = remember {
+        setOf(
+            Routes.SignIn.route,
+            Routes.SignUp.route,
+            Routes.Registration.route,
+            Routes.RestoreAccess.route,
+            Routes.ChangePassword.route,
+            Routes.Faq.route,
+            Routes.EmailSentSuccess.route,
+            Routes.EmailSentError.route,
+            Routes.EmailVerifySuccess.route,
+            Routes.EmailVerifyError.route
+        )
+    }
+
+    LaunchedEffect(currentRoute, navBackStackEntry) {
+        if (currentRoute == Routes.Catalog.route && navController.previousBackStackEntry == null) {
+            lastSelectedTabRoute = Routes.Catalog.route
+        }
+    }
+
+    val navBarRoute = if (currentRoute in authRoutes) currentRoute else lastSelectedTabRoute
 
     Scaffold(
         bottomBar = {
             if (currentUser?.isAdmin != true) {
                 AppBottomNavigationBar(
-                    currentRoute = currentRoute,
+                    currentRoute = navBarRoute,
                     pendingTargetRoute = pendingTargetRoute,
                     onTabSelected = { item ->
                         if (item.route == Routes.Profile.route) {
@@ -94,6 +120,7 @@ fun AppNavGraph(
                                 restoreState = true
                             }
                         } else {
+                            lastSelectedTabRoute = item.route
                             pendingTargetRoute = null
                             navController.navigate(item.route) {
                                 popUpTo(navController.graph.findStartDestination().id) {
@@ -237,6 +264,7 @@ fun AppNavGraph(
                                 navController.navigate(Routes.CommunityDetail.createRoute(communityId))
                             },
                             onNavigateToCatalog = {
+                                lastSelectedTabRoute = Routes.Catalog.route
                                 navController.navigate(Routes.Catalog.route)
                             }
                         )
@@ -399,6 +427,30 @@ fun AppNavGraph(
                             onBackClick = { navController.popBackStack() },
                             onCommunityClick = { community ->
                                 navController.navigate(Routes.CommunityDetail.createRoute(community.id))
+                            },
+                            onCreateCommunityClick = {
+                                navController.navigate(Routes.CreateCommunity.route)
+                            }
+                        )
+                    }
+                }
+
+                composable(Routes.CreateCommunity.route) {
+                    if (currentUser?.isAdmin == true) {
+                        AdminAccessDeniedScreen(
+                            title = "Сообщества",
+                            onBackClick = {
+                                navController.popBackStack()
+                            },
+                            onNavigateHome = { navController.navigate(Routes.Catalog.route) }
+                        )
+                    } else {
+                        CreateCommunityScreen(
+                            onBackClick = { navController.popBackStack() },
+                            onCommunityCreated = { newCommunityId ->
+                                navController.navigate(Routes.CommunityDetail.createRoute(newCommunityId)) {
+                                    popUpTo(Routes.CreateCommunity.route) { inclusive = true }
+                                }
                             }
                         )
                     }
@@ -415,8 +467,15 @@ fun AppNavGraph(
                         )
                     } else {
                         val communityId = backStackEntry.arguments?.getString("communityId") ?: "1"
+                        val prevRoute = navController.previousBackStackEntry?.destination?.route
+                        val previousScreenName = when (prevRoute) {
+                            Routes.Search.route -> "Поиск"
+                            Routes.Communities.route, Routes.CreateCommunity.route -> "Сообщества"
+                            else -> "Назад"
+                        }
                         CommunityDetailScreen(
                             communityId = communityId,
+                            previousScreenName = previousScreenName,
                             onBackClick = { navController.popBackStack() },
                             onOpenManagementClick = {
                                 navController.navigate(Routes.CommunityManagement.createRoute(communityId))
@@ -444,7 +503,10 @@ fun AppNavGraph(
                         val communityId = backStackEntry.arguments?.getString("communityId") ?: "1"
                         CommunityManagementScreen(
                             communityId = communityId,
-                            onBackClick = { navController.popBackStack() }
+                            onBackClick = { navController.popBackStack() },
+                            onCommunityDeleted = {
+                                navController.popBackStack(Routes.CommunityDetail.route, inclusive = true)
+                            }
                         )
                     }
                 }
@@ -516,6 +578,7 @@ fun AppNavGraph(
                                     }
                                 } else {
                                     val target = pendingTargetRoute ?: Routes.Profile.route
+                                    lastSelectedTabRoute = target
                                     pendingTargetRoute = null
                                     navController.navigate(target) {
                                         popUpTo(Routes.SignIn.route) { inclusive = true }

@@ -28,6 +28,7 @@ import ru.shelf.client.android.data.User
 import ru.shelf.client.android.data.mockUserAnna
 import ru.shelf.client.android.data.mockUserMe
 import ru.shelf.client.android.ui.components.BannerType
+import ru.shelf.client.android.ui.components.CommunityAvatarImage
 import ru.shelf.client.android.ui.components.FloatingNotificationBannerHost
 import ru.shelf.client.android.ui.theme.ShelfTheme
 import ru.shelf.client.android.ui.viewModels.CommunitiesViewModel
@@ -42,7 +43,8 @@ fun CommunitiesScreen(
     user: User? = null,
     viewModel: CommunitiesViewModel = viewModel(),
     onBackClick: () -> Unit = {},
-    onCommunityClick: (Community) -> Unit = {}
+    onCommunityClick: (Community) -> Unit = {},
+    onCreateCommunityClick: () -> Unit = {}
 ) {
     LaunchedEffect(userId, user) {
         if (user != null) {
@@ -61,7 +63,9 @@ fun CommunitiesScreen(
         bannerNotification = uiState.bannerNotification,
         onBackClick = onBackClick,
         onCommunityClick = onCommunityClick,
-        onRetryErrorClick = { viewModel.retryError() }
+        onCreateCommunityClick = onCreateCommunityClick,
+        onRetryErrorClick = { viewModel.retryError() },
+        onDismissBanner = { viewModel.dismissBanner() }
     )
 }
 
@@ -73,59 +77,105 @@ fun CommunitiesScreen(
     bannerNotification: String? = null,
     onBackClick: () -> Unit = {},
     onCommunityClick: (Community) -> Unit = {},
-    onRetryErrorClick: () -> Unit = {}
+    onCreateCommunityClick: () -> Unit = {},
+    onRetryErrorClick: () -> Unit = {},
+    onDismissBanner: () -> Unit = {}
 ) {
     val isMe = user.id == currentUserId || user.isCurrentUser
     var activeBanner by remember(bannerNotification) { mutableStateOf(bannerNotification) }
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xFFFFF9F5))
     ) {
-        CommunitiesTopBar(
-            title = "Сообщества",
-            onBackClick = onBackClick
-        )
-
-        FloatingNotificationBannerHost(
-            message = activeBanner,
-            typeError = BannerType.Failed,
-            onDismiss = { activeBanner = null }
-        )
-
-        if (errorState != null) {
-            CommunitiesErrorCard(
-                errorMessage = errorState.message,
-                onRetryClick = onRetryErrorClick
+        Column(
+            modifier = Modifier.fillMaxSize()
+        ) {
+            CommunitiesTopBar(
+                title = "Сообщества",
+                onBackClick = onBackClick
             )
-        }
 
-        when {
-            !isMe && user.isCommunitiesPrivate -> {
-                EmptyCommunitiesView(
-                    title = "Пользователь ${user.name} скрыл сообщества, на которые подписан"
-                )
-            }
-            user.communitiesPreview.isEmpty() -> {
-                EmptyCommunitiesView(
-                    title = if (isMe) "Вы не подписаны ни на одно сообщество" else "Пользователь не подписан ни на одно сообщество"
-                )
-            }
-            else -> {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)
+            if (isMe) {
+                Button(
+                    onClick = onCreateCommunityClick,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 6.dp)
+                        .defaultMinSize(minHeight = 50.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDE6B3B)),
+                    elevation = ButtonDefaults.buttonElevation(0.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 13.dp)
                 ) {
-                    items(user.communitiesPreview) { community ->
-                        CommunityRowItem(
-                            community = community,
-                            onClick = { onCommunityClick(community) }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.plus),
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
                         )
+                        Text(
+                            text = "Создать сообщество",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(modifier = Modifier.width(18.dp))
+                    }
+                }
+            }
+
+            if (errorState != null) {
+                CommunitiesErrorCard(
+                    errorMessage = errorState.message,
+                    onRetryClick = onRetryErrorClick
+                )
+            }
+
+            when {
+                !isMe && user.isCommunitiesPrivate -> {
+                    EmptyCommunitiesView(
+                        title = "Пользователь ${user.name} скрыл сообщества, на которые подписан"
+                    )
+                }
+                user.communitiesPreview.isEmpty() -> {
+                    EmptyCommunitiesView(
+                        title = if (isMe) "Вы не подписаны ни на одно сообщество" else "Пользователь не подписан ни на одно сообщество"
+                    )
+                }
+                else -> {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)
+                    ) {
+                        items(user.communitiesPreview, key = { it.id }) { community ->
+                            CommunityRowItem(
+                                community = community,
+                                onClick = { onCommunityClick(community) }
+                            )
+                        }
                     }
                 }
             }
         }
+
+        FloatingNotificationBannerHost(
+            modifier = Modifier.align(Alignment.TopCenter),
+            message = activeBanner,
+            typeError = BannerType.Failed,
+            onDismiss = {
+                activeBanner = null
+                onDismissBanner()
+            }
+        )
     }
 }
 
@@ -170,22 +220,24 @@ fun CommunitiesErrorCard(
     onRetryClick: () -> Unit
 ) {
     Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF8F4)),
-        border = BorderStroke(1.dp, Color(0xFFEEDFD6)),
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF0EB)),
+        border = BorderStroke(1.dp, Color(0xFFEBC5B9)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp, vertical = 8.dp)
     ) {
         Column(
-            modifier = Modifier.padding(20.dp),
+            modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
                 text = errorMessage,
                 fontSize = 14.sp,
-                color = Color(0xFFA54E32),
-                lineHeight = 22.sp
+                fontWeight = FontWeight.Medium,
+                color = Color(0xFFB44736),
+                lineHeight = 20.sp
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -196,6 +248,7 @@ fun CommunitiesErrorCard(
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFE8DA)),
                     shape = RoundedCornerShape(12.dp),
                     elevation = ButtonDefaults.buttonElevation(0.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                     modifier = Modifier.height(36.dp)
                 ) {
                     Text(
@@ -218,7 +271,7 @@ fun CommunityRowItem(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(60.dp)
+            .height(64.dp)
             .clickable { onClick() }
             .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -229,20 +282,11 @@ fun CommunityRowItem(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.weight(1f)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFFFFE8DA)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    painter = painterResource(id = R.drawable.community_not_found_and_standard_avatar), //TODO: Получение аватара сообщества
-                    contentDescription = null,
-                    tint = Color.Unspecified,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
+            CommunityAvatarImage(
+                avatarUrl = community.imageUrl,
+                modifier = Modifier.size(44.dp),
+                cornerRadius = 10.dp
+            )
             Text(
                 text = community.name,
                 fontSize = 14.sp,
@@ -281,7 +325,6 @@ fun EmptyCommunitiesView(
     }
 }
 
-
 @Preview(name = "1. Список сообществ (Свой)", showBackground = true, device = "id:pixel_5")
 @Composable
 fun Preview_Communities_MyList() {
@@ -290,15 +333,31 @@ fun Preview_Communities_MyList() {
     }
 }
 
-@Preview(name = "2. Пустой список сообществ", showBackground = true, device = "id:pixel_5")
+@Preview(name = "2. Список сообществ (Другой пользователь)", showBackground = true, device = "id:pixel_5")
 @Composable
-fun Preview_Communities_Empty() {
+fun Preview_Communities_OtherList() {
+    ShelfTheme {
+        CommunitiesScreen(user = mockUserAnna)
+    }
+}
+
+@Preview(name = "3. Пустой список сообществ (Свой)", showBackground = true, device = "id:pixel_5")
+@Composable
+fun Preview_Communities_EmptyMy() {
     ShelfTheme {
         CommunitiesScreen(user = mockUserMe.copy(communitiesPreview = emptyList()))
     }
 }
 
-@Preview(name = "3. Скрытые сообщества другого пользователя", showBackground = true, device = "id:pixel_5")
+@Preview(name = "4. Пустой список сообществ (Другой пользователь)", showBackground = true, device = "id:pixel_5")
+@Composable
+fun Preview_Communities_EmptyOther() {
+    ShelfTheme {
+        CommunitiesScreen(user = mockUserAnna.copy(communitiesPreview = emptyList(), isCommunitiesPrivate = false))
+    }
+}
+
+@Preview(name = "5. Скрытые сообщества другого пользователя", showBackground = true, device = "id:pixel_5")
 @Composable
 fun Preview_Communities_Private() {
     ShelfTheme {
@@ -306,13 +365,24 @@ fun Preview_Communities_Private() {
     }
 }
 
-@Preview(name = "4. Ошибка загрузки сообществ", showBackground = true, device = "id:pixel_5")
+@Preview(name = "6. Ошибка загрузки сообществ", showBackground = true, device = "id:pixel_5")
 @Composable
 fun Preview_Communities_Error() {
     ShelfTheme {
         CommunitiesScreen(
             user = mockUserMe,
             errorState = CommunitiesErrorType.LOAD_COMMUNITIES_FAILED
+        )
+    }
+}
+
+@Preview(name = "7. Баннер уведомления", showBackground = true, device = "id:pixel_5")
+@Composable
+fun Preview_Communities_Banner() {
+    ShelfTheme {
+        CommunitiesScreen(
+            user = mockUserMe,
+            bannerNotification = "Не удалось открыть сообщество. Попробуйте позже"
         )
     }
 }

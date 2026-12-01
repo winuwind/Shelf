@@ -20,6 +20,7 @@ sealed class Routes(val route: String) {
     object Faq : Routes("faq")
     object Friends : Routes("friends")
     object Communities : Routes("communities")
+    object CreateCommunity : Routes("create_community")
     object Collections : Routes("collections")
     object SuggestObject : Routes("suggest_object")
     object CategorySelection : Routes("category_selection")
