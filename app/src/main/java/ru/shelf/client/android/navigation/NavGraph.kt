@@ -25,6 +25,7 @@ import ru.shelf.client.android.data.ApplicationStatus
 import ru.shelf.client.android.data.mockApplicationPiranesi
 import ru.shelf.client.android.data.mockApplicationsList
 import ru.shelf.client.android.data.mockUserMe
+import ru.shelf.client.android.data.CURRENT_USER_ID
 import ru.shelf.client.android.ui.screens.account.ChangePasswordScreen
 import ru.shelf.client.android.ui.screens.account.RestoreAccessScreen
 import ru.shelf.client.android.ui.screens.account.SignInScreen
@@ -40,6 +41,12 @@ import java.util.Date
 import java.util.Locale
 import ru.shelf.client.android.ui.screens.objects.CategorySelectionScreen
 import ru.shelf.client.android.ui.screens.profile.ProfileScreen
+import ru.shelf.client.android.data.User
+import ru.shelf.client.android.data.mockUserAdmin
+import ru.shelf.client.android.ui.screens.admin.AdminAccessDeniedScreen
+import ru.shelf.client.android.ui.screens.admin.AdminApplicationDetailScreen
+import ru.shelf.client.android.ui.screens.admin.AdminModerationScreen
+import ru.shelf.client.android.ui.screens.admin.AdminProfileScreen
 import ru.shelf.client.android.ui.screens.registration.EmailSentErrorScreen
 import ru.shelf.client.android.ui.screens.registration.EmailSentSuccessScreen
 import ru.shelf.client.android.ui.screens.registration.EmailVerifyErrorScreen
@@ -55,6 +62,8 @@ fun AppNavGraph(
     val navController = rememberNavController()
 
     var isAuthorized by remember { mutableStateOf(initialIsAuthorized) }
+    var currentUser by remember { mutableStateOf<User?>(if (initialIsAuthorized) mockUserMe else null) }
+    var activeProfileUserId by remember { mutableStateOf<String>(CURRENT_USER_ID) }
 
     var pendingTargetRoute by remember { mutableStateOf<String?>(null) }
 
@@ -63,31 +72,36 @@ fun AppNavGraph(
 
     Scaffold(
         bottomBar = {
-            AppBottomNavigationBar(
-                currentRoute = currentRoute,
-                pendingTargetRoute = pendingTargetRoute,
-                onTabSelected = { item ->
-                    if (item.requiresAuth && !isAuthorized) {
-                        pendingTargetRoute = item.route
-                        navController.navigate(Routes.SignIn.route) {
-                            popUpTo(navController.graph.findStartDestination().id) {
-                                saveState = true
-                            }
-                            launchSingleTop = true
-                            restoreState = true
+            if (currentUser?.isAdmin != true) {
+                AppBottomNavigationBar(
+                    currentRoute = currentRoute,
+                    pendingTargetRoute = pendingTargetRoute,
+                    onTabSelected = { item ->
+                        if (item.route == Routes.Profile.route) {
+                            activeProfileUserId = CURRENT_USER_ID
                         }
-                    } else {
-                        pendingTargetRoute = null
-                        navController.navigate(item.route) {
-                            popUpTo(navController.graph.findStartDestination().id) {
-                                saveState = true
+                        if (item.requiresAuth && !isAuthorized) {
+                            pendingTargetRoute = item.route
+                            navController.navigate(Routes.SignIn.route) {
+                                popUpTo(navController.graph.findStartDestination().id) {
+                                    saveState = true
+                                }
+                                launchSingleTop = true
+                                restoreState = true
                             }
-                            launchSingleTop = true
-                            restoreState = true
+                        } else {
+                            pendingTargetRoute = null
+                            navController.navigate(item.route) {
+                                popUpTo(navController.graph.findStartDestination().id) {
+                                    saveState = true
+                                }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
                         }
                     }
-                }
-            )
+                )
+            }
         },
         containerColor = Color(0xFFFFF9F5)
     ) { innerPadding ->
@@ -201,81 +215,188 @@ fun AppNavGraph(
                 }
 
                 composable(Routes.Search.route) {
-                    SearchScreen(
-                        onNavigateToUser = { userId ->
-                            navController.navigate(Routes.Profile.route)
-                        },
-                        onNavigateToCommunity = { communityId ->
-                            navController.navigate(Routes.Communities.route)
-                        },
-                        onNavigateToCatalog = {
-                            navController.navigate(Routes.Catalog.route)
-                        }
-                    )
+                    if (currentUser?.isAdmin == true) {
+                        AdminAccessDeniedScreen(onNavigateHome = { navController.navigate(Routes.AdminProfile.route) })
+                    } else {
+                        SearchScreen(
+                            onNavigateToUser = { userId ->
+                                activeProfileUserId = userId
+                                navController.navigate(Routes.Profile.route)
+                            },
+                            onNavigateToCommunity = { communityId ->
+                                navController.navigate(Routes.Communities.route)
+                            },
+                            onNavigateToCatalog = {
+                                navController.navigate(Routes.Catalog.route)
+                            }
+                        )
+                    }
                 }
 
                 composable(Routes.Messages.route) {
-                    MessagesPlaceholderScreen()
+                    if (currentUser?.isAdmin == true) {
+                        AdminAccessDeniedScreen(onNavigateHome = { navController.navigate(Routes.AdminProfile.route) })
+                    } else {
+                        MessagesPlaceholderScreen()
+                    }
                 }
 
                 composable(Routes.Profile.route) {
-                    ProfileScreen(
-                        user = mockUserMe,
-                        onBackClick = { navController.popBackStack() },
-                        onOpenFriendsClick = {
-                            navController.navigate(Routes.Friends.route)
-                        },
-                        onOpenCommunitiesClick = {
-                            navController.navigate(Routes.Communities.route)
-                        },
-                        onOpenCollectionsClick = {
-                            navController.navigate(Routes.Collections.route)
-                        }
+                    if (currentUser?.isAdmin == true) {
+                        AdminProfileScreen(
+                            user = currentUser ?: mockUserAdmin,
+                            onOpenModerationClick = {
+                                navController.navigate(Routes.AdminModeration.route)
+                            },
+                            onLogoutClick = {
+                                isAuthorized = false
+                                currentUser = null
+                                navController.navigate(Routes.SignIn.route) {
+                                    popUpTo(0) { inclusive = true }
+                                }
+                            }
+                        )
+                    } else {
+                        ProfileScreen(
+                            userId = activeProfileUserId,
+                            onBackClick = { navController.popBackStack() },
+                            onOpenFriendsClick = {
+                                navController.navigate(Routes.Friends.route)
+                            },
+                            onOpenCommunitiesClick = {
+                                navController.navigate(Routes.Communities.route)
+                            },
+                            onOpenCollectionsClick = {
+                                navController.navigate(Routes.Collections.route)
+                            }
+                        )
+                    }
+                }
+
+                composable(Routes.AdminProfile.route) {
+                    if (currentUser?.isAdmin == true) {
+                        AdminProfileScreen(
+                            user = currentUser ?: mockUserAdmin,
+                            onOpenModerationClick = {
+                                navController.navigate(Routes.AdminModeration.route)
+                            },
+                            onLogoutClick = {
+                                isAuthorized = false
+                                currentUser = null
+                                navController.navigate(Routes.SignIn.route) {
+                                    popUpTo(0) { inclusive = true }
+                                }
+                            }
+                        )
+                    } else {
+                        AdminAccessDeniedScreen(
+                            onNavigateHome = { navController.navigate(Routes.Catalog.route) }
+                        )
+                    }
+                }
+
+                composable(Routes.AdminModeration.route) {
+                    if (currentUser?.isAdmin == true) {
+                        AdminModerationScreen(
+                            onBackClick = { navController.popBackStack() },
+                            onApplicationClick = { appId ->
+                                navController.navigate(Routes.AdminApplicationDetail.createRoute(appId))
+                            }
+                        )
+                    } else {
+                        AdminAccessDeniedScreen(
+                            onNavigateHome = { navController.navigate(Routes.Catalog.route) }
+                        )
+                    }
+                }
+
+                composable(Routes.AdminApplicationDetail.route) { backStackEntry ->
+                    if (currentUser?.isAdmin == true) {
+                        val appId = backStackEntry.arguments?.getString("applicationId") ?: "1042"
+                        AdminApplicationDetailScreen(
+                            applicationId = appId,
+                            onBackClick = { navController.popBackStack() }
+                        )
+                    } else {
+                        AdminAccessDeniedScreen(
+                            onNavigateHome = { navController.navigate(Routes.Catalog.route) }
+                        )
+                    }
+                }
+
+                composable(Routes.AdminAccessDenied.route) {
+                    AdminAccessDeniedScreen(
+                        onNavigateHome = { navController.navigate(Routes.Catalog.route) }
                     )
                 }
 
                 composable(Routes.Friends.route) {
-                    FriendsScreen(
-                        user = mockUserMe,
-                        onBackClick = { navController.popBackStack() }
-                    )
+                    if (currentUser?.isAdmin == true) {
+                        AdminAccessDeniedScreen(onNavigateHome = { navController.navigate(Routes.AdminProfile.route) })
+                    } else {
+                        FriendsScreen(
+                            userId = activeProfileUserId,
+                            onBackClick = { navController.popBackStack() },
+                            onUserClick = { friend ->
+                                activeProfileUserId = friend.id
+                                navController.navigate(Routes.Profile.route)
+                            }
+                        )
+                    }
                 }
 
                 composable(Routes.Communities.route) {
-                    ru.shelf.client.android.ui.screens.communities.CommunitiesScreen(
-                        user = mockUserMe,
-                        onBackClick = { navController.popBackStack() }
-                    )
+                    if (currentUser?.isAdmin == true) {
+                        AdminAccessDeniedScreen(onNavigateHome = { navController.navigate(Routes.AdminProfile.route) })
+                    } else {
+                        ru.shelf.client.android.ui.screens.communities.CommunitiesScreen(
+                            userId = activeProfileUserId,
+                            onBackClick = { navController.popBackStack() }
+                        )
+                    }
                 }
 
                 composable(Routes.Collections.route) {
-                    ru.shelf.client.android.ui.screens.collections.CollectionsScreen(
-                        user = mockUserMe,
-                        onBackClick = { navController.popBackStack() }
-                    )
+                    if (currentUser?.isAdmin == true) {
+                        AdminAccessDeniedScreen(onNavigateHome = { navController.navigate(Routes.AdminProfile.route) })
+                    } else {
+                        ru.shelf.client.android.ui.screens.collections.CollectionsScreen(
+                            userId = activeProfileUserId,
+                            onBackClick = { navController.popBackStack() }
+                        )
+                    }
                 }
 
                 composable(Routes.SignIn.route) {
-                    SignInScreen(
-                        onSignInSuccess = {
-                            isAuthorized = true
-                            val target = pendingTargetRoute ?: Routes.Profile.route
-                            pendingTargetRoute = null
-                            navController.navigate(target) {
-                                popUpTo(Routes.SignIn.route) { inclusive = true }
-                                launchSingleTop = true
+                    if(!isAuthorized){
+                        SignInScreen(
+                            onSignInSuccess = {
+                                isAuthorized = true
+                                if (currentUser?.isAdmin == true) {
+                                    navController.navigate(Routes.AdminProfile.route) {
+                                        popUpTo(Routes.SignIn.route) { inclusive = true }
+                                        launchSingleTop = true
+                                    }
+                                } else {
+                                    val target = pendingTargetRoute ?: Routes.Profile.route
+                                    pendingTargetRoute = null
+                                    navController.navigate(target) {
+                                        popUpTo(Routes.SignIn.route) { inclusive = true }
+                                        launchSingleTop = true
+                                    }
+                                }
+                            },
+                            onNavigateToSignUp = {
+                                navController.navigate(Routes.Registration.route)
+                            },
+                            onNavigateToRestoreAccess = {
+                                navController.navigate(Routes.RestoreAccess.route)
+                            },
+                            onNavigateToFaq = {
+                                navController.navigate(Routes.Faq.route)
                             }
-                        },
-                        onNavigateToSignUp = {
-                            navController.navigate(Routes.Registration.route)
-                        },
-                        onNavigateToRestoreAccess = {
-                            navController.navigate(Routes.RestoreAccess.route)
-                        },
-                        onNavigateToFaq = {
-                            navController.navigate(Routes.Faq.route)
-                        }
-                    )
+                        )
+                    }
                 }
 
                 composable(Routes.Registration.route) {
