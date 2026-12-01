@@ -33,4 +33,10 @@ sealed class Routes(val route: String) {
     object ObjectDetail : Routes("object_detail/{objectId}") {
         fun createRoute(objectId: String) = "object_detail/$objectId"
     }
+    object AdminProfile : Routes("admin_profile")
+    object AdminModeration : Routes("admin_moderation")
+    object AdminApplicationDetail : Routes("admin_application_detail/{applicationId}") {
+        fun createRoute(applicationId: String) = "admin_application_detail/$applicationId"
+    }
+    object AdminAccessDenied : Routes("admin_access_denied")
 }

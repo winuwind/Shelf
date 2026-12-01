@@ -1,5 +1,10 @@
 package ru.shelf.client.android.data
 
+enum class UserRole {
+    USER,
+    ADMIN
+}
+
 enum class CollectionVisibility {
     PUBLIC,
     PRIVATE,
@@ -54,6 +59,7 @@ data class User(
     val bio: String,
     val avatarUrl: String? = null,
     val coverUrl: String? = null,
+    val role: UserRole = UserRole.USER,
     val isCurrentUser: Boolean = (id == CURRENT_USER_ID),
     val isFriend: Boolean = false,
     val friendRequestStatus: FriendRequestStatus = FriendRequestStatus.NONE,
@@ -71,7 +77,9 @@ data class User(
     val communitiesPreview: List<Community> = emptyList(),
     val collectionsCount: Int = 0,
     val collectionsPreview: List<Collection> = emptyList()
-)
+) {
+    val isAdmin: Boolean get() = role == UserRole.ADMIN
+}
 
 val mockUserAnna = User(
     id = "user_anna_123",
@@ -172,6 +180,15 @@ val mockSessions = listOf(
         system = "iOS",
         date = "20.10.2026 12:38"
     )
+)
+
+val mockUserAdmin = User(
+    id = "admin_user_id",
+    name = "Администратор",
+    email = "admin@shelf.ru",
+    bio = "Администратор платформы «Полка»",
+    role = UserRole.ADMIN,
+    isCurrentUser = true
 )
 
 val mockBlockedUsers = listOf(
