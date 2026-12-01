@@ -41,10 +41,20 @@ enum class FriendsErrorType(val message: String) {
 
 @Composable
 fun FriendsScreen(
+    userId: String = CURRENT_USER_ID,
+    user: User? = null,
     viewModel: FriendsViewModel = viewModel(),
     onBackClick: () -> Unit = {},
     onUserClick: (Friend) -> Unit = {}
 ) {
+    LaunchedEffect(userId, user) {
+        if (user != null) {
+            viewModel.setUser(user)
+        } else {
+            viewModel.loadUserById(userId)
+        }
+    }
+
     val uiState by viewModel.uiState.collectAsState()
 
     FriendsScreen(

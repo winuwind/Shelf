@@ -35,6 +35,19 @@ class FriendsViewModel : ViewModel() {
     private val _uiState = MutableStateFlow(FriendsUiState())
     val uiState: StateFlow<FriendsUiState> = _uiState.asStateFlow()
 
+    fun loadUserById(userId: String) {
+        val loaded = when (userId) {
+            CURRENT_USER_ID, mockUserMe.id -> mockUserMe
+            ru.shelf.client.android.data.mockUserAnna.id -> ru.shelf.client.android.data.mockUserAnna
+            else -> ru.shelf.client.android.data.mockUserAnna.copy(id = userId)
+        }
+        setUser(loaded)
+    }
+
+    fun setUser(user: User) {
+        _uiState.update { it.copy(user = user) }
+    }
+
     fun selectTab(index: Int) {
         _uiState.update { it.copy(selectedTab = index) }
     }

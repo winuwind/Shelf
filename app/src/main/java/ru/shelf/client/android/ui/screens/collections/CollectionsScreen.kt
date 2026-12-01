@@ -39,11 +39,21 @@ enum class CollectionsErrorType(val message: String) {
 
 @Composable
 fun CollectionsScreen(
+    userId: String = CURRENT_USER_ID,
+    user: User? = null,
     viewModel: CollectionsViewModel = viewModel(),
     onBackClick: () -> Unit = {},
     onCreateCollectionClick: () -> Unit = {},
     onCollectionClick: (Collection) -> Unit = {}
 ) {
+    LaunchedEffect(userId, user) {
+        if (user != null) {
+            viewModel.setUser(user)
+        } else {
+            viewModel.loadUserById(userId)
+        }
+    }
+
     val uiState by viewModel.uiState.collectAsState()
 
     CollectionsScreen(

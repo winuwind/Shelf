@@ -23,6 +23,19 @@ class CollectionsViewModel : ViewModel() {
     private val _uiState = MutableStateFlow(CollectionsUiState())
     val uiState: StateFlow<CollectionsUiState> = _uiState.asStateFlow()
 
+    fun loadUserById(userId: String) {
+        val loaded = when (userId) {
+            CURRENT_USER_ID, mockUserMe.id -> mockUserMe
+            ru.shelf.client.android.data.mockUserAnna.id -> ru.shelf.client.android.data.mockUserAnna
+            else -> ru.shelf.client.android.data.mockUserAnna.copy(id = userId)
+        }
+        setUser(loaded)
+    }
+
+    fun setUser(user: User) {
+        _uiState.update { it.copy(user = user) }
+    }
+
     fun deleteCollection(collection: Collection) {
         _uiState.update { currentState ->
             val updatedCollections = currentState.user.collectionsPreview.filter { it.id != collection.id }

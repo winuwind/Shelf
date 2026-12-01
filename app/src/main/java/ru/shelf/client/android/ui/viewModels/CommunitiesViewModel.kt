@@ -23,6 +23,19 @@ class CommunitiesViewModel : ViewModel() {
     private val _uiState = MutableStateFlow(CommunitiesUiState())
     val uiState: StateFlow<CommunitiesUiState> = _uiState.asStateFlow()
 
+    fun loadUserById(userId: String) {
+        val loaded = when (userId) {
+            CURRENT_USER_ID, mockUserMe.id -> mockUserMe
+            ru.shelf.client.android.data.mockUserAnna.id -> ru.shelf.client.android.data.mockUserAnna
+            else -> ru.shelf.client.android.data.mockUserAnna.copy(id = userId)
+        }
+        setUser(loaded)
+    }
+
+    fun setUser(user: User) {
+        _uiState.update { it.copy(user = user) }
+    }
+
     fun leaveCommunity(community: Community) {
         _uiState.update { currentState ->
             val updatedCommunities = currentState.user.communitiesPreview.filter { it.id != community.id }

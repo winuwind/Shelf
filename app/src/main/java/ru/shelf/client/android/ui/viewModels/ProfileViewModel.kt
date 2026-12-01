@@ -8,6 +8,8 @@ import kotlinx.coroutines.flow.update
 import ru.shelf.client.android.data.CURRENT_USER_ID
 import ru.shelf.client.android.data.FriendRequestStatus
 import ru.shelf.client.android.data.User
+import ru.shelf.client.android.data.mockUserAdmin
+import ru.shelf.client.android.data.mockUserAnna
 import ru.shelf.client.android.data.mockUserMe
 import ru.shelf.client.android.ui.components.BannerType
 
@@ -24,6 +26,21 @@ data class ProfileUiState(
 class ProfileViewModel : ViewModel() {
     private val _uiState = MutableStateFlow(ProfileUiState())
     val uiState: StateFlow<ProfileUiState> = _uiState.asStateFlow()
+
+    fun loadUserById(userId: String) {
+        _uiState.update { it.copy(isLoading = true) }
+        val loadedUser = fetchUserFromRepository(userId)
+        _uiState.update { it.copy(user = loadedUser, isLoading = false) }
+    }
+
+    private fun fetchUserFromRepository(userId: String): User {
+        return when (userId) {
+            CURRENT_USER_ID, mockUserMe.id -> mockUserMe
+            mockUserAnna.id -> mockUserAnna
+            mockUserAdmin.id -> mockUserAdmin
+            else -> mockUserAnna.copy(id = userId)
+        }
+    }
 
     fun setUser(user: User) {
         _uiState.update { it.copy(user = user) }
