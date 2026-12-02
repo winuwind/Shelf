@@ -48,7 +48,9 @@ import ru.shelf.client.android.ui.screens.communities.CommunityDetailScreen
 import ru.shelf.client.android.ui.screens.communities.CommunityManagementScreen
 import ru.shelf.client.android.ui.screens.communities.CreateCommunityScreen
 import ru.shelf.client.android.ui.screens.communities.CreatePublicationScreen
+import ru.shelf.client.android.ui.screens.communities.DetailPublicationScreen
 import ru.shelf.client.android.ui.screens.communities.SuggestPublicationScreen
+import ru.shelf.client.android.ui.screens.collections.CollectionScreen
 import ru.shelf.client.android.ui.screens.admin.AdminAccessDeniedScreen
 import ru.shelf.client.android.ui.screens.admin.AdminApplicationDetailScreen
 import ru.shelf.client.android.ui.screens.admin.AdminModerationScreen
@@ -473,9 +475,11 @@ fun AppNavGraph(
                             Routes.Communities.route, Routes.CreateCommunity.route -> "Сообщества"
                             else -> "Назад"
                         }
+                        val effectiveUserId = if (isAuthorized) (currentUser?.id ?: CURRENT_USER_ID) else null
                         CommunityDetailScreen(
                             communityId = communityId,
                             previousScreenName = previousScreenName,
+                            currentUserId = effectiveUserId,
                             onBackClick = { navController.popBackStack() },
                             onOpenManagementClick = {
                                 navController.navigate(Routes.CommunityManagement.createRoute(communityId))
@@ -485,6 +489,24 @@ fun AppNavGraph(
                             },
                             onOpenSuggestPublicationClick = {
                                 navController.navigate(Routes.SuggestPublication.createRoute(communityId))
+                            },
+                            onOpenPublicationClick = { publicationId ->
+                                navController.navigate(Routes.DetailPublication.createRoute(publicationId))
+                            },
+                            onCommunityClick = { targetCommunityId ->
+                                if (targetCommunityId != communityId) {
+                                    navController.navigate(Routes.CommunityDetail.createRoute(targetCommunityId))
+                                }
+                            },
+                            onAuthorClick = { authorId ->
+                                activeProfileUserId = authorId
+                                navController.navigate(Routes.Profile.route)
+                            },
+                            onObjectClick = { objectId ->
+                                navController.navigate(Routes.ObjectDetail.createRoute(objectId))
+                            },
+                            onCollectionClick = { collectionId ->
+                                navController.navigate(Routes.CollectionDetail.createRoute(collectionId))
                             }
                         )
                     }
@@ -501,13 +523,56 @@ fun AppNavGraph(
                         )
                     } else {
                         val communityId = backStackEntry.arguments?.getString("communityId") ?: "1"
+                        val effectiveUserId = if (isAuthorized) (currentUser?.id ?: CURRENT_USER_ID) else null
                         CommunityManagementScreen(
                             communityId = communityId,
+                            currentUserId = effectiveUserId,
                             onBackClick = { navController.popBackStack() },
                             onCommunityDeleted = {
                                 navController.popBackStack(Routes.CommunityDetail.route, inclusive = true)
+                            },
+                            onOpenPublicationClick = { publicationId ->
+                                navController.navigate(Routes.DetailPublication.createRoute(publicationId))
+                            },
+                            onAuthorClick = { authorId ->
+                                activeProfileUserId = authorId
+                                navController.navigate(Routes.Profile.route)
+                            },
+                            onObjectClick = { objectId ->
+                                navController.navigate(Routes.ObjectDetail.createRoute(objectId))
+                            },
+                            onCollectionClick = { collectionId ->
+                                navController.navigate(Routes.CollectionDetail.createRoute(collectionId))
                             }
                         )
+                    }
+                }
+
+                composable(Routes.DetailPublication.route) { backStackEntry ->
+                    if (currentUser?.isAdmin == true) {
+                        AdminAccessDeniedScreen(
+                            title = "Публикация",
+                            onBackClick = { navController.popBackStack() },
+                            onNavigateHome = { navController.navigate(Routes.Catalog.route) }
+                        )
+                    } else {
+                        val publicationId = backStackEntry.arguments?.getString("publicationId") ?: ""
+                        DetailPublicationScreen(
+                            publicationId = publicationId,
+                            onBackClick = { navController.popBackStack() }
+                        )
+                    }
+                }
+
+                composable(Routes.CollectionDetail.route) {
+                    if (currentUser?.isAdmin == true) {
+                        AdminAccessDeniedScreen(
+                            title = "Коллекция",
+                            onBackClick = { navController.popBackStack() },
+                            onNavigateHome = { navController.navigate(Routes.Catalog.route) }
+                        )
+                    } else {
+                        CollectionScreen()
                     }
                 }
 

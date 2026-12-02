@@ -35,9 +35,12 @@ import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ru.shelf.client.android.R
 import ru.shelf.client.android.data.AnonymousOption
+import ru.shelf.client.android.data.CURRENT_USER_ID
 import ru.shelf.client.android.data.CommunityAccessType
 import ru.shelf.client.android.data.Friend
 import ru.shelf.client.android.data.ProposalOption
+import ru.shelf.client.android.data.PublicationItem
+import ru.shelf.client.android.data.PublicationStatus
 import ru.shelf.client.android.data.WhoCanPublishOption
 import ru.shelf.client.android.data.formatMembersCount
 import ru.shelf.client.android.ui.components.BannerType
@@ -45,7 +48,6 @@ import ru.shelf.client.android.ui.components.CommunityAvatarImage
 import ru.shelf.client.android.ui.components.CommunityBannerImage
 import ru.shelf.client.android.ui.components.FloatingNotificationBannerHost
 import ru.shelf.client.android.ui.components.PublicationCard
-import ru.shelf.client.android.ui.components.PublicationItem
 import ru.shelf.client.android.ui.theme.ShelfTheme
 import ru.shelf.client.android.ui.viewModels.CommunityManagementUiState
 import ru.shelf.client.android.ui.viewModels.CommunityManagementViewModel
@@ -54,9 +56,14 @@ import ru.shelf.client.android.ui.viewModels.ManagementSection
 @Composable
 fun CommunityManagementScreen(
     communityId: String = "owner_1",
+    currentUserId: String? = CURRENT_USER_ID,
     viewModel: CommunityManagementViewModel = viewModel(),
     onBackClick: () -> Unit = {},
-    onCommunityDeleted: () -> Unit = onBackClick
+    onCommunityDeleted: () -> Unit = onBackClick,
+    onOpenPublicationClick: (String) -> Unit = {},
+    onAuthorClick: (String) -> Unit = {},
+    onObjectClick: (String) -> Unit = {},
+    onCollectionClick: (String) -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
@@ -89,6 +96,7 @@ fun CommunityManagementScreen(
 
     CommunityManagementContent(
         uiState = uiState,
+        currentUserId = currentUserId,
         onBackClick = { viewModel.requestBack(onBackClick) },
         onConfirmLeave = {
             viewModel.dismissUnsavedDialog()
@@ -125,13 +133,18 @@ fun CommunityManagementScreen(
         onConfirmRejectProposal = { viewModel.confirmRejectProposal() },
         onDeleteConfirmInputChange = { viewModel.onDeleteConfirmInputChange(it) },
         onConfirmDelete = { viewModel.confirmDeleteCommunity() },
-        onDismissBanner = { viewModel.dismissBanner() }
+        onDismissBanner = { viewModel.dismissBanner() },
+        onOpenPublicationClick = onOpenPublicationClick,
+        onAuthorClick = onAuthorClick,
+        onObjectClick = onObjectClick,
+        onCollectionClick = onCollectionClick
     )
 }
 
 @Composable
 fun CommunityManagementContent(
     uiState: CommunityManagementUiState,
+    currentUserId: String? = CURRENT_USER_ID,
     onBackClick: () -> Unit,
     onConfirmLeave: () -> Unit,
     onDismissUnsavedDialog: () -> Unit,
@@ -161,7 +174,11 @@ fun CommunityManagementContent(
     onConfirmRejectProposal: () -> Unit,
     onDeleteConfirmInputChange: (String) -> Unit,
     onConfirmDelete: () -> Unit,
-    onDismissBanner: () -> Unit
+    onDismissBanner: () -> Unit,
+    onOpenPublicationClick: (String) -> Unit = {},
+    onAuthorClick: (String) -> Unit = {},
+    onObjectClick: (String) -> Unit = {},
+    onCollectionClick: (String) -> Unit = {}
 ) {
     if (uiState.isUnsavedDialogVisible) {
         UnsavedChangesDialog(
@@ -658,7 +675,14 @@ fun CommunityManagementContent(
                         items(uiState.proposedPublications, key = { it.id }) { prop ->
                             Box(modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)) {
                                 PublicationCard(
-                                    publication = prop,
+                                    publicationId = prop.id,
+                                    currentUserId = currentUserId,
+                                    fallbackPublication = prop,
+                                    showCommunityHeader = false,
+                                    onAuthorClick = onAuthorClick,
+                                    onOpenPublicationClick = onOpenPublicationClick,
+                                    onObjectClick = onObjectClick,
+                                    onCollectionClick = onCollectionClick,
                                     onApproveClick = { onApproveProposal(prop.id) },
                                     onRejectClick = { onOpenRejectProposalDialog(prop.id) }
                                 )
@@ -1060,7 +1084,14 @@ fun Preview_Management_Settings_Open() {
                 descriptionInput = "Уютное пространство для обсуждения книг и фильмов.",
                 selectedCategories = listOf("Книги", "Фильмы"),
                 proposedPublications = listOf(
-                    PublicationItem("p1", "Иван Соколов", "Сегодня в 11:30", "Предлагаю обсудить новинки.")
+                    PublicationItem(
+                        id = "prop_o1",
+                        communityId = "owner_1",
+                        authorId = "user_ivan_sokolov",
+                        date = "Сегодня в 11:30",
+                        text = "Предлагаю обсудить новинки.",
+                        status = PublicationStatus.PENDING
+                    )
                 )
             ),
             onBackClick = {}, onConfirmLeave = {}, onDismissUnsavedDialog = {}, onSelectSection = {},
@@ -1221,18 +1252,20 @@ fun Preview_Management_Proposals_List() {
                 activeSection = ManagementSection.PROPOSALS,
                 proposedPublications = listOf(
                     PublicationItem(
-                        id = "prop_1",
-                        authorName = "Иван Соколов",
+                        id = "prop_o1",
+                        communityId = "owner_1",
+                        authorId = "user_ivan_sokolov",
                         date = "Сегодня в 11:30",
                         text = "Предлагаю обсудить экранизации классических романов последних пяти лет — какая показалась вам самой удачной?",
-                        statusText = "На проверке"
+                        status = PublicationStatus.PENDING
                     ),
                     PublicationItem(
-                        id = "prop_2",
-                        authorName = "Мария Орлова",
+                        id = "prop_o2",
+                        communityId = "owner_1",
+                        authorId = "user_maria_orlova",
                         date = "Вчера в 19:45",
                         text = "Небольшой отзыв на книгу, которую прочитала за выходные.",
-                        statusText = "На проверке"
+                        status = PublicationStatus.PENDING
                     )
                 )
             ),

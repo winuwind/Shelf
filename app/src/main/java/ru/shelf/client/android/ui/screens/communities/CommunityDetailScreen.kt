@@ -25,7 +25,10 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ru.shelf.client.android.R
+import ru.shelf.client.android.data.CURRENT_USER_ID
 import ru.shelf.client.android.data.Friend
+import ru.shelf.client.android.data.PublicationItem
+import ru.shelf.client.android.data.PublicationStatus
 import ru.shelf.client.android.data.WhoCanPublishOption
 import ru.shelf.client.android.data.formatMembersCount
 import ru.shelf.client.android.ui.components.BannerType
@@ -33,7 +36,6 @@ import ru.shelf.client.android.ui.components.CommunityAvatarImage
 import ru.shelf.client.android.ui.components.CommunityBannerImage
 import ru.shelf.client.android.ui.components.FloatingNotificationBannerHost
 import ru.shelf.client.android.ui.components.PublicationCard
-import ru.shelf.client.android.ui.components.PublicationItem
 import ru.shelf.client.android.ui.theme.ShelfTheme
 import ru.shelf.client.android.ui.viewModels.CommunityDetailData
 import ru.shelf.client.android.ui.viewModels.CommunityDetailViewModel
@@ -42,11 +44,17 @@ import ru.shelf.client.android.ui.viewModels.CommunityDetailViewModel
 fun CommunityDetailScreen(
     communityId: String = "1",
     previousScreenName: String = "Назад",
+    currentUserId: String? = CURRENT_USER_ID,
     viewModel: CommunityDetailViewModel = viewModel(),
     onBackClick: () -> Unit = {},
     onOpenManagementClick: () -> Unit = {},
     onOpenCreatePublicationClick: () -> Unit = {},
-    onOpenSuggestPublicationClick: () -> Unit = {}
+    onOpenSuggestPublicationClick: () -> Unit = {},
+    onOpenPublicationClick: (String) -> Unit = {},
+    onCommunityClick: (String) -> Unit = {},
+    onAuthorClick: (String) -> Unit = {},
+    onObjectClick: (String) -> Unit = {},
+    onCollectionClick: (String) -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
@@ -56,6 +64,7 @@ fun CommunityDetailScreen(
 
     CommunityDetailContent(
         previousScreenName = previousScreenName,
+        currentUserId = currentUserId,
         community = uiState.community,
         activeTab = uiState.activeTab,
         publicationSubTab = uiState.publicationSubTab,
@@ -89,6 +98,12 @@ fun CommunityDetailScreen(
         onOpenManagementClick = onOpenManagementClick,
         onOpenCreatePublicationClick = onOpenCreatePublicationClick,
         onOpenSuggestPublicationClick = onOpenSuggestPublicationClick,
+        onOpenPublicationClick = onOpenPublicationClick,
+        onCommunityClick = onCommunityClick,
+        onAuthorClick = onAuthorClick,
+        onObjectClick = onObjectClick,
+        onCollectionClick = onCollectionClick,
+        onPublicationActionMessage = { msg, isError -> viewModel.showBanner(msg, isError) },
         onRetryClick = { viewModel.retryLoading() }
     )
 }
@@ -97,6 +112,7 @@ fun CommunityDetailScreen(
 @Composable
 fun CommunityDetailContent(
     previousScreenName: String = "Сообщества",
+    currentUserId: String? = CURRENT_USER_ID,
     community: CommunityDetailData,
     activeTab: Int,
     publicationSubTab: Int,
@@ -125,11 +141,17 @@ fun CommunityDetailContent(
     onOpenUnsubscribeDialog: () -> Unit,
     onCloseUnsubscribeDialog: () -> Unit,
     onConfirmUnsubscribe: () -> Unit,
-    onToggleLike: (String) -> Unit,
+    onToggleLike: (String) -> Unit = {},
     onDismissBanner: () -> Unit,
     onOpenManagementClick: () -> Unit,
     onOpenCreatePublicationClick: () -> Unit,
     onOpenSuggestPublicationClick: () -> Unit,
+    onOpenPublicationClick: (String) -> Unit = {},
+    onCommunityClick: (String) -> Unit = {},
+    onAuthorClick: (String) -> Unit = {},
+    onObjectClick: (String) -> Unit = {},
+    onCollectionClick: (String) -> Unit = {},
+    onPublicationActionMessage: (String, Boolean) -> Unit = { _, _ -> },
     onRetryClick: () -> Unit
 ) {
     if (isRulesDialogVisible) {
@@ -773,11 +795,16 @@ fun CommunityDetailContent(
                                     items(currentList, key = { it.id }) { pub ->
                                         Box(modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)) {
                                             PublicationCard(
-                                                publication = pub,
-                                                communityTitle = community.title,
-                                                communityIsPrivate = community.isPrivate,
-                                                communityAvatarUrl = community.avatarUrl,
-                                                onLikeClick = { onToggleLike(pub.id) }
+                                                publicationId = pub.id,
+                                                currentUserId = currentUserId,
+                                                fallbackPublication = pub,
+                                                showCommunityHeader = true,
+                                                onCommunityClick = onCommunityClick,
+                                                onAuthorClick = onAuthorClick,
+                                                onOpenPublicationClick = onOpenPublicationClick,
+                                                onObjectClick = onObjectClick,
+                                                onCollectionClick = onCollectionClick,
+                                                onActionMessage = onPublicationActionMessage
                                             )
                                         }
                                     }
@@ -1169,13 +1196,14 @@ fun UnsubscribeConfirmationDialogContent(
 
 private val previewSamplePublications = listOf(
     PublicationItem(
-        id = "1",
-        authorName = "Анна Смирнова",
+        id = "pub_1",
+        communityId = "1",
+        authorId = "user_anna_smirnova",
         date = "Сегодня в 14:20",
         text = "Всем привет! Завершила чтение нового романа «Пиранези». Потрясающая атмосфера бесконечных залов и загадочного сюжета!",
-        categoryTag = "Книги",
         likesCount = 24,
-        commentsCount = 5
+        commentsCount = 5,
+        status = PublicationStatus.PUBLISHED
     )
 )
 
@@ -1274,7 +1302,14 @@ fun Preview_CommunityDetail_MemberExpandedProposals() {
             bannerType = BannerType.Success,
             publications = emptyList(),
             myProposals = listOf(
-                PublicationItem("mp1", "Вы", "Сегодня в 10:15", "Подборка новинок месяца.", statusText = "На модерации")
+                PublicationItem(
+                    id = "mp_1",
+                    communityId = "3",
+                    authorId = CURRENT_USER_ID,
+                    date = "Сегодня в 10:15",
+                    text = "Подборка новинок месяца.",
+                    status = PublicationStatus.PENDING
+                )
             ),
             members = previewSampleMembers,
             onBackClick = {}, onSelectTab = {}, onSelectSubTab = {}, onSelectSort = {},

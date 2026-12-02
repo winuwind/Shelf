@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import ru.shelf.client.android.data.AnonymousOption
@@ -16,10 +17,11 @@ import ru.shelf.client.android.data.CommunityFull
 import ru.shelf.client.android.data.CommunityValidation
 import ru.shelf.client.android.data.Friend
 import ru.shelf.client.android.data.ProposalOption
+import ru.shelf.client.android.data.PublicationItem
+import ru.shelf.client.android.data.PublicationsRepository
 import ru.shelf.client.android.data.WhoCanPublishOption
 import ru.shelf.client.android.data.mockCategory
 import ru.shelf.client.android.ui.components.BannerType
-import ru.shelf.client.android.ui.components.PublicationItem
 
 enum class ManagementSection(val title: String) {
     SETTINGS("Настройки"),
@@ -106,7 +108,10 @@ class CommunityManagementViewModel : ViewModel() {
 
     init {
         viewModelScope.launch {
-            CommunitiesRepository.communities.collect {
+            combine(
+                CommunitiesRepository.communities,
+                PublicationsRepository.publications
+            ) { _, _ -> }.collect {
                 syncListsFromRepository()
             }
         }
@@ -134,7 +139,7 @@ class CommunityManagementViewModel : ViewModel() {
                 avatarUrl = found.avatarUrl,
                 bannerUrl = found.bannerUrl,
                 joinRequests = found.joinRequests,
-                proposedPublications = found.proposedPublications,
+                proposedPublications = PublicationsRepository.getPendingProposalsForCommunity(currentCommunityId),
                 activeSection = if (!found.isPrivate && it.activeSection == ManagementSection.JOIN_REQUESTS) {
                     ManagementSection.SETTINGS
                 } else it.activeSection,
@@ -156,7 +161,7 @@ class CommunityManagementViewModel : ViewModel() {
                 savedMembersCount = found.membersCount,
                 savedAvatarUrl = found.avatarUrl,
                 joinRequests = found.joinRequests,
-                proposedPublications = found.proposedPublications,
+                proposedPublications = PublicationsRepository.getPendingProposalsForCommunity(currentCommunityId),
                 activeSection = nextSection
             )
         }
@@ -483,7 +488,11 @@ class CommunityManagementViewModel : ViewModel() {
             return
         }
         val targetId = state.rejectingProposalId ?: return
-        CommunitiesRepository.rejectProposal(currentCommunityId, targetId)
+        CommunitiesRepository.rejectProposal(
+            communityId = currentCommunityId,
+            proposalId = targetId,
+            reason = state.rejectionReasonInput
+        )
         _uiState.update {
             it.copy(
                 isRejectProposalDialogVisible = false,

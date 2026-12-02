@@ -5,14 +5,16 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import ru.shelf.client.android.data.CommunitiesRepository
 import ru.shelf.client.android.data.CommunityFull
 import ru.shelf.client.android.data.Friend
+import ru.shelf.client.android.data.PublicationItem
+import ru.shelf.client.android.data.PublicationsRepository
 import ru.shelf.client.android.data.WhoCanPublishOption
 import ru.shelf.client.android.ui.components.BannerType
-import ru.shelf.client.android.ui.components.PublicationItem
 
 data class CommunityDetailData(
     val id: String = "1",
@@ -58,7 +60,10 @@ class CommunityDetailViewModel : ViewModel() {
 
     init {
         viewModelScope.launch {
-            CommunitiesRepository.communities.collect {
+            combine(
+                CommunitiesRepository.communities,
+                PublicationsRepository.publications
+            ) { _, _ -> }.collect {
                 syncFromRepository()
             }
         }
@@ -84,11 +89,13 @@ class CommunityDetailViewModel : ViewModel() {
     }
 
     private fun applyCommunity(c: CommunityFull) {
+        val publishedList = PublicationsRepository.getPublishedForCommunity(c.id)
         val sortedPubs = if (_uiState.value.publicationSort == "POPULAR") {
-            c.publications.sortedByDescending { it.likesCount }
+            publishedList.sortedByDescending { it.likesCount }
         } else {
-            c.publications
+            publishedList
         }
+        val myProposalsList = PublicationsRepository.getMyProposalsForCommunity(c.id)
         _uiState.update {
             it.copy(
                 community = CommunityDetailData(
@@ -108,7 +115,7 @@ class CommunityDetailViewModel : ViewModel() {
                     catalogCategories = c.catalogCategories
                 ),
                 publications = sortedPubs,
-                myProposals = c.myProposals,
+                myProposals = myProposalsList,
                 members = c.members,
                 isNotFound = false,
                 isLoadingError = false,
@@ -195,6 +202,16 @@ class CommunityDetailViewModel : ViewModel() {
 
     fun toggleLikePublication(pubId: String) {
         CommunitiesRepository.toggleLikePublication(currentCommunityId, pubId)
+    }
+
+    fun showBanner(message: String, isError: Boolean = false) {
+        _uiState.update {
+            it.copy(
+                bannerNotification = message,
+                bannerType = if (isError) BannerType.Failed else BannerType.Success,
+                bannerKey = it.bannerKey + 1
+            )
+        }
     }
 
     fun dismissBanner() {

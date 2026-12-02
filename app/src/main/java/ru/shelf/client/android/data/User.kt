@@ -47,7 +47,9 @@ data class Collection(
     val isPrivate: Boolean = false,
     val visibility: CollectionVisibility = if (isPrivate) CollectionVisibility.PRIVATE else CollectionVisibility.PUBLIC,
     val objects: List<CatalogObject> = listOf(),
-    val countObject: Int = 0
+    val countObject: Int = 0,
+    val ownerId: String = CURRENT_USER_ID,
+    val coverUrl: String? = null
 )
 
 const val CURRENT_USER_ID = "current_user_id"
@@ -196,3 +198,138 @@ val mockBlockedUsers = listOf(
     Friend("blocked_2", "Вадим", "В", 0xFFE8D6C8),
     Friend("blocked_3", "Арина", "А", 0xFFE7DCEB)
 )
+
+object UsersRepository {
+    private val usersMap: Map<String, User> = listOf(
+        mockUserMe,
+        mockUserAnna,
+        mockUserMaksimOutgoing,
+        mockUserAdmin,
+        User(
+            id = "user_anna_smirnova",
+            name = "Анна Смирнова",
+            email = "anna.smirnova@example.com",
+            bio = "Читаю современную прозу и фантастику.",
+            isFriend = true,
+            friendsCount = 12,
+            communitiesCount = 3,
+            collectionsCount = 2
+        ),
+        User(
+            id = "user_dmitry_kovalev",
+            name = "Дмитрий Ковалёв",
+            email = "dmitry.k@example.com",
+            bio = "Любитель антиутопий, фэнтези и видеоигр.",
+            friendsCount = 8,
+            communitiesCount = 2,
+            collectionsCount = 2
+        ),
+        User(
+            id = "user_ilya_gromov",
+            name = "Илья Громов",
+            email = "ilya.g@example.com",
+            bio = "Кино, саундтреки и визуальное искусство.",
+            friendsCount = 15,
+            communitiesCount = 2,
+            collectionsCount = 1
+        ),
+        User(
+            id = "user_sofia_kim",
+            name = "София Ким",
+            email = "sofia.kim@example.com",
+            bio = "Коллекционирую мангу и артбуки.",
+            friendsCount = 19,
+            communitiesCount = 1,
+            collectionsCount = 3
+        ),
+        User(
+            id = "user_ivan_sokolov",
+            name = "Иван Соколов",
+            email = "ivan.s@example.com",
+            bio = "Экранизации классики и авторское кино."
+        ),
+        User(
+            id = "user_maria_orlova",
+            name = "Мария Орлова",
+            email = "maria.o@example.com",
+            bio = "Делюсь впечатлениями о прочитанных книгах."
+        ),
+        User(
+            id = "user_alina_krylova",
+            name = "Алина Крылова",
+            email = "alina.k@example.com",
+            bio = "Люблю кино и долгие обсуждения сюжетов."
+        )
+    ).associateBy { it.id }
+
+    fun getById(userId: String): User? = usersMap[userId]
+}
+
+object CollectionsRepository {
+    private val collectionsMap: Map<String, Collection> = listOf(
+        Collection(
+            id = "col_1",
+            name = "Книги",
+            visibility = CollectionVisibility.PUBLIC,
+            objects = listOf(mockCatalogObjects[0], mockCatalogObjects[5], mockCatalogObjects[6]),
+            countObject = 3,
+            ownerId = CURRENT_USER_ID
+        ),
+        Collection(
+            id = "col_2",
+            name = "Фильмы",
+            isPrivate = true,
+            visibility = CollectionVisibility.PRIVATE,
+            objects = listOf(mockCatalogObjects[1], mockCatalogObjects[11]),
+            countObject = 2,
+            ownerId = CURRENT_USER_ID
+        ),
+        Collection(
+            id = "col_3",
+            name = "Новые сериалы",
+            visibility = CollectionVisibility.PUBLIC,
+            objects = listOf(mockCatalogObjects[3]),
+            countObject = 4,
+            ownerId = CURRENT_USER_ID
+        ),
+        Collection(
+            id = "col_4",
+            name = "Антиутопии и классика",
+            visibility = CollectionVisibility.PUBLIC,
+            objects = listOf(mockCatalogObjects[0], mockCatalogObjects[8], mockCatalogObjects[9]),
+            countObject = 12,
+            ownerId = "user_anna_smirnova"
+        ),
+        Collection(
+            id = "col_5",
+            name = "Лучшая фантастика",
+            visibility = CollectionVisibility.PUBLIC,
+            objects = listOf(mockCatalogObjects[9], mockCatalogObjects[11]),
+            countObject = 8,
+            ownerId = "user_dmitry_kovalev"
+        ),
+        Collection(
+            id = "col_private_hidden",
+            name = "Секретная подборка",
+            isPrivate = true,
+            visibility = CollectionVisibility.PRIVATE,
+            objects = listOf(mockCatalogObjects[2]),
+            countObject = 5,
+            ownerId = "user_ilya_gromov"
+        )
+    ).associateBy { it.id }
+
+    fun getById(collectionId: String): Collection? = collectionsMap[collectionId]
+
+    fun canView(collection: Collection, viewerUserId: String?): Boolean {
+        if (collection.ownerId == viewerUserId) return true
+        return when (collection.visibility) {
+            CollectionVisibility.PUBLIC -> true
+            CollectionVisibility.PRIVATE -> false
+            CollectionVisibility.FRIENDS_ONLY -> {
+                if (viewerUserId == null) false
+                else UsersRepository.getById(collection.ownerId)?.isFriend == true
+            }
+        }
+    }
+}

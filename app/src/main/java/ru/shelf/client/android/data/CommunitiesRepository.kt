@@ -8,7 +8,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import ru.shelf.client.android.ui.components.PublicationItem
 
 enum class CommunityAccessType(val title: String, val subtitle: String) {
     OPEN("Открытое", "Любой пользователь может просматривать и вступать"),
@@ -187,36 +186,8 @@ object CommunitiesRepository {
             isJoinPending = false,
             membersCount = 1240,
             members = defaultMembers,
-            publications = listOf(
-                PublicationItem(
-                    id = "pub_1",
-                    authorName = "Анна Смирнова",
-                    date = "Сегодня в 14:20",
-                    text = "Всем привет! Завершила чтение нового романа «Пиранези». Потрясающая атмосфера бесконечных залов и загадочного сюжета!",
-                    categoryTag = "Книги",
-                    likesCount = 24,
-                    commentsCount = 5
-                ),
-                PublicationItem(
-                    id = "pub_2",
-                    authorName = "Дмитрий Ковалёв",
-                    date = "Вчера в 18:05",
-                    text = "Рекомендую ознакомиться со списком классических антиутопий этого месяца. Кто уже перечитал «1984»?",
-                    categoryTag = "Книги",
-                    likesCount = 18,
-                    commentsCount = 2
-                )
-            ),
-            myProposals = listOf(
-                PublicationItem(
-                    id = "mp_1",
-                    authorName = "Вы",
-                    date = "Сегодня в 10:15",
-                    text = "Подборка малоизвестных детективов с неожиданной развязкой — делюсь впечатлениями.",
-                    categoryTag = "Книги",
-                    statusText = "На модерации"
-                )
-            )
+            publications = PublicationsRepository.getPublishedForCommunity("1"),
+            myProposals = PublicationsRepository.getMyProposalsForCommunity("1")
         ),
         CommunityFull(
             id = "2",
@@ -234,17 +205,7 @@ object CommunitiesRepository {
             isJoinPending = false,
             membersCount = 860,
             members = defaultMembers,
-            publications = listOf(
-                PublicationItem(
-                    id = "pub_2_1",
-                    authorName = "Илья Громов",
-                    date = "2 дня назад",
-                    text = "Пересмотрел «Интерстеллар» в IMAX — музыка Циммера всё ещё вызывает мурашки.",
-                    categoryTag = "Фильмы",
-                    likesCount = 41,
-                    commentsCount = 9
-                )
-            )
+            publications = PublicationsRepository.getPublishedForCommunity("2")
         ),
         CommunityFull(
             id = "3",
@@ -262,17 +223,7 @@ object CommunitiesRepository {
             isJoinPending = false,
             membersCount = 542,
             members = defaultMembers,
-            publications = listOf(
-                PublicationItem(
-                    id = "pub_3_1",
-                    authorName = "София Ким",
-                    date = "Вчера в 20:10",
-                    text = "Собрала всю серию в твёрдом переплёте — качество печати просто восторг!",
-                    categoryTag = "Манга",
-                    likesCount = 32,
-                    commentsCount = 4
-                )
-            )
+            publications = PublicationsRepository.getPublishedForCommunity("3")
         ),
         CommunityFull(
             id = "4",
@@ -290,17 +241,7 @@ object CommunitiesRepository {
             isJoinPending = false,
             membersCount = 319,
             members = defaultMembers,
-            publications = listOf(
-                PublicationItem(
-                    id = "pub_4_1",
-                    authorName = "Дмитрий Ковалёв",
-                    date = "3 дня назад",
-                    text = "Какой ваш любимый рассказ из сборника «Последнее желание»?",
-                    categoryTag = "Книги",
-                    likesCount = 27,
-                    commentsCount = 11
-                )
-            )
+            publications = PublicationsRepository.getPublishedForCommunity("4")
         ),
         CommunityFull(
             id = "owner_1",
@@ -318,35 +259,8 @@ object CommunitiesRepository {
             isJoinPending = false,
             membersCount = 48,
             members = listOf(Friend(CURRENT_USER_ID, "Вы", "В", 0xFFE5D5D0)) + defaultMembers,
-            publications = listOf(
-                PublicationItem(
-                    id = "pub_o1",
-                    authorName = "Вы",
-                    date = "Сегодня в 12:00",
-                    text = "Добро пожаловать в сообщество! Делитесь своими главными открытиями этого месяца.",
-                    categoryTag = "Книги",
-                    likesCount = 15,
-                    commentsCount = 3
-                )
-            ),
-            proposedPublications = listOf(
-                PublicationItem(
-                    id = "prop_o1",
-                    authorName = "Иван Соколов",
-                    date = "Сегодня в 11:30",
-                    text = "Предлагаю обсудить экранизации классических романов последних пяти лет — какая показалась вам самой удачной?",
-                    categoryTag = "Фильмы",
-                    statusText = "На рассмотрении"
-                ),
-                PublicationItem(
-                    id = "prop_o2",
-                    authorName = "Мария Орлова",
-                    date = "Вчера в 19:45",
-                    text = "Небольшой отзыв на книгу, которую прочитала за выходные. Стоит ли добавлять в подборку?",
-                    categoryTag = "Книги",
-                    statusText = "На рассмотрении"
-                )
-            )
+            publications = PublicationsRepository.getPublishedForCommunity("owner_1"),
+            proposedPublications = PublicationsRepository.getPendingProposalsForCommunity("owner_1")
         ),
         CommunityFull(
             id = "owner_2",
@@ -368,17 +282,8 @@ object CommunitiesRepository {
                 Friend("req_1", "Екатерина Морозова", "Е", 0xFFDAE2D6),
                 Friend("req_2", "Артём Васильев", "А", 0xFFE8D6C8)
             ),
-            publications = emptyList(),
-            proposedPublications = listOf(
-                PublicationItem(
-                    id = "prop_o2_1",
-                    authorName = "Алина Крылова",
-                    date = "Сегодня в 09:40",
-                    text = "Предлагаю на следующий просмотр выбрать один из фильмов Дени Вильнёва.",
-                    categoryTag = "Фильмы",
-                    statusText = "На рассмотрении"
-                )
-            )
+            publications = PublicationsRepository.getPublishedForCommunity("owner_2"),
+            proposedPublications = PublicationsRepository.getPendingProposalsForCommunity("owner_2")
         )
     )
 
@@ -600,26 +505,27 @@ object CommunitiesRepository {
     }
 
     fun approveProposal(communityId: String, proposalId: String) {
+        PublicationsRepository.approveProposal(proposalId)
         _communities.update { list ->
             list.map { c ->
                 if (c.id != communityId) c
                 else {
-                    val prop = c.proposedPublications.find { it.id == proposalId }
-                    val newPub = prop?.copy(statusText = null, date = "Только что")
                     c.copy(
-                        proposedPublications = c.proposedPublications.filterNot { it.id == proposalId },
-                        publications = if (newPub != null) listOf(newPub) + c.publications else c.publications
+                        proposedPublications = PublicationsRepository.getPendingProposalsForCommunity(communityId),
+                        publications = PublicationsRepository.getPublishedForCommunity(communityId)
                     )
                 }
             }
         }
     }
 
-    fun rejectProposal(communityId: String, proposalId: String) {
+    fun rejectProposal(communityId: String, proposalId: String, reason: String? = null) {
+        PublicationsRepository.rejectProposal(proposalId, reason)
         _communities.update { list ->
             list.map { c ->
                 if (c.id != communityId) c else c.copy(
-                    proposedPublications = c.proposedPublications.filterNot { it.id == proposalId }
+                    proposedPublications = PublicationsRepository.getPendingProposalsForCommunity(communityId),
+                    myProposals = PublicationsRepository.getMyProposalsForCommunity(communityId)
                 )
             }
         }
@@ -630,19 +536,12 @@ object CommunitiesRepository {
     }
 
     fun toggleLikePublication(communityId: String, pubId: String) {
+        PublicationsRepository.toggleLike(pubId, CURRENT_USER_ID)
         _communities.update { list ->
             list.map { c ->
                 if (c.id != communityId) c
                 else c.copy(
-                    publications = c.publications.map { p ->
-                        if (p.id == pubId) {
-                            val nextLiked = !p.isLiked
-                            p.copy(
-                                isLiked = nextLiked,
-                                likesCount = if (nextLiked) p.likesCount + 1 else (p.likesCount - 1).coerceAtLeast(0)
-                            )
-                        } else p
-                    }
+                    publications = PublicationsRepository.getPublishedForCommunity(communityId)
                 )
             }
         }

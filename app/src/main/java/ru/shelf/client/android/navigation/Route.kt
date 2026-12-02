@@ -52,4 +52,10 @@ sealed class Routes(val route: String) {
     object SuggestPublication : Routes("suggest_publication/{communityId}") {
         fun createRoute(communityId: String) = "suggest_publication/$communityId"
     }
+    object DetailPublication : Routes("detail_publication/{publicationId}") {
+        fun createRoute(publicationId: String) = "detail_publication/$publicationId"
+    }
+    object CollectionDetail : Routes("collection_detail/{collectionId}") {
+        fun createRoute(collectionId: String) = "collection_detail/$collectionId"
+    }
 }

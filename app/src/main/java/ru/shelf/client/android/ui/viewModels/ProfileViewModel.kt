@@ -8,7 +8,6 @@ import kotlinx.coroutines.flow.update
 import ru.shelf.client.android.data.CURRENT_USER_ID
 import ru.shelf.client.android.data.FriendRequestStatus
 import ru.shelf.client.android.data.User
-import ru.shelf.client.android.data.mockUserAdmin
 import ru.shelf.client.android.data.mockUserAnna
 import ru.shelf.client.android.data.mockUserMe
 import ru.shelf.client.android.ui.components.BannerType
@@ -34,17 +33,16 @@ class ProfileViewModel : ViewModel() {
     }
 
     private fun fetchUserFromRepository(userId: String): User {
-        return when (userId) {
-            CURRENT_USER_ID, mockUserMe.id -> {
-                val myCommunities = ru.shelf.client.android.data.CommunitiesRepository.getUserCommunities(CURRENT_USER_ID)
-                mockUserMe.copy(
-                    communitiesPreview = myCommunities,
-                    communitiesCount = myCommunities.size
-                )
-            }
-            mockUserAnna.id -> mockUserAnna
-            mockUserAdmin.id -> mockUserAdmin
-            else -> mockUserAnna.copy(id = userId)
+        val base = ru.shelf.client.android.data.UsersRepository.getById(userId)
+            ?: mockUserAnna.copy(id = userId)
+        return if (userId == CURRENT_USER_ID || userId == mockUserMe.id) {
+            val myCommunities = ru.shelf.client.android.data.CommunitiesRepository.getUserCommunities(CURRENT_USER_ID)
+            base.copy(
+                communitiesPreview = myCommunities,
+                communitiesCount = myCommunities.size
+            )
+        } else {
+            base
         }
     }
 
