@@ -1,21 +1,28 @@
 package ru.shelf.client.android.ui.components
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
@@ -25,15 +32,19 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.SubcomposeAsyncImage
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.seconds
 import ru.shelf.client.android.R
 import ru.shelf.client.android.data.CURRENT_USER_ID
 import ru.shelf.client.android.data.CatalogObject
@@ -211,6 +222,7 @@ fun PublicationCardContent(
     var isExpanded by remember(publication.id, initialExpanded) { mutableStateOf(initialExpanded) }
     var isTextOverflowing by remember(publication.id) { mutableStateOf(false) }
     var isMenuExpanded by remember(publication.id, initialMenuExpanded) { mutableStateOf(initialMenuExpanded) }
+    var fullscreenImageIndex by rememberSaveable(publication.id) { mutableStateOf<Int?>(null) }
 
     val canWithdraw = publication.status != PublicationStatus.PUBLISHED && uiState.isAuthor
     val canDelete = uiState.isCommunityOwner && publication.status == PublicationStatus.PUBLISHED
@@ -451,9 +463,7 @@ fun PublicationCardContent(
                             .height(188.dp)
                             .clip(RoundedCornerShape(12.dp))
                             .background(Color(0xFFFFF0E5))
-                            .then(
-                                if (extraCount > 0) Modifier.clickable { isExpanded = true } else Modifier
-                            )
+                            .clickable { fullscreenImageIndex = 0 }
                     ) {
                         PublicationImageItem(
                             imageUrl = images.first(),
@@ -465,23 +475,27 @@ fun PublicationCardContent(
                                 modifier = Modifier
                                     .align(Alignment.BottomEnd)
                                     .padding(8.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { isExpanded = true }
                             )
                         }
                     }
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        images.chunked(2).forEach { rowImages ->
+                        images.chunked(2).forEachIndexed { rowIndex, rowImages ->
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                rowImages.forEach { url ->
+                                rowImages.forEachIndexed { colIndex, url ->
+                                    val imageIndex = rowIndex * 2 + colIndex
                                     Box(
                                         modifier = Modifier
                                             .weight(1f)
                                             .height(120.dp)
                                             .clip(RoundedCornerShape(10.dp))
                                             .background(Color(0xFFFFF0E5))
+                                            .clickable { fullscreenImageIndex = imageIndex }
                                     ) {
                                         PublicationImageItem(
                                             imageUrl = url,
@@ -495,6 +509,16 @@ fun PublicationCardContent(
                             }
                         }
                     }
+                }
+            }
+
+            fullscreenImageIndex?.let { selectedIndex ->
+                if (images.isNotEmpty()) {
+                    FullscreenPublicationImageDialog(
+                        images = images,
+                        initialIndex = selectedIndex.coerceIn(0, images.lastIndex),
+                        onDismiss = { fullscreenImageIndex = null }
+                    )
                 }
             }
 
@@ -875,12 +899,13 @@ private fun PublicationMenuAnchor(
 @Composable
 private fun PublicationImageItem(
     imageUrl: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    contentScale: ContentScale = ContentScale.Crop
 ) {
     SubcomposeAsyncImage(
         model = imageUrl,
         contentDescription = "Изображение публикации",
-        contentScale = ContentScale.Crop,
+        contentScale = contentScale,
         modifier = modifier,
         loading = {
             Box(
@@ -892,7 +917,7 @@ private fun PublicationImageItem(
                 Image(
                     painter = painterResource(id = R.drawable.standard_object_cover),
                     contentDescription = null,
-                    contentScale = ContentScale.Crop,
+                    contentScale = contentScale,
                     modifier = Modifier.fillMaxSize()
                 )
             }
@@ -901,11 +926,202 @@ private fun PublicationImageItem(
             Image(
                 painter = painterResource(id = R.drawable.standard_object_cover),
                 contentDescription = null,
-                contentScale = ContentScale.Crop,
+                contentScale = contentScale,
                 modifier = Modifier.fillMaxSize()
             )
         }
     )
+}
+
+@Composable
+private fun FullscreenPublicationImageDialog(
+    images: List<String>,
+    initialIndex: Int,
+    onDismiss: () -> Unit
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
+    ) {
+        FullscreenPublicationImageContent(
+            images = images,
+            initialIndex = initialIndex,
+            onDismiss = onDismiss
+        )
+    }
+}
+
+@Composable
+private fun FullscreenPublicationImageContent(
+    images: List<String>,
+    initialIndex: Int,
+    onDismiss: () -> Unit,
+    initialControlsVisible: Boolean = false
+) {
+    BackHandler(onBack = onDismiss)
+
+    val safeInitialIndex = initialIndex.coerceIn(0, (images.size - 1).coerceAtLeast(0))
+    val pagerState = rememberPagerState(
+        initialPage = safeInitialIndex,
+        pageCount = { images.size }
+    )
+    val coroutineScope = rememberCoroutineScope()
+
+    var areControlsVisible by remember { mutableStateOf(initialControlsVisible) }
+    var isPointerPressed by remember { mutableStateOf(false) }
+    var controlsInteractionTick by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(areControlsVisible, isPointerPressed, controlsInteractionTick) {
+        if (areControlsVisible && !isPointerPressed) {
+            delay(3.seconds)
+            areControlsVisible = false
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFF14110F))
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val anyPressed = event.changes.any { it.pressed }
+                        isPointerPressed = anyPressed
+                        if (anyPressed) {
+                            areControlsVisible = true
+                        }
+                    }
+                }
+            }
+    ) {
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.fillMaxSize()
+        ) { page ->
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                SubcomposeAsyncImage(
+                    model = images[page],
+                    contentDescription = "Изображение публикации ${page + 1} из ${images.size}",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize(),
+                    loading = {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(color = Color(0xFFA54E32))
+                        }
+                    },
+                    error = {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.standard_object_cover),
+                                contentDescription = "Не удалось загрузить изображение",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(220.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                            )
+                        }
+                    }
+                )
+            }
+        }
+
+        AnimatedVisibility(
+            visible = areControlsVisible,
+            enter = fadeIn(animationSpec = tween(durationMillis = 150)),
+            exit = fadeOut(animationSpec = tween(durationMillis = 500)),
+            modifier = Modifier
+                .fillMaxSize()
+                .systemBarsPadding()
+        ) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(start = 6.dp, top = 6.dp)
+                        .size(56.dp)
+                        .clip(CircleShape)
+                        .clickable(onClick = onDismiss),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(Color(0x99201B18)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.back_arrow_to_certain_screen),
+                            contentDescription = "Закрыть изображение",
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+
+                if (pagerState.currentPage > 0) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .padding(start = 4.dp)
+                            .size(width = 64.dp, height = 84.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable {
+                                controlsInteractionTick++
+                                val prevPage = (pagerState.currentPage - 1).coerceAtLeast(0)
+                                coroutineScope.launch {
+                                    pagerState.animateScrollToPage(prevPage)
+                                }
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.feed_previous_photograph),
+                            contentDescription = "Предыдущее изображение",
+                            modifier = Modifier.size(width = 36.dp, height = 44.dp)
+                        )
+                    }
+                }
+
+                if (pagerState.currentPage < images.lastIndex) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .padding(end = 4.dp)
+                            .size(width = 64.dp, height = 84.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable {
+                                controlsInteractionTick++
+                                val nextPage = (pagerState.currentPage + 1).coerceAtMost(images.lastIndex)
+                                coroutineScope.launch {
+                                    pagerState.animateScrollToPage(nextPage)
+                                }
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.feed_next_photograph),
+                            contentDescription = "Следующее изображение",
+                            modifier = Modifier.size(width = 36.dp, height = 44.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -1508,5 +1724,31 @@ private fun Preview_PublicationCard_Moderation() {
                 onRejectClick = {}
             )
         }
+    }
+}
+
+@Preview(name = "7. Полноэкранный просмотр (среднее фото)", showBackground = true, device = "id:pixel_5")
+@Composable
+private fun Preview_PublicationCard_FullscreenViewerMiddle() {
+    ShelfTheme {
+        FullscreenPublicationImageContent(
+            images = listOf("img1", "img2", "img3"),
+            initialIndex = 1,
+            onDismiss = {},
+            initialControlsVisible = true
+        )
+    }
+}
+
+@Preview(name = "8. Полноэкранный просмотр (первое фото)", showBackground = true, device = "id:pixel_5")
+@Composable
+private fun Preview_PublicationCard_FullscreenViewerFirst() {
+    ShelfTheme {
+        FullscreenPublicationImageContent(
+            images = listOf("img1", "img2", "img3"),
+            initialIndex = 0,
+            onDismiss = {},
+            initialControlsVisible = true
+        )
     }
 }
