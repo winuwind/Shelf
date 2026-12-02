@@ -25,6 +25,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -225,28 +226,33 @@ fun PublicationCardContent(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Popular badge (Figma 225:25385)
-            if (publication.isPopular && !isModerationMode) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.feed_popular_posts),
-                        contentDescription = null,
-                        tint = Color(0xFFA6541F),
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Text(
-                        text = "Популярное",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Normal,
-                        color = Color(0xFFA6541F)
-                    )
+            Box(
+
+            ) {
+                if (publication.isPopular && !isModerationMode) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.feed_popular_posts),
+                            contentDescription = null,
+                            tint = Color.Unspecified
+                        )
+                        Text(
+                            text = "Популярное",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Normal,
+                            color = Color(0xFFA6541F)
+                        )
+                    }
+                }
+
+                if (publication.status != PublicationStatus.PUBLISHED) {
+                    PublicationStatusBadge(status = publication.status)
                 }
             }
 
-            // Community Header Row
             if (showCommunityHeader && !isModerationMode) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -264,17 +270,20 @@ fun PublicationCardContent(
                     ) {
                         CommunityAvatarImage(
                             avatarUrl = uiState.communityAvatarUrl,
-                            modifier = Modifier.size(38.dp),
+                            modifier = Modifier.size(39.dp),
                             cornerRadius = 12.dp
                         )
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Column(
+                            modifier = Modifier.height(39.dp)
+                        ) {
                             Text(
                                 text = uiState.communityTitle,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Normal,
                                 color = Color(0xFF352A26),
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.height(20.dp)
                             )
                             Text(
                                 text = if (uiState.communityIsPrivate) "Приватное сообщество" else "Открытое сообщество",
@@ -307,9 +316,10 @@ fun PublicationCardContent(
                 }
             }
 
-            // Author Row + Status Badge
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(34.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -321,29 +331,33 @@ fun PublicationCardContent(
                         .weight(1f)
                         .then(
                             if (authorClickable) {
-                                Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .clickable { onAuthorClick(publication.authorId) }
-                                    .padding(vertical = 2.dp)
+                                Modifier.clickable { onAuthorClick(publication.authorId) }
                             } else {
                                 Modifier
                             }
                         )
                 ) {
-                    AuthorAvatar(
-                        isAnonymous = publication.isAnonymous,
-                        authorName = uiState.authorName,
-                        authorAvatarUrl = uiState.authorAvatarUrl
-                    )
+                    Box(
+                        contentAlignment = Alignment.Center
+                    ){
+                        AuthorAvatar(
+                            isAnonymous = publication.isAnonymous,
+                            authorName = uiState.authorName,
+                            authorAvatarUrl = uiState.authorAvatarUrl
+                        )
+                    }
 
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Column(
+
+                    ) {
                         Text(
                             text = if (publication.isAnonymous) "Аноним" else uiState.authorName,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Normal,
                             color = Color(0xFF352A26),
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.height(18.dp)
                         )
                         val displayDate = if (isModerationMode && !publication.date.startsWith("Отправлено")) {
                             "Отправлено ${publication.date}"
@@ -354,7 +368,8 @@ fun PublicationCardContent(
                             text = displayDate,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Normal,
-                            color = Color(0xFF84736B)
+                            color = Color(0xFF84736B),
+                            modifier = Modifier.height(16.dp)
                         )
                     }
                 }
@@ -363,9 +378,6 @@ fun PublicationCardContent(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    if (publication.status != PublicationStatus.PUBLISHED) {
-                        PublicationStatusBadge(status = publication.status)
-                    }
                     if (!showCommunityHeader || isModerationMode) {
                         PublicationMenuAnchor(
                             isExpanded = isMenuExpanded,
@@ -390,7 +402,6 @@ fun PublicationCardContent(
                 }
             }
 
-            // Text content (literal HTML tags preserved, URLs highlighted & clickable)
             if (publication.text.isNotEmpty()) {
                 val annotatedText = remember(publication.text) {
                     buildLinkAnnotatedText(publication.text)
@@ -430,7 +441,6 @@ fun PublicationCardContent(
                 )
             }
 
-            // Images (max 10)
             val images = publication.imageUrls.take(PublicationItem.MAX_IMAGES)
             if (images.isNotEmpty()) {
                 if (!isExpanded) {
@@ -488,7 +498,6 @@ fun PublicationCardContent(
                 }
             }
 
-            // Attached Catalog Objects (max 5)
             if (uiState.attachedObjects.isNotEmpty()) {
                 val objectsToShow = if (isExpanded) {
                     uiState.attachedObjects
@@ -510,7 +519,6 @@ fun PublicationCardContent(
                 }
             }
 
-            // Attached Collections (max 3)
             if (uiState.attachedCollections.isNotEmpty()) {
                 val collectionsToShow = if (isExpanded) {
                     uiState.attachedCollections
@@ -532,7 +540,6 @@ fun PublicationCardContent(
                 }
             }
 
-            // Rejection reason card
             if (publication.status == PublicationStatus.REJECTED) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
@@ -573,7 +580,6 @@ fun PublicationCardContent(
                 }
             }
 
-            // Moderation actions or Reactions footer
             if (isModerationMode) {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -794,10 +800,7 @@ private fun PublicationMenuAnchor(
             contentDescription = "Меню публикации",
             tint = Color.Unspecified,
             modifier = Modifier
-                .size(24.dp)
-                .clip(CircleShape)
                 .clickable { onOpenMenu() }
-                .padding(2.dp)
         )
 
         DropdownMenu(
@@ -817,15 +820,7 @@ private fun PublicationMenuAnchor(
                         color = Color(0xFF352A26)
                     )
                 },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
-                        contentDescription = null,
-                        tint = Color(0xFF352A26),
-                        modifier = Modifier.size(18.dp)
-                    )
-                },
-                onClick = onOpenPublication
+                onClick = onOpenPublication,
             )
 
             if (canWithdraw) {
@@ -841,9 +836,9 @@ private fun PublicationMenuAnchor(
                     },
                     leadingIcon = {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.Undo,
+                            painter = painterResource(id = R.drawable.collection_delete),
                             contentDescription = null,
-                            tint = Color(0xFF352A26),
+                            tint = Color(0xFFB44736),
                             modifier = Modifier.size(18.dp)
                         )
                     },
