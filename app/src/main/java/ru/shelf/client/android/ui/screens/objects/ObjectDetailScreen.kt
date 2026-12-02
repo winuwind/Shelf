@@ -25,6 +25,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -1665,11 +1666,7 @@ fun ReviewCard(
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = Color(0xFFA54E32),
-                            modifier = Modifier.customUnderline(
-                                color = Color(0xFFA54E32),
-                                thickness = if (review.id == CURRENT_USER_ID) 2.dp else 1.dp,
-                                paddingBottom = 0.dp
-                            )
+                            textDecoration = TextDecoration.Underline
                         )
 
                         if (review.id == CURRENT_USER_ID) {
@@ -1714,22 +1711,6 @@ fun ReviewCard(
             }
         }
     }
-}
-
-fun Modifier.customUnderline(
-    color: Color,
-    thickness: Dp = 2.dp,
-    paddingBottom: Dp = 4.dp
-): Modifier = this.drawBehind {
-    val strokeWidth = thickness.toPx()
-    val y = size.height + paddingBottom.toPx()
-
-    drawLine(
-        color = color,
-        start = Offset(0f, y),
-        end = Offset(size.width, y),
-        strokeWidth = strokeWidth
-    )
 }
 
 @Composable
@@ -2207,106 +2188,6 @@ fun ObjectNotFoundScreen(
         Spacer(modifier = Modifier.weight(1f))
     }
 }
-
-//@Preview(name = "1. Authorized User", showBackground = true, heightDp = 2000)
-//@Composable
-//fun Preview_ObjectDetail_Authorized() {
-//    ShelfTheme {
-//        ObjectDetailContent(
-//            catalogObject = mockCatalogObjects[0],
-//            isAuthorized = true,
-//            userStatus = "Читаю",
-//            userProgress = 32,
-//            userRating = 9,
-//            reviews = listOf(
-//                Review(
-//                    "1",
-//                    "Анна Смирнова",
-//                    rating = 9,
-//                    dateCreated = "24 октября 2026",
-//                    dateChanged = null,
-//                    text = "Великолепное произведение! Захватывает с первых страниц и держит в напряжении до самого конца.",
-//                    likesCount = 14
-//                ),
-//                Review(
-//                    "2",
-//                    "Максим Петров",
-//                    rating = 8,
-//                    dateCreated = "20 октября 2026",
-//                    dateChanged = "30 октября 2026",
-//                    text = "Очень глубокий смысл, заставляет задуматься о многом. Рекомендую к прочтению каждому.",
-//                    likesCount = 8
-//                )
-//            ),
-//            ratings = listOf(
-//                Rating(rating = 8.8, "Кинопоиск"),
-//                Rating(rating = 6.1, "IMDb")
-//            ),
-//            bannerNotification = null,
-//            isAddCollectionDialogShown = false,
-//            isRateDialogShown = false,
-//            isAddReviewDialogShown = false,
-//            selectedRatingInDialog = 9,
-//            draftReviewText = "",
-//            userCollections = emptyList(),
-//            onBackClick = {},
-//            onStatusToggle = {},
-//            onRatingClick = {},
-//            onRemoveRatingClick = {},
-//            onAddCollectionClick = {},
-//            onAddReviewClick = {},
-//            onDismissBanner = {},
-//            onDismissCollectionDialog = {},
-//            onDismissRateDialog = {},
-//            onDismissReviewDialog = {},
-//            onSelectRatingInDialog = {},
-//            onConfirmRating = {},
-//            onDraftReviewTextChange = {},
-//            onConfirmReview = {},
-//            onToggleCollectionSelection = {},
-//            onConfirmCollectionSelection = {}
-//        )
-//    }
-//}
-//
-//@Preview(name = "2. Unauthorized User", showBackground = true)
-//@Composable
-//fun Preview_ObjectDetail_Unauthorized() {
-//    ShelfTheme {
-//        ObjectDetailContent(
-//            catalogObject = mockCatalogObjects[0],
-//            isAuthorized = false,
-//            userStatus = null,
-//            userProgress = null,
-//            userRating = null,
-//            reviews = emptyList(),
-//            ratings = emptyList(),
-//            bannerNotification = null,
-//            isAddCollectionDialogShown = true,
-//            isRateDialogShown = false,
-//            isAddReviewDialogShown = false,
-//            selectedRatingInDialog = 8,
-//            draftReviewText = "",
-//            userCollections = emptyList(),
-//            onBackClick = {},
-//            onStatusToggle = {},
-//            onRatingClick = {},
-//            onRemoveRatingClick = {},
-//            onAddCollectionClick = {},
-//            onAddReviewClick = {},
-//            onDismissBanner = {},
-//            onDismissCollectionDialog = {},
-//            onDismissRateDialog = {},
-//            onDismissReviewDialog = {},
-//            onSelectRatingInDialog = {},
-//            onConfirmRating = {},
-//            onDraftReviewTextChange = {},
-//            onConfirmReview = {},
-//            onToggleCollectionSelection = {},
-//            onConfirmCollectionSelection = {}
-//        )
-//    }
-//}
 
 @Preview(name = "3. Экран: Объект не найден", showBackground = true)
 @Composable
