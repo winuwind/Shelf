@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -103,6 +104,7 @@ fun AppNavGraph(
     val navBarRoute = if (currentRoute in authRoutes) currentRoute else lastSelectedTabRoute
 
     Scaffold(
+        modifier = Modifier.fillMaxSize().systemBarsPadding(),
         bottomBar = {
             if (currentUser?.isAdmin != true) {
                 AppBottomNavigationBar(
