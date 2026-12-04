@@ -30,7 +30,7 @@ fun AccountSettingsScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFFFF3EC))
+            .background(Color(0xFFFFF9F5))
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp)
     ) {
