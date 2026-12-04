@@ -45,6 +45,8 @@ import ru.shelf.client.android.ui.screens.objects.CategorySelectionScreen
 import ru.shelf.client.android.ui.screens.profile.ProfileScreen
 import ru.shelf.client.android.data.User
 import ru.shelf.client.android.data.mockUserAdmin
+import ru.shelf.client.android.data.CollectionsRepository
+import ru.shelf.client.android.data.UsersRepository
 import ru.shelf.client.android.ui.screens.communities.CommunityDetailScreen
 import ru.shelf.client.android.ui.screens.communities.CommunityManagementScreen
 import ru.shelf.client.android.ui.screens.communities.CreateCommunityScreen
@@ -76,6 +78,10 @@ fun AppNavGraph(
 
     var pendingTargetRoute by remember { mutableStateOf<String?>(null) }
     var lastSelectedTabRoute by remember { mutableStateOf(Routes.Catalog.route) }
+
+    var collectionBannerMessage by remember {
+        mutableStateOf<String?>(null)
+    }
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route ?: Routes.Catalog.route
@@ -565,16 +571,34 @@ fun AppNavGraph(
                         )
                     }
                 }
-
-                composable(Routes.CollectionDetail.route) {
+                composable(Routes.CollectionDetail.route) { backStackEntry ->
                     if (currentUser?.isAdmin == true) {
                         AdminAccessDeniedScreen(
                             title = "Коллекция",
-                            onBackClick = { navController.popBackStack() },
-                            onNavigateHome = { navController.navigate(Routes.Catalog.route) }
+                            onBackClick = {
+                                navController.popBackStack()
+                            },
+                            onNavigateHome = {
+                                navController.navigate(Routes.Catalog.route)
+                            }
                         )
                     } else {
-                        CollectionScreen()
+                        val collectionId = backStackEntry.arguments?.getString("collectionId")
+                        val collection = collectionId?.let {
+                            CollectionsRepository.getById(it)
+                        }
+
+                        if (collection != null) {
+                            CollectionScreen(
+                                collection = collection,
+                                currentUserId = currentUser?.id ?: "",
+                                ownerName = UsersRepository.getById(collection.ownerId)?.name ?: "",
+                                bannerMessage = collectionBannerMessage,
+                                onBackClick = {
+                                    navController.popBackStack()
+                                }
+                            )
+                        }
                     }
                 }
 
@@ -628,7 +652,12 @@ fun AppNavGraph(
                     } else {
                         ru.shelf.client.android.ui.screens.collections.CollectionsScreen(
                             userId = activeProfileUserId,
-                            onBackClick = { navController.popBackStack() }
+                            onBackClick = { navController.popBackStack() },
+                            onCollectionClick = { collection ->
+                                navController.navigate(
+                                    Routes.CollectionDetail.createRoute(collection.id)
+                                )
+                            }
                         )
                     }
                 }

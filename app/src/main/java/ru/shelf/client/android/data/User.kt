@@ -43,6 +43,7 @@ data class Community(
 data class Collection(
     val id: String = "",
     val name: String,
+    val description: String = "",
     val dateCreate: String = "24 октября 2026",
     val isPrivate: Boolean = false,
     val visibility: CollectionVisibility = if (isPrivate) CollectionVisibility.PRIVATE else CollectionVisibility.PUBLIC,
@@ -270,6 +271,7 @@ object CollectionsRepository {
         Collection(
             id = "col_1",
             name = "Книги",
+            description = "Подборка любимых книг.",
             visibility = CollectionVisibility.PUBLIC,
             objects = listOf(mockCatalogObjects[0], mockCatalogObjects[5], mockCatalogObjects[6]),
             countObject = 3,
@@ -278,6 +280,7 @@ object CollectionsRepository {
         Collection(
             id = "col_2",
             name = "Фильмы",
+            description = "Любимые фильмы.",
             isPrivate = true,
             visibility = CollectionVisibility.PRIVATE,
             objects = listOf(mockCatalogObjects[1], mockCatalogObjects[11]),
@@ -287,6 +290,7 @@ object CollectionsRepository {
         Collection(
             id = "col_3",
             name = "Новые сериалы",
+            description = "Сериалы, которые интересно посмотреть.",
             visibility = CollectionVisibility.PUBLIC,
             objects = listOf(mockCatalogObjects[3]),
             countObject = 4,
@@ -295,6 +299,7 @@ object CollectionsRepository {
         Collection(
             id = "col_4",
             name = "Антиутопии и классика",
+            description = "Любимые жанры книг.",
             visibility = CollectionVisibility.PUBLIC,
             objects = listOf(mockCatalogObjects[0], mockCatalogObjects[8], mockCatalogObjects[9]),
             countObject = 12,
@@ -303,6 +308,7 @@ object CollectionsRepository {
         Collection(
             id = "col_5",
             name = "Лучшая фантастика",
+            description = "Лучшие произведения своего жанра.",
             visibility = CollectionVisibility.PUBLIC,
             objects = listOf(mockCatalogObjects[9], mockCatalogObjects[11]),
             countObject = 8,
@@ -311,6 +317,7 @@ object CollectionsRepository {
         Collection(
             id = "col_private_hidden",
             name = "Секретная подборка",
+            description = "То, что больше всего нравится.",
             isPrivate = true,
             visibility = CollectionVisibility.PRIVATE,
             objects = listOf(mockCatalogObjects[2]),
