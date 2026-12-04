@@ -23,6 +23,10 @@ import androidx.compose.ui.unit.sp
 import ru.shelf.client.android.R
 import ru.shelf.client.android.data.*
 import ru.shelf.client.android.ui.theme.ShelfTheme
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import ru.shelf.client.android.ui.viewModels.SecuritySettingsViewModel
 
 private enum class SessionDialog {
     NONE,
@@ -34,6 +38,40 @@ private enum class SessionDialog {
 
 @Composable
 fun SecuritySettingsScreen(
+    onBackClick: () -> Unit = {},
+    onChangeEmailClick: () -> Unit = {},
+    onChangePasswordClick: () -> Unit = {},
+    onBlockedUsersClick: () -> Unit = {}
+) {
+    val viewModel: SecuritySettingsViewModel = viewModel()
+    val uiState by viewModel.uiState.collectAsState()
+
+    SecuritySettingsContent(
+        email = uiState.email,
+        isEmailVerified = uiState.isEmailVerified,
+        pendingEmail = uiState.pendingEmail,
+        sessions = uiState.sessions,
+        onBackClick = onBackClick,
+        onChangeEmailClick = onChangeEmailClick,
+        onChangePasswordClick = onChangePasswordClick,
+        onBlockedUsersClick = onBlockedUsersClick,
+        onEndSessionsClick = { result ->
+            viewModel.endAllSessions(result)
+        },
+        onEndSession = { session, result ->
+            viewModel.endSession(session, result)
+        },
+        onResendConfirmation = {
+            viewModel.resendConfirmation()
+        },
+        onCancelEmailChange = {
+            viewModel.cancelEmailChange()
+        }
+    )
+}
+
+@Composable
+private fun SecuritySettingsContent(
     email: String,
     isEmailVerified: Boolean = true,
     pendingEmail: String? = null,
@@ -779,7 +817,7 @@ private fun getDeviceIcon(): Int {
 @Composable
 fun SecuritySettingsScreenPreview() {
     ShelfTheme {
-        SecuritySettingsScreen(
+        SecuritySettingsContent(
             email = mockUserMe.email,
             isEmailVerified = true,
             pendingEmail = null,
@@ -798,7 +836,7 @@ fun SecuritySettingsScreenPreview() {
 @Composable
 fun Preview_Security_PendingEmail() {
     ShelfTheme {
-        SecuritySettingsScreen(
+        SecuritySettingsContent(
             email = mockUserMe.email,
             isEmailVerified = true,
             pendingEmail = "new.anna@example.com",
@@ -813,7 +851,7 @@ fun Preview_Security_PendingEmail() {
 @Composable
 fun Preview_Security_EmailNotVerified() {
     ShelfTheme {
-        SecuritySettingsScreen(
+        SecuritySettingsContent(
             email = mockUserMe.email,
             isEmailVerified = false,
             pendingEmail = null,

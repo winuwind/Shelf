@@ -24,22 +24,44 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import ru.shelf.client.android.R
 import ru.shelf.client.android.ui.theme.ShelfTheme
+import ru.shelf.client.android.ui.viewModels.SettingsChangePasswordUiState
+import ru.shelf.client.android.ui.viewModels.SettingsChangePasswordViewModel
+
 
 @Composable
 fun SettingsChangePasswordScreen(
     onBackClick: () -> Unit = {},
-    onSaveClick: (currentPassword: String, newPassword: String) -> Unit
+    onPasswordChanged: () -> Unit
 ) {
-    var currentPassword by remember { mutableStateOf("") }
-    var newPassword by remember { mutableStateOf("") }
-    var confirmNewPassword by remember { mutableStateOf("") }
-    val passwordsMatch = newPassword == confirmNewPassword
-    val canSave = currentPassword.isNotBlank() &&
-            newPassword.isNotBlank() &&
-            passwordsMatch
+    val viewModel: SettingsChangePasswordViewModel = viewModel()
+    val uiState by viewModel.uiState.collectAsState()
 
+    SettingsChangePasswordContent(
+        uiState = uiState,
+        onBackClick = onBackClick,
+        onCurrentPasswordChange = viewModel::onCurrentPasswordChange,
+        onNewPasswordChange = viewModel::onNewPasswordChange,
+        onConfirmNewPasswordChange = viewModel::onConfirmNewPasswordChange,
+        onSaveClick = {
+            viewModel.validateAndGetPasswords { currentPassword, newPassword ->
+                onPasswordChanged()
+            }
+        }
+    )
+}
+
+@Composable
+private fun SettingsChangePasswordContent(
+    uiState: SettingsChangePasswordUiState,
+    onBackClick: () -> Unit,
+    onCurrentPasswordChange: (String) -> Unit,
+    onNewPasswordChange: (String) -> Unit,
+    onConfirmNewPasswordChange: (String) -> Unit,
+    onSaveClick: () -> Unit
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -62,12 +84,16 @@ fun SettingsChangePasswordScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    painter = painterResource(id = R.drawable.back_arrow_to_certain_screen),
+                    painter = painterResource(
+                        id = R.drawable.back_arrow_to_certain_screen
+                    ),
                     contentDescription = "Назад",
                     tint = Color.Unspecified
                 )
             }
+
             Spacer(modifier = Modifier.width(12.dp))
+
             Text(
                 text = "Изменение пароля",
                 fontSize = 19.sp,
@@ -79,8 +105,8 @@ fun SettingsChangePasswordScreen(
 
         PasswordFormField(
             label = "Текущий пароль",
-            value = currentPassword,
-            onValueChange = { currentPassword = it },
+            value = uiState.currentPassword,
+            onValueChange = onCurrentPasswordChange,
             placeholder = "Введите текущий пароль",
             isPassword = true
         )
@@ -89,8 +115,8 @@ fun SettingsChangePasswordScreen(
 
         PasswordFormField(
             label = "Новый пароль",
-            value = newPassword,
-            onValueChange = { newPassword = it },
+            value = uiState.newPassword,
+            onValueChange = onNewPasswordChange,
             placeholder = "Введите новый пароль",
             isPassword = true
         )
@@ -99,24 +125,45 @@ fun SettingsChangePasswordScreen(
 
         PasswordFormField(
             label = "Подтверждение нового пароля",
-            value = confirmNewPassword,
-            onValueChange = { confirmNewPassword = it },
+            value = uiState.confirmNewPassword,
+            onValueChange = onConfirmNewPasswordChange,
             placeholder = "Повторите новый пароль",
             isPassword = true,
             imeAction = ImeAction.Done
         )
 
+        if (uiState.newPassword.isNotEmpty() &&
+            uiState.confirmNewPassword.isNotEmpty() &&
+            uiState.newPassword != uiState.confirmNewPassword
+        ) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = "Пароли не совпадают",
+                color = Color(0xFFB64D27),
+                fontSize = 13.sp
+            )
+        }
+
+        uiState.errorMessage?.let { message ->
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = message,
+                color = Color(0xFFB64D27),
+                fontSize = 14.sp
+            )
+        }
+
         Spacer(modifier = Modifier.height(28.dp))
 
         Button(
-            onClick = {
-                onSaveClick(currentPassword, newPassword)
-            },
-            enabled = canSave,
+            onClick = onSaveClick,
+            enabled = uiState.canSave,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFA6541F)),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Color(0xFFA6541F)
+            ),
             shape = RoundedCornerShape(12.dp)
         ) {
             Text(
@@ -213,8 +260,13 @@ fun PasswordFormField(
 @Composable
 fun SettingsChangePasswordScreenPreview() {
     ShelfTheme {
-        SettingsChangePasswordScreen(
-            onSaveClick = { _, _ -> }
+        SettingsChangePasswordContent(
+            uiState = SettingsChangePasswordUiState(),
+            onBackClick = {},
+            onCurrentPasswordChange = {},
+            onNewPasswordChange = {},
+            onConfirmNewPasswordChange = {},
+            onSaveClick = {}
         )
     }
 }

@@ -27,16 +27,47 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ru.shelf.client.android.R
 import ru.shelf.client.android.ui.theme.ShelfTheme
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import ru.shelf.client.android.ui.viewModels.SettingsChangeEmailViewModel
 
 @Composable
 fun ChangeEmailScreen(
     onBackClick: () -> Unit = {},
-    onSaveClick: (newEmail: String, currentPassword: String) -> Unit = { _, _ -> },
+    onSuccess: () -> Unit,
     onCancelClick: () -> Unit = onBackClick
 ) {
-    var newEmail by remember { mutableStateOf("") }
-    var currentPassword by remember { mutableStateOf("") }
+    val viewModel: SettingsChangeEmailViewModel = viewModel()
+    val uiState by viewModel.uiState.collectAsState()
 
+    ChangeEmailContent(
+        newEmail = uiState.newEmail,
+        currentPassword = uiState.currentPassword,
+        errorMessage = uiState.errorMessage,
+        onNewEmailChange = viewModel::updateNewEmail,
+        onCurrentPasswordChange = viewModel::updateCurrentPassword,
+        onBackClick = onBackClick,
+        onCancelClick = onCancelClick,
+        onSaveClick = {
+            viewModel.saveEmail { success ->
+                if (success) onSuccess()
+            }
+        }
+    )
+}
+
+@Composable
+private fun ChangeEmailContent(
+    newEmail: String,
+    currentPassword: String,
+    errorMessage: String? = null,
+    onNewEmailChange: (String) -> Unit,
+    onCurrentPasswordChange: (String) -> Unit,
+    onBackClick: () -> Unit = {},
+    onSaveClick: () -> Unit,
+    onCancelClick: () -> Unit = onBackClick
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -77,7 +108,7 @@ fun ChangeEmailScreen(
         EmailFormField(
             label = "Новый адрес электронной почты",
             value = newEmail,
-            onValueChange = { newEmail = it },
+            onValueChange = onNewEmailChange,
             placeholder = "Введите новый адрес",
             keyboardType = KeyboardType.Email
         )
@@ -87,7 +118,7 @@ fun ChangeEmailScreen(
         EmailFormField(
             label = "Текущий пароль",
             value = currentPassword,
-            onValueChange = { currentPassword = it },
+            onValueChange = onCurrentPasswordChange,
             placeholder = "Введите текущий пароль",
             isPassword = true,
             imeAction = ImeAction.Done
@@ -96,9 +127,7 @@ fun ChangeEmailScreen(
         Spacer(modifier = Modifier.height(28.dp))
 
         Button(
-            onClick = {
-                onSaveClick(newEmail, currentPassword)
-            },
+            onClick = onSaveClick,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp),
@@ -218,6 +247,12 @@ fun EmailFormField(
 @Composable
 fun ChangeEmailScreenPreview() {
     ShelfTheme {
-        ChangeEmailScreen()
+        ChangeEmailContent(
+            newEmail = "",
+            currentPassword = "",
+            onNewEmailChange = {},
+            onCurrentPasswordChange = {},
+            onSaveClick = {}
+        )
     }
 }

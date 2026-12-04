@@ -1,3 +1,4 @@
+
 package ru.shelf.client.android.ui.screens.users
 
 import androidx.compose.foundation.BorderStroke
@@ -22,49 +23,42 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import ru.shelf.client.android.R
-import ru.shelf.client.android.data.Friend
+import ru.shelf.client.android.data.UserListItem
 import ru.shelf.client.android.data.mockBlockedUsers
 import ru.shelf.client.android.ui.theme.ShelfTheme
-
+import ru.shelf.client.android.ui.viewModels.BlockedUsersViewModel
 
 @Composable
 fun BlockedUsersScreen(
-    initialUsers: List<Friend> = mockBlockedUsers,
     onBackClick: () -> Unit = {},
-    onUserClick: (Friend) -> Unit = {}
+    onUserClick: (UserListItem) -> Unit = {},
+    viewModel: BlockedUsersViewModel = viewModel()
 ) {
-    var users by remember { mutableStateOf(initialUsers) }
-    var isLoadFailed by remember { mutableStateOf(false) }
-    var unblockFailedUser by remember { mutableStateOf<Friend?>(null) }
+    val uiState by viewModel.uiState.collectAsState()
 
-    // TODO: заменить на запрос к серверу; при ошибке выставлять unblockFailedUser = user
-    val unblock: (Friend) -> Unit = { user ->
-        unblockFailedUser = null
-        users = users.filter { it.id != user.id }
-    }
     BlockedUsersContent(
-        users = users,
-        isLoadFailed = isLoadFailed,
-        unblockFailedUser = unblockFailedUser,
+        users = uiState.users,
+        isLoadFailed = uiState.isLoadFailed,
+        unblockFailedUser = uiState.unblockFailedUser,
         onBackClick = onBackClick,
         onUserClick = onUserClick,
-        onUnblockClick = unblock,
-        onRetryUnblockClick = { unblockFailedUser?.let(unblock) },
-        // TODO: повторный запрос списка; при ошибке выставлять isLoadFailed = true
-        onRetryLoadClick = { isLoadFailed = false }
+        onUnblockClick = viewModel::unblock,
+        onRetryUnblockClick = viewModel::retryUnblock,
+        onRetryLoadClick = viewModel::retryLoad
     )
 }
 
 @Composable
 fun BlockedUsersContent(
-    users: List<Friend>,
+    users: List<UserListItem>,
     isLoadFailed: Boolean = false,
-    unblockFailedUser: Friend? = null,
+    unblockFailedUser: UserListItem? = null,
     onBackClick: () -> Unit = {},
-    onUserClick: (Friend) -> Unit = {},
-    onUnblockClick: (Friend) -> Unit = {},
+    onUserClick: (UserListItem) -> Unit = {},
+    onUnblockClick: (UserListItem) -> Unit = {},
     onRetryUnblockClick: () -> Unit = {},
     onRetryLoadClick: () -> Unit = {}
 ) {
@@ -79,8 +73,12 @@ fun BlockedUsersContent(
         )
 
         when {
-            isLoadFailed -> BlockedUsersLoadError(onRetryClick = onRetryLoadClick)
+            isLoadFailed -> BlockedUsersLoadError(
+                onRetryClick = onRetryLoadClick
+            )
+
             users.isEmpty() -> BlockedUsersEmpty()
+
             else -> BlockedUsersList(
                 users = users,
                 unblockFailedUser = unblockFailedUser,
@@ -94,15 +92,18 @@ fun BlockedUsersContent(
 
 @Composable
 private fun BlockedUsersList(
-    users: List<Friend>,
-    unblockFailedUser: Friend?,
-    onUserClick: (Friend) -> Unit,
-    onUnblockClick: (Friend) -> Unit,
+    users: List<UserListItem>,
+    unblockFailedUser: UserListItem?,
+    onUserClick: (UserListItem) -> Unit,
+    onUnblockClick: (UserListItem) -> Unit,
     onRetryUnblockClick: () -> Unit
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)
+        contentPadding = PaddingValues(
+            horizontal = 20.dp,
+            vertical = 8.dp
+        )
     ) {
         item {
             BlockedUsersHeader(count = users.size)
@@ -147,6 +148,7 @@ private fun BlockedUsersHeader(count: Int? = null) {
             fontWeight = FontWeight.SemiBold,
             color = Color(0xFF352A26)
         )
+
         if (count != null) {
             Text(
                 text = count.toString(),
@@ -159,7 +161,7 @@ private fun BlockedUsersHeader(count: Int? = null) {
 
 @Composable
 private fun BlockedUserRow(
-    user: Friend,
+    user: UserListItem,
     onUserClick: () -> Unit,
     onUnblockClick: () -> Unit
 ) {
@@ -199,6 +201,7 @@ private fun BlockedUserRow(
                     )
                 }
             }
+
             Text(
                 text = user.name,
                 fontSize = 14.sp,
@@ -214,7 +217,9 @@ private fun BlockedUserRow(
 
         OutlinedButton(
             onClick = onUnblockClick,
-            colors = ButtonDefaults.outlinedButtonColors(containerColor = Color(0xFFFFF9F5)),
+            colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = Color(0xFFFFF9F5)
+            ),
             shape = RoundedCornerShape(12.dp),
             border = BorderStroke(1.dp, Color(0xFFEEDFD6)),
             contentPadding = PaddingValues(horizontal = 14.dp),
@@ -229,7 +234,11 @@ private fun BlockedUserRow(
             )
         }
     }
-    HorizontalDivider(color = Color(0xFFEEDFD6), thickness = 1.dp)
+
+    HorizontalDivider(
+        color = Color(0xFFEEDFD6),
+        thickness = 1.dp
+    )
 }
 
 @Composable
@@ -257,6 +266,7 @@ private fun UnblockErrorCard(
                     .padding(top = 1.dp)
                     .size(18.dp)
             )
+
             Text(
                 text = "Не удалось разблокировать пользователя. Попробуйте позже",
                 fontSize = 13.sp,
@@ -265,12 +275,14 @@ private fun UnblockErrorCard(
                 lineHeight = 20.sp
             )
         }
+
         Text(
             text = "$userName остаётся в списке блокировки.",
             fontSize = 12.sp,
             color = Color(0xFF84736B),
             modifier = Modifier.padding(start = 26.dp)
         )
+
         Text(
             text = "Повторить",
             fontSize = 13.sp,
@@ -299,11 +311,14 @@ private fun BlockingInfoCard() {
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Icon(
-                painter = painterResource(id = R.drawable.settings_info_message_blocking),
+                painter = painterResource(
+                    id = R.drawable.settings_info_message_blocking
+                ),
                 contentDescription = null,
                 tint = Color.Unspecified,
                 modifier = Modifier.size(16.dp)
             )
+
             Text(
                 text = "Что меняет блокировка",
                 fontSize = 13.sp,
@@ -311,6 +326,7 @@ private fun BlockingInfoCard() {
                 color = Color(0xFF352A26)
             )
         }
+
         Text(
             text = "Новые заявки в друзья недоступны в обе стороны.\n" +
                     "Дружба сохраняется, но контент с уровнем видимости «Только друзья» временно недоступен.\n" +
@@ -332,12 +348,16 @@ private fun BlockedUsersEmpty() {
         verticalArrangement = Arrangement.Center
     ) {
         Icon(
-            painter = painterResource(id = R.drawable.settings_no_blocked_users),
+            painter = painterResource(
+                id = R.drawable.settings_no_blocked_users
+            ),
             contentDescription = null,
             tint = Color.Unspecified,
             modifier = Modifier.size(64.dp)
         )
+
         Spacer(modifier = Modifier.height(16.dp))
+
         Text(
             text = "У вас нет заблокированных пользователей",
             fontSize = 18.sp,
@@ -345,7 +365,9 @@ private fun BlockedUsersEmpty() {
             color = Color(0xFF352A26),
             textAlign = TextAlign.Center
         )
+
         Spacer(modifier = Modifier.height(8.dp))
+
         Text(
             text = "Заблокировать пользователя можно в его профиле. Список появится здесь.",
             fontSize = 13.sp,
@@ -367,7 +389,9 @@ private fun BlockedUsersLoadError(onRetryClick: () -> Unit) {
 
         Card(
             shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF9F5)),
+            colors = CardDefaults.cardColors(
+                containerColor = Color(0xFFFFF9F5)
+            ),
             border = BorderStroke(1.dp, Color(0xFFEEDFD6)),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -378,12 +402,16 @@ private fun BlockedUsersLoadError(onRetryClick: () -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Icon(
-                    painter = painterResource(id = R.drawable.failed_load_blocked_users),
+                    painter = painterResource(
+                        id = R.drawable.failed_load_blocked_users
+                    ),
                     contentDescription = null,
                     tint = Color.Unspecified,
                     modifier = Modifier.size(56.dp)
                 )
+
                 Spacer(modifier = Modifier.height(16.dp))
+
                 Text(
                     text = "Не удалось загрузить список заблокированных пользователей",
                     fontSize = 16.sp,
@@ -392,17 +420,23 @@ private fun BlockedUsersLoadError(onRetryClick: () -> Unit) {
                     textAlign = TextAlign.Center,
                     lineHeight = 24.sp
                 )
+
                 Spacer(modifier = Modifier.height(12.dp))
+
                 Text(
                     text = "Попробуйте загрузить список ещё раз.",
                     fontSize = 13.sp,
                     color = Color(0xFF84736B),
                     textAlign = TextAlign.Center
                 )
+
                 Spacer(modifier = Modifier.height(20.dp))
+
                 Button(
                     onClick = onRetryClick,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF7C5AC)),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFF7C5AC)
+                    ),
                     shape = RoundedCornerShape(12.dp),
                     elevation = ButtonDefaults.buttonElevation(0.dp),
                     modifier = Modifier
@@ -415,7 +449,9 @@ private fun BlockedUsersLoadError(onRetryClick: () -> Unit) {
                         tint = Color(0xFF352A26),
                         modifier = Modifier.size(18.dp)
                     )
+
                     Spacer(modifier = Modifier.width(8.dp))
+
                     Text(
                         text = "Повторить",
                         fontSize = 14.sp,
@@ -428,15 +464,23 @@ private fun BlockedUsersLoadError(onRetryClick: () -> Unit) {
     }
 }
 
-@Preview(name = "1. Список заблокированных", showBackground = true, device = "id:pixel_5")
+@Preview(
+    name = "1. Список заблокированных",
+    showBackground = true,
+    device = "id:pixel_5"
+)
 @Composable
 fun Preview_BlockedUsers_List() {
     ShelfTheme {
-        BlockedUsersContent(users = mockBlockedUsers )
+        BlockedUsersContent(users = mockBlockedUsers)
     }
 }
 
-@Preview(name = "2. Список пуст", showBackground = true, device = "id:pixel_5")
+@Preview(
+    name = "2. Список пуст",
+    showBackground = true,
+    device = "id:pixel_5"
+)
 @Composable
 fun Preview_BlockedUsers_Empty() {
     ShelfTheme {
@@ -444,7 +488,11 @@ fun Preview_BlockedUsers_Empty() {
     }
 }
 
-@Preview(name = "3. Ошибка разблокировки", showBackground = true, device = "id:pixel_5")
+@Preview(
+    name = "3. Ошибка разблокировки",
+    showBackground = true,
+    device = "id:pixel_5"
+)
 @Composable
 fun Preview_BlockedUsers_UnblockError() {
     ShelfTheme {
@@ -455,7 +503,11 @@ fun Preview_BlockedUsers_UnblockError() {
     }
 }
 
-@Preview(name = "4. Ошибка загрузки", showBackground = true, device = "id:pixel_5")
+@Preview(
+    name = "4. Ошибка загрузки",
+    showBackground = true,
+    device = "id:pixel_5"
+)
 @Composable
 fun Preview_BlockedUsers_LoadError() {
     ShelfTheme {

@@ -1,4 +1,4 @@
-package ru.shelf.client.android.ui.screens.profile;
+package ru.shelf.client.android.ui.screens.profile
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -15,28 +15,36 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import ru.shelf.client.android.R
 import ru.shelf.client.android.ui.theme.ShelfTheme
+import ru.shelf.client.android.ui.viewModels.ProfileSettingsViewModel
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import coil.compose.AsyncImage
 
 @Composable
 fun ProfileSettingsScreen(
-    name: String = "",
-    bio: String = "",
     onBackClick: () -> Unit = {},
     onEditBannerClick: () -> Unit = {},
-    onSaveClick: (String, String, String, String) -> Unit = { _, _, _, _ -> },
-    onExit: () -> Unit = {}
+    onSaveClick: () -> Unit = {},
+    onExit: () -> Unit = {},
+    viewModel: ProfileSettingsViewModel = viewModel()
 ) {
-    var displayName by remember { mutableStateOf(name) }
-    var about by remember { mutableStateOf(bio) }
-    var profilePrivacy by remember { mutableStateOf("Все") }
-    var friendsPrivacy by remember { mutableStateOf("Все") }
-    var communitiesPrivacy by remember { mutableStateOf("Все") }
-    var descriptionPrivacy by remember { mutableStateOf("Все") }
+    val uiState by viewModel.uiState.collectAsState()
+    var bannerUri by remember { mutableStateOf<Uri?>(null) }
+
+    val bannerPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            bannerUri = uri
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -47,8 +55,7 @@ fun ProfileSettingsScreen(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .padding(top = 12.dp, bottom = 20.dp)
+            modifier = Modifier.padding(top = 12.dp, bottom = 20.dp)
         ) {
             Box(
                 modifier = Modifier
@@ -64,7 +71,9 @@ fun ProfileSettingsScreen(
                     tint = Color.Unspecified
                 )
             }
-            Spacer(modifier = Modifier.width(12.dp));
+
+            Spacer(modifier = Modifier.width(12.dp))
+
             Text(
                 text = "Профиль",
                 fontSize = 19.sp,
@@ -77,8 +86,9 @@ fun ProfileSettingsScreen(
             text = "Баннер",
             color = Color(0xFF352A26),
             fontSize = 15.sp,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.Bold
         )
+
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -87,14 +97,26 @@ fun ProfileSettingsScreen(
                 .background(Color(0xFFF4D5C5)),
             contentAlignment = Alignment.BottomEnd
         ) {
+            if (bannerUri != null) {
+                AsyncImage(
+                    model = bannerUri,
+                    contentDescription = "Баннер профиля",
+                    modifier = Modifier.matchParentSize(),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                )
+            }
+
             Icon(
                 painter = painterResource(R.drawable.settings_edit_banner),
                 contentDescription = "Изменить баннер",
                 tint = Color.Unspecified,
                 modifier = Modifier
                     .padding(10.dp)
+                    .size(40.dp)
                     .clip(CircleShape)
-                    .clickable { onEditBannerClick() }
+                    .clickable {
+                        bannerPicker.launch("image/*")
+                    }
             )
         }
 
@@ -103,33 +125,30 @@ fun ProfileSettingsScreen(
             color = Color(0xFF352A26),
             fontSize = 15.sp,
             fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(top = 14.dp)
         )
 
         OutlinedTextField(
-            displayName,
-            { displayName = it },
+            value = uiState.displayName,
+            onValueChange = viewModel::onDisplayNameChange,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 6.dp),
             placeholder = {
-                Text(
-                    text = "Имя пользователя"
-                )
+                Text(text = "Имя пользователя")
             },
             shape = RoundedCornerShape(12.dp),
             colors = profileFieldColors()
         )
 
         OutlinedTextField(
-            about,
-            { about = it },
+            value = uiState.about,
+            onValueChange = viewModel::onAboutChange,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 8.dp),
             placeholder = {
-                Text(
-                    text = "Расскажите о себе"
-                )
+                Text(text = "Расскажите о себе")
             },
             minLines = 2,
             shape = RoundedCornerShape(12.dp),
@@ -151,34 +170,60 @@ fun ProfileSettingsScreen(
                 fontWeight = FontWeight.Bold,
                 fontSize = 13.sp
             )
-            PrivacyChoice("Профиль целиком", profilePrivacy)
-            {
-                profilePrivacy = it
-            }
+
+            PrivacyChoice(
+                label = "Профиль целиком",
+                value = uiState.profilePrivacy,
+                onChange = viewModel::onProfilePrivacyChange
+            )
+
             HorizontalDivider(color = Color(0xFFF0E6DF))
-            PrivacyChoice("Описание пользователя", descriptionPrivacy)
-            {
-                descriptionPrivacy = it
-            }
+
+            PrivacyChoice(
+                label = "Описание пользователя",
+                value = uiState.descriptionPrivacy,
+                onChange = viewModel::onDescriptionPrivacyChange
+            )
+
             HorizontalDivider(color = Color(0xFFF0E6DF))
-            PrivacyChoice("Друзья", friendsPrivacy) {
-                friendsPrivacy = it
-            }
+
+            PrivacyChoice(
+                label = "Друзья",
+                value = uiState.friendsPrivacy,
+                onChange = viewModel::onFriendsPrivacyChange
+            )
+
             HorizontalDivider(color = Color(0xFFF0E6DF))
-            PrivacyChoice("Сообщества", communitiesPrivacy)
-            {
-                communitiesPrivacy = it
-            }
+
+            PrivacyChoice(
+                label = "Сообщества",
+                value = uiState.communitiesPrivacy,
+                onChange = viewModel::onCommunitiesPrivacyChange
+            )
+        }
+
+        if (uiState.errorMessage != null) {
+            Text(
+                text = uiState.errorMessage.orEmpty(),
+                color = Color(0xFFDC2626),
+                fontSize = 13.sp,
+                modifier = Modifier.padding(top = 10.dp)
+            )
         }
 
         Button(
             onClick = {
-                onSaveClick(displayName, about, profilePrivacy, friendsPrivacy) },
+                viewModel.saveProfile {
+                    onSaveClick()
+                }
+            },
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 14.dp)
                 .height(48.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB64D27)),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Color(0xFFB64D27)
+            ),
             shape = RoundedCornerShape(10.dp)
         ) {
             Text(
@@ -194,7 +239,7 @@ fun ProfileSettingsScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 28.dp, bottom = 20.dp)
-                .clickable { onExit()},
+                .clickable { onExit() },
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
@@ -226,7 +271,11 @@ private fun profileFieldColors() =
     )
 
 @Composable
-private fun PrivacyChoice(label: String, value: String, onChange: (String) -> Unit) {
+private fun PrivacyChoice(
+    label: String,
+    value: String,
+    onChange: (String) -> Unit
+) {
     var expanded by remember { mutableStateOf(false) }
 
     Row(
@@ -240,27 +289,37 @@ private fun PrivacyChoice(label: String, value: String, onChange: (String) -> Un
         Text(
             text = label,
             modifier = Modifier.weight(1f),
-            color = Color(0xFF352A26), fontSize = 13.sp
+            color = Color(0xFF352A26),
+            fontSize = 13.sp
         )
+
         Text(
             text = value,
             color = Color(0xFFB64D27),
             fontSize = 13.sp
         )
+
         Icon(
-            painterResource(if (expanded) R.drawable.up_arrow else R.drawable.down_arrow),
+            painterResource(
+                if (expanded) R.drawable.up_arrow
+                else R.drawable.down_arrow
+            ),
             null,
             tint = Color.Unspecified,
             modifier = Modifier.padding(start = 5.dp)
         )
+
         DropdownMenu(
-            expanded, { expanded = false }
+            expanded = expanded,
+            onDismissRequest = { expanded = false }
         ) {
-            listOf("Все", "Только друзья", "Только я").forEach {
-                option -> DropdownMenuItem(
-                text = { Text(option) },
-                onClick = { onChange(option);
-                    expanded = false }
+            listOf("Все", "Только друзья", "Только я").forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option) },
+                    onClick = {
+                        onChange(option)
+                        expanded = false
+                    }
                 )
             }
         }
