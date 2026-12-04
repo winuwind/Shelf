@@ -28,39 +28,52 @@ import ru.shelf.client.android.data.CollectionsRepository
 import ru.shelf.client.android.data.mockCatalogObjects
 import ru.shelf.client.android.data.mockUserMe
 import ru.shelf.client.android.ui.theme.ShelfTheme
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.viewmodel.compose.viewModel
+import ru.shelf.client.android.ui.viewModels.AddObjectToCollectionViewModel
 
 @Composable
 fun AddObjectToCollectionScreen(
     collectionId: String,
-    ownerName: String = mockUserMe.name,
-    catalog: List<CatalogObject> = mockCatalogObjects,
     isCompactSearch: Boolean = false,
-    isSearchFailed: Boolean = false,
     onBackClick: () -> Unit = {},
-    onAddClick: (List<CatalogObject>) -> Unit = {},
-    onRetrySearchClick: () -> Unit = {}
+    onAdded: () -> Unit = {},
+    viewModel: AddObjectToCollectionViewModel = viewModel()
 ) {
-    val collection = CollectionsRepository.getById(collectionId) ?: return
+    LaunchedEffect(collectionId) {
+        viewModel.loadCollection(collectionId)
+    }
 
-    var query by remember { mutableStateOf("") }
-    var selectedIds by remember { mutableStateOf(setOf<String>()) }
+    val uiState by viewModel.uiState.collectAsState()
+
+    if (uiState.isCollectionNotFound) {
+        CollectionMessageView(
+            iconRes = R.drawable.search_and_collection_errors,
+            message = "Коллекция не найдена",
+            buttonText = "Назад",
+            onButtonClick = onBackClick
+        )
+        return
+    }
 
     AddObjectToCollectionContent(
-        collectionName = collection.name,
-        ownerName = ownerName,
-        catalog = catalog,
-        query = query,
-        selectedIds = selectedIds,
-        alreadyAddedIds = collection.objects.map { it.id }.toSet(),
+        collectionName = uiState.collectionName,
+        ownerName = uiState.ownerName,
+        catalog = uiState.catalog,
+        query = uiState.query,
+        selectedIds = uiState.selectedIds,
+        alreadyAddedIds = uiState.alreadyAddedIds,
         isCompactSearch = isCompactSearch,
-        isSearchFailed = isSearchFailed,
-        onQueryChange = { query = it },
-        onObjectClick = { objectId ->
-            selectedIds = if (objectId in selectedIds) selectedIds - objectId else selectedIds + objectId
-        },
+        isSearchFailed = uiState.isSearchFailed,
+        isAddFailed = uiState.isAddFailed,
+        onQueryChange = viewModel::onQueryChange,
+        onObjectClick = viewModel::toggleObject,
         onBackClick = onBackClick,
-        onAddClick = { onAddClick(catalog.filter { it.id in selectedIds }) },
-        onRetrySearchClick = onRetrySearchClick
+        onAddClick = {
+            viewModel.addSelectedObjects(onAdded)
+        },
+        onRetrySearchClick = viewModel::retrySearch
     )
 }
 
@@ -74,6 +87,7 @@ fun AddObjectToCollectionContent(
     alreadyAddedIds: Set<String> = emptySet(),
     isCompactSearch: Boolean = false,
     isSearchFailed: Boolean = false,
+    isAddFailed: Boolean = false,
     onQueryChange: (String) -> Unit = {},
     onObjectClick: (String) -> Unit = {},
     onBackClick: () -> Unit = {},
@@ -127,6 +141,13 @@ fun AddObjectToCollectionContent(
                 )
 
                 Spacer(modifier = Modifier.height(16.dp))
+
+                if (isAddFailed) {
+                    CollectionErrorBanner(
+                        message = "Не удалось добавить объекты в коллекцию. Попробуйте позже"
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                }
 
                 if (isCompactSearch) {
                     Text(

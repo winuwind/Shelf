@@ -7,7 +7,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import ru.shelf.client.android.data.CURRENT_USER_ID
 import ru.shelf.client.android.data.Collection
+import ru.shelf.client.android.data.CollectionsRepository
 import ru.shelf.client.android.data.User
+import ru.shelf.client.android.data.UsersRepository
+import ru.shelf.client.android.data.mockUserAnna
 import ru.shelf.client.android.data.mockUserMe
 import ru.shelf.client.android.ui.screens.collections.CollectionsErrorType
 
@@ -15,42 +18,95 @@ data class CollectionsUiState(
     val user: User = mockUserMe,
     val currentUserId: String = CURRENT_USER_ID,
     val errorState: CollectionsErrorType? = null,
-    val bannerNotification: String? = null,
-    val isLoading: Boolean = false
+    val bannerNotification: String? = null
 )
 
 class CollectionsViewModel : ViewModel() {
+
     private val _uiState = MutableStateFlow(CollectionsUiState())
     val uiState: StateFlow<CollectionsUiState> = _uiState.asStateFlow()
 
+    private var loadedUserId: String? = null
+
     fun loadUserById(userId: String) {
-        val loaded = ru.shelf.client.android.data.UsersRepository.getById(userId)
-            ?: ru.shelf.client.android.data.mockUserAnna.copy(id = userId)
-        setUser(loaded)
+        val loadedUser = UsersRepository.getById(userId)
+            ?: mockUserAnna.copy(id = userId)
+
+        setUser(loadedUser)
     }
 
     fun setUser(user: User) {
-        _uiState.update { it.copy(user = user) }
+        loadedUserId = user.id
+
+        _uiState.update {
+            it.copy(
+                user = user,
+                errorState = null
+            )
+        }
+
+        refreshCollections()
+    }
+
+    fun refreshCollections() {
+        val userId = loadedUserId ?: return
+
+        try {
+            val collections = CollectionsRepository.getByOwner(
+                ownerId = userId,
+                viewerUserId = _uiState.value.currentUserId
+            )
+
+            _uiState.update { state ->
+                state.copy(
+                    user = state.user.copy(
+                        collectionsPreview = collections,
+                        collectionsCount = collections.size
+                    ),
+                    errorState = null
+                )
+            }
+        } catch (e: Exception) {
+            _uiState.update {
+                it.copy(
+                    errorState = CollectionsErrorType.LOAD_COLLECTIONS_FAILED
+                )
+            }
+        }
     }
 
     fun deleteCollection(collection: Collection) {
-        _uiState.update { currentState ->
-            val updatedCollections = currentState.user.collectionsPreview.filter { it.id != collection.id }
-            currentState.copy(
-                user = currentState.user.copy(
-                    collectionsPreview = updatedCollections,
-                    collectionsCount = updatedCollections.size
-                ),
-                bannerNotification = "Коллекция «${collection.name}» удалена"
-            )
+        val isDeleted = CollectionsRepository.deleteCollection(collection.id)
+
+        if (isDeleted) {
+            refreshCollections()
+
+            _uiState.update {
+                it.copy(
+                    bannerNotification = "Коллекция «${collection.name}» удалена",
+                    errorState = null
+                )
+            }
+        } else {
+            _uiState.update {
+                it.copy(
+                    errorState = CollectionsErrorType.DELETE_COLLECTION_FAILED
+                )
+            }
         }
     }
 
     fun dismissBanner() {
-        _uiState.update { it.copy(bannerNotification = null) }
+        _uiState.update {
+            it.copy(bannerNotification = null)
+        }
     }
 
     fun retryError() {
-        _uiState.update { it.copy(errorState = null) }
+        _uiState.update {
+            it.copy(errorState = null)
+        }
+
+        refreshCollections()
     }
 }

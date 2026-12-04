@@ -24,6 +24,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import ru.shelf.client.android.data.ApplicationStatus
+import ru.shelf.client.android.data.Collection
 import ru.shelf.client.android.data.mockApplicationPiranesi
 import ru.shelf.client.android.data.mockApplicationsList
 import ru.shelf.client.android.data.mockUserMe
@@ -65,6 +66,19 @@ import ru.shelf.client.android.ui.screens.registration.EmailVerifySuccessScreen
 import ru.shelf.client.android.ui.screens.registration.RegistrationScreen
 import ru.shelf.client.android.ui.screens.search.SearchScreen
 import ru.shelf.client.android.ui.screens.users.FriendsScreen
+import androidx.compose.runtime.DisposableEffect
+import androidx.navigation.NavHostController
+import ru.shelf.client.android.ui.screens.account.AccountSettingsScreen
+import ru.shelf.client.android.ui.screens.account.ChangeEmailScreen
+import ru.shelf.client.android.ui.screens.account.SecuritySettingsScreen
+import ru.shelf.client.android.ui.screens.account.SettingsChangePasswordScreen
+import ru.shelf.client.android.ui.screens.collections.AddObjectToCollectionScreen
+import ru.shelf.client.android.ui.screens.collections.CollectionsScreen
+import ru.shelf.client.android.ui.screens.collections.CreateCollectionScreen
+import ru.shelf.client.android.ui.screens.collections.EditAccessToCollectionScreen
+import ru.shelf.client.android.ui.screens.collections.EditCollectionScreen
+import ru.shelf.client.android.ui.screens.profile.ProfileSettingsScreen
+import ru.shelf.client.android.ui.screens.users.BlockedUsersScreen
 
 @Composable
 fun AppNavGraph(
@@ -80,6 +94,10 @@ fun AppNavGraph(
     var lastSelectedTabRoute by remember { mutableStateOf(Routes.Catalog.route) }
 
     var collectionBannerMessage by remember {
+        mutableStateOf<String?>(null)
+    }
+
+    var collectionsBannerMessage by remember {
         mutableStateOf<String?>(null)
     }
 
@@ -322,6 +340,9 @@ fun AppNavGraph(
                             },
                             onOpenCollectionsClick = {
                                 navController.navigate(Routes.Collections.route)
+                            },
+                            onSettingsClick = {
+                                navController.navigate(Routes.AccountSettings.route)
                             }
                         )
                     }
@@ -571,6 +592,7 @@ fun AppNavGraph(
                         )
                     }
                 }
+
                 composable(Routes.CollectionDetail.route) { backStackEntry ->
                     if (currentUser?.isAdmin == true) {
                         AdminAccessDeniedScreen(
@@ -583,22 +605,56 @@ fun AppNavGraph(
                             }
                         )
                     } else {
-                        val collectionId = backStackEntry.arguments?.getString("collectionId")
-                        val collection = collectionId?.let {
-                            CollectionsRepository.getById(it)
-                        }
+                        val collectionId = backStackEntry.arguments
+                            ?.getString("collectionId")
+                            .orEmpty()
 
-                        if (collection != null) {
-                            CollectionScreen(
-                                collection = collection,
-                                currentUserId = currentUser?.id ?: "",
-                                ownerName = UsersRepository.getById(collection.ownerId)?.name ?: "",
-                                bannerMessage = collectionBannerMessage,
-                                onBackClick = {
-                                    navController.popBackStack()
+                        CollectionScreen(
+                            collectionId = collectionId,
+                            currentUserId = currentUser?.id ?: CURRENT_USER_ID,
+                            bannerMessage = collectionBannerMessage,
+                            onBannerDismissed = {
+                                collectionBannerMessage = null
+                            },
+                            onBackClick = {
+                                navController.popBackStack()
+                            },
+                            onOpenProfileClick = { ownerId ->
+                                activeProfileUserId = ownerId
+                                navController.navigate(Routes.Profile.route)
+                            },
+                            onObjectClick = { catalogObject ->
+                                navController.navigate(
+                                    Routes.ObjectDetail.createRoute(catalogObject.id)
+                                )
+                            },
+                            onAddObjectClick = {
+                                navController.navigate(
+                                    Routes.AddObjectToCollection.createRoute(collectionId)
+                                )
+                            },
+                            onEditClick = {
+                                navController.navigate(
+                                    Routes.EditCollection.createRoute(collectionId)
+                                )
+                            },
+                            onAccessSettingsClick = {
+                                navController.navigate(
+                                    Routes.EditCollectionAccess.createRoute(collectionId)
+                                )
+                            },
+                            onCollectionDeleted = { collectionName ->
+                                if (
+                                    navController.previousBackStackEntry
+                                        ?.destination?.route == Routes.Collections.route
+                                ) {
+                                    collectionsBannerMessage =
+                                        "Коллекция «$collectionName» удалена"
                                 }
-                            )
-                        }
+
+                                navController.popBackStack()
+                            }
+                        )
                     }
                 }
 
@@ -647,16 +703,145 @@ fun AppNavGraph(
                             onBackClick = {
                                 navController.popBackStack()
                             },
-                            onNavigateHome = { navController.navigate(Routes.Catalog.route) }
+                            onNavigateHome = {
+                                navController.navigate(Routes.Catalog.route)
+                            }
                         )
                     } else {
-                        ru.shelf.client.android.ui.screens.collections.CollectionsScreen(
+                        CollectionsScreen(
                             userId = activeProfileUserId,
-                            onBackClick = { navController.popBackStack() },
-                            onCollectionClick = { collection ->
+                            bannerMessage = collectionsBannerMessage,
+                            onBannerDismissed = {
+                                collectionsBannerMessage = null
+                            },
+                            onBackClick = {
+                                navController.popBackStack()
+                            },
+                            onCreateCollectionClick = {
+                                navController.navigate(Routes.CreateCollection.route)
+                            },
+                            onCollectionClick = { collection: Collection ->
                                 navController.navigate(
                                     Routes.CollectionDetail.createRoute(collection.id)
                                 )
+                            }
+                        )
+                    }
+                }
+
+                composable(Routes.CreateCollection.route) {
+                    if (currentUser?.isAdmin == true) {
+                        AdminAccessDeniedScreen(
+                            title = "Создание коллекции",
+                            onBackClick = {
+                                navController.popBackStack()
+                            },
+                            onNavigateHome = {
+                                navController.navigate(Routes.Catalog.route)
+                            }
+                        )
+                    } else {
+                        CreateCollectionScreen(
+                            onBackClick = {
+                                navController.popBackStack()
+                            },
+                            onCreated = { collectionId ->
+                                collectionBannerMessage = "Коллекция создана"
+
+                                navController.navigate(
+                                    Routes.CollectionDetail.createRoute(collectionId)
+                                ) {
+                                    popUpTo(Routes.CreateCollection.route) {
+                                        inclusive = true
+                                    }
+                                }
+                            }
+                        )
+                    }
+                }
+
+                composable(Routes.EditCollection.route) { backStackEntry ->
+                    if (currentUser?.isAdmin == true) {
+                        AdminAccessDeniedScreen(
+                            title = "Редактирование коллекции",
+                            onBackClick = {
+                                navController.popBackStack()
+                            },
+                            onNavigateHome = {
+                                navController.navigate(Routes.Catalog.route)
+                            }
+                        )
+                    } else {
+                        val collectionId = backStackEntry.arguments
+                            ?.getString("collectionId")
+                            .orEmpty()
+
+                        EditCollectionScreen(
+                            collectionId = collectionId,
+                            onBackClick = {
+                                navController.popBackStack()
+                            },
+                            onSaved = {
+                                collectionBannerMessage = "Коллекция обновлена"
+                                navController.popBackStack()
+                            }
+                        )
+                    }
+                }
+
+                composable(Routes.EditCollectionAccess.route) { backStackEntry ->
+                    if (currentUser?.isAdmin == true) {
+                        AdminAccessDeniedScreen(
+                            title = "Настройки доступа коллекции",
+                            onBackClick = {
+                                navController.popBackStack()
+                            },
+                            onNavigateHome = {
+                                navController.navigate(Routes.Catalog.route)
+                            }
+                        )
+                    } else {
+                        val collectionId = backStackEntry.arguments
+                            ?.getString("collectionId")
+                            .orEmpty()
+
+                        EditAccessToCollectionScreen(
+                            collectionId = collectionId,
+                            onBackClick = {
+                                navController.popBackStack()
+                            },
+                            onSaved = {
+                                collectionBannerMessage = "Настройки доступа сохранены"
+                                navController.popBackStack()
+                            }
+                        )
+                    }
+                }
+
+                composable(Routes.AddObjectToCollection.route) { backStackEntry ->
+                    if (currentUser?.isAdmin == true) {
+                        AdminAccessDeniedScreen(
+                            title = "Добавить объект через коллекцию",
+                            onBackClick = {
+                                navController.popBackStack()
+                            },
+                            onNavigateHome = {
+                                navController.navigate(Routes.Catalog.route)
+                            }
+                        )
+                    } else {
+                        val collectionId = backStackEntry.arguments
+                            ?.getString("collectionId")
+                            .orEmpty()
+
+                        AddObjectToCollectionScreen(
+                            collectionId = collectionId,
+                            onBackClick = {
+                                navController.popBackStack()
+                            },
+                            onAdded = {
+                                collectionBannerMessage = "Объекты добавлены в коллекцию"
+                                navController.popBackStack()
                             }
                         )
                     }
@@ -790,6 +975,146 @@ fun AppNavGraph(
                             }
                         }
                     )
+                }
+
+                composable(Routes.AccountSettings.route) {
+                    if (currentUser?.isAdmin == true) {
+                        AdminAccessDeniedScreen(
+                            title = "Настройки учетной записи",
+                            onBackClick = {
+                                navController.popBackStack()
+                            },
+                            onNavigateHome = { navController.navigate(Routes.Catalog.route) }
+                        )
+                    } else {
+                        AccountSettingsScreen(
+                            onBackClick = { navController.popBackStack() },
+                            onProfileClick = { navController.navigate(Routes.ProfileSettings.route) },
+                            onSecurityClick = { navController.navigate(Routes.SecuritySettings.route) }
+                        )
+                    }
+                }
+
+                composable(Routes.ProfileSettings.route) {
+                    if (currentUser?.isAdmin == true) {
+                        AdminAccessDeniedScreen(
+                            title = "Настройки профиля",
+                            onBackClick = {
+                                navController.popBackStack()
+                            },
+                            onNavigateHome = {
+                                navController.navigate(Routes.Catalog.route)
+                            }
+                        )
+                    } else {
+                        ProfileSettingsScreen(
+                            onBackClick = {
+                                navController.popBackStack()
+                            },
+                            onSaveClick = {
+                                navController.popBackStack()
+                            },
+                            onExit = {
+                                isAuthorized = false
+                                currentUser = null
+
+                                navController.navigate(Routes.SignIn.route) {
+                                    popUpTo(0) {
+                                        inclusive = true
+                                    }
+                                }
+                            }
+                        )
+                    }
+                }
+
+                composable(Routes.SecuritySettings.route) {
+                    if (currentUser?.isAdmin == true) {
+                        AdminAccessDeniedScreen(
+                            title = "Безопасность",
+                            onBackClick = {
+                                navController.popBackStack()
+                            },
+                            onNavigateHome = { navController.navigate(Routes.Catalog.route) }
+                        )
+                    } else {
+                        SecuritySettingsScreen(
+                            onBackClick = {
+                                navController.popBackStack()
+                            },
+                            onChangeEmailClick = {
+                                navController.navigate(Routes.SettingsChangeEmail.route)
+                            },
+                            onChangePasswordClick = {
+                                navController.navigate(Routes.SettingsChangePassword.route)
+                            },
+                            onBlockedUsersClick = {
+                                navController.navigate(Routes.BlockedUsers.route)
+                            }
+                        )
+                    }
+                }
+
+                composable(Routes.SettingsChangeEmail.route) {
+                    if (currentUser?.isAdmin == true) {
+                        AdminAccessDeniedScreen(
+                            title = "Изменение почты",
+                            onBackClick = {
+                                navController.popBackStack()
+                            },
+                            onNavigateHome = { navController.navigate(Routes.Catalog.route) }
+                        )
+                    } else {
+                        ChangeEmailScreen(
+                            onBackClick = {
+                                navController.popBackStack()
+                            },
+                            onCancelClick = {
+                                navController.popBackStack()
+                            },
+                            onSuccess = {
+                                navController.navigate(Routes.EmailSentSuccess.route)
+                            }
+                        )
+                    }
+                }
+
+                composable(Routes.SettingsChangePassword.route) {
+                    if (currentUser?.isAdmin == true) {
+                        AdminAccessDeniedScreen(
+                            title = "Изменение пароля",
+                            onBackClick = {
+                                navController.popBackStack()
+                            },
+                            onNavigateHome = { navController.navigate(Routes.Catalog.route) }
+                        )
+                    } else {
+                        SettingsChangePasswordScreen(
+                            onBackClick = { navController.popBackStack() },
+                            onPasswordChanged = { navController.popBackStack() }
+                        )
+                    }
+                }
+
+
+                composable(Routes.BlockedUsers.route) {
+                    if (currentUser?.isAdmin == true) {
+                        AdminAccessDeniedScreen(
+                            title = "Заблокированные пользователи",
+                            onBackClick = {
+                                navController.popBackStack()
+                            },
+                            onNavigateHome = { navController.navigate(Routes.Catalog.route) }
+                        )
+                    } else {
+                        BlockedUsersScreen(
+                            onBackClick = { navController.popBackStack() },
+                            onUserClick = { user ->
+                                activeProfileUserId = user.id
+                                navController.navigate(Routes.Profile.route)
+                            }
+                        )
+                    }
                 }
             }
         }

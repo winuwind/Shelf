@@ -23,6 +23,8 @@ import androidx.compose.ui.unit.sp
 import ru.shelf.client.android.R
 import ru.shelf.client.android.data.CollectionVisibility
 import ru.shelf.client.android.ui.theme.ShelfTheme
+import androidx.lifecycle.viewmodel.compose.viewModel
+import ru.shelf.client.android.ui.viewModels.CreateCollectionViewModel
 
 const val COLLECTION_NAME_MAX_LENGTH = 100
 const val COLLECTION_DESCRIPTION_MAX_LENGTH = 1000
@@ -32,56 +34,27 @@ const val COLLECTION_VISIBILITY_ERROR = "Выберите допустимый �
 fun CreateCollectionScreen(
     onBackClick: () -> Unit = {},
     onCancelClick: () -> Unit = onBackClick,
-    onCreateClick: (
-        name: String,
-        description: String,
-        visibility: CollectionVisibility,
-        onResult: (Boolean) -> Unit
-    ) -> Unit = { _, _, _, onResult -> onResult(true) },
-    onCreated: () -> Unit = {}
+    onCreated: (String) -> Unit = {},
+    viewModel: CreateCollectionViewModel = viewModel()
 ) {
-    var name by remember { mutableStateOf("") }
-    var description by remember { mutableStateOf("") }
-    var visibility by remember { mutableStateOf<CollectionVisibility?>(CollectionVisibility.PRIVATE) }
-    var nameError by remember { mutableStateOf<String?>(null) }
-    var descriptionError by remember { mutableStateOf<String?>(null) }
-    var visibilityError by remember { mutableStateOf<String?>(null) }
-    var isCreateFailed by remember { mutableStateOf(false) }
+    val uiState by viewModel.uiState.collectAsState()
 
     CreateCollectionContent(
-        name = name,
-        description = description,
-        visibility = visibility,
-        nameError = nameError,
-        descriptionError = descriptionError,
-        visibilityError = visibilityError,
-        isCreateFailed = isCreateFailed,
-        onNameChange = {
-            name = it
-            nameError = null
-        },
-        onDescriptionChange = {
-            description = it
-            descriptionError = null
-        },
-        onVisibilityChange = {
-            visibility = it
-            visibilityError = null
-        },
+        name = uiState.name,
+        description = uiState.description,
+        visibility = uiState.visibility,
+        nameError = uiState.nameError,
+        descriptionError = uiState.descriptionError,
+        visibilityError = uiState.visibilityError,
+        isCreateFailed = uiState.isCreateFailed,
+        isLoading = uiState.isLoading,
+        onNameChange = viewModel::onNameChange,
+        onDescriptionChange = viewModel::onDescriptionChange,
+        onVisibilityChange = viewModel::onVisibilityChange,
         onBackClick = onBackClick,
         onCancelClick = onCancelClick,
         onCreateClick = {
-            val selectedVisibility = visibility
-            nameError = validateCollectionName(name)
-            descriptionError = validateCollectionDescription(description)
-            visibilityError = if (selectedVisibility == null) COLLECTION_VISIBILITY_ERROR else null
-
-            if (nameError == null && descriptionError == null && selectedVisibility != null) {
-                isCreateFailed = false
-                onCreateClick(name.trim(), description.trim(), selectedVisibility) { success ->
-                    if (success) onCreated() else isCreateFailed = true
-                }
-            }
+            viewModel.createCollection(onCreated)
         }
     )
 }
@@ -95,6 +68,7 @@ fun CreateCollectionContent(
     descriptionError: String? = null,
     visibilityError: String? = null,
     isCreateFailed: Boolean = false,
+    isLoading: Boolean = false,
     onNameChange: (String) -> Unit = {},
     onDescriptionChange: (String) -> Unit = {},
     onVisibilityChange: (CollectionVisibility) -> Unit = {},
@@ -162,7 +136,11 @@ fun CreateCollectionContent(
 
         Spacer(modifier = Modifier.height(20.dp))
 
-        CollectionPrimaryButton(text = "Создать", onClick = onCreateClick)
+        CollectionPrimaryButton(
+            text = "Создать",
+            onClick = onCreateClick,
+            enabled = !isLoading
+        )
 
         Spacer(modifier = Modifier.height(12.dp))
 

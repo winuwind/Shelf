@@ -58,4 +58,20 @@ sealed class Routes(val route: String) {
     object CollectionDetail : Routes("collection_detail/{collectionId}") {
         fun createRoute(collectionId: String) = "collection_detail/$collectionId"
     }
+    object CreateCollection : Routes("create_collection")
+    object EditCollection : Routes("edit_collection/{collectionId}") {
+        fun createRoute(collectionId: String) = "edit_collection/$collectionId"
+    }
+    object EditCollectionAccess : Routes("edit_collection_access/{collectionId}") {
+        fun createRoute(collectionId: String) = "edit_collection_access/$collectionId"
+    }
+    object AddObjectToCollection : Routes("add_object_to_collection/{collectionId}") {
+        fun createRoute(collectionId: String) = "add_object_to_collection/$collectionId"
+    }
+    object AccountSettings : Routes("account_settings")
+    object ProfileSettings : Routes("profile_settings")
+    object SecuritySettings : Routes("security_settings")
+    object SettingsChangeEmail : Routes("settings_change_email")
+    object SettingsChangePassword : Routes("settings_change_password")
+    object BlockedUsers : Routes("blocked_users")
 }

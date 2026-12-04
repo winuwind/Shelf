@@ -11,6 +11,7 @@ enum class CollectionVisibility {
     FRIENDS_ONLY
 }
 
+
 enum class FriendRequestStatus {
     NONE,
     OUTGOING,
@@ -27,6 +28,14 @@ data class UserSession(
 
 data class Friend(
     val id: String = "",
+    val name: String,
+    val initial: String,
+    val color: Long = 0xFFE8D5D5,
+    val avatarUrl: String? = null
+)
+
+data class UserListItem(
+    val id: String,
     val name: String,
     val initial: String,
     val color: Long = 0xFFE8D5D5,
@@ -51,6 +60,13 @@ data class Collection(
     val countObject: Int = 0,
     val ownerId: String = CURRENT_USER_ID,
     val coverUrl: String? = null
+)
+
+data class ProfilePrivacySettings(
+    val profile: CollectionVisibility = CollectionVisibility.PUBLIC,
+    val description: CollectionVisibility = CollectionVisibility.PUBLIC,
+    val friends: CollectionVisibility = CollectionVisibility.PUBLIC,
+    val communities: CollectionVisibility = CollectionVisibility.PUBLIC
 )
 
 const val CURRENT_USER_ID = "current_user_id"
@@ -195,13 +211,30 @@ val mockUserAdmin = User(
 )
 
 val mockBlockedUsers = listOf(
-    Friend("blocked_1", "Максим", "М", 0xFFDAE2D6),
-    Friend("blocked_2", "Вадим", "В", 0xFFE8D6C8),
-    Friend("blocked_3", "Арина", "А", 0xFFE7DCEB)
+    UserListItem("blocked_1", "Максим", "М", 0xFFDAE2D6),
+    UserListItem("blocked_2", "Вадим", "В", 0xFFE8D6C8),
+    UserListItem("blocked_3", "Арина", "А", 0xFFE7DCEB)
 )
 
+object BlockedUsersRepository {
+
+    private val blockedUsers = mockBlockedUsers.toMutableList()
+
+    fun getBlockedUsers(): List<UserListItem> {
+        return blockedUsers.toList()
+    }
+
+    fun unblockUser(userId: String): Boolean {
+        val user = blockedUsers.find { it.id == userId }
+            ?: return false
+
+        blockedUsers.remove(user)
+        return true
+    }
+}
+
 object UsersRepository {
-    private val usersMap: Map<String, User> = listOf(
+    private val usersMap: MutableMap<String, User> = listOf(
         mockUserMe,
         mockUserAnna,
         mockUserMaksimOutgoing,
@@ -261,13 +294,21 @@ object UsersRepository {
             email = "alina.k@example.com",
             bio = "Люблю кино и долгие обсуждения сюжетов."
         )
-    ).associateBy { it.id }
+    ).associateBy { it.id }.toMutableMap()
 
     fun getById(userId: String): User? = usersMap[userId]
+
+    fun updateUser(user: User): Boolean {
+        if (!usersMap.containsKey(user.id)) return false
+
+        usersMap[user.id] = user
+        return true
+    }
 }
 
 object CollectionsRepository {
-    private val collectionsMap: Map<String, Collection> = listOf(
+    private val collectionsMap: MutableMap<String, Collection> = listOf(
+
         Collection(
             id = "col_1",
             name = "Книги",
@@ -324,9 +365,98 @@ object CollectionsRepository {
             countObject = 5,
             ownerId = "user_ilya_gromov"
         )
-    ).associateBy { it.id }
+    ).associateBy { it.id }.toMutableMap()
 
     fun getById(collectionId: String): Collection? = collectionsMap[collectionId]
+
+    fun getByOwner(
+        ownerId: String,
+        viewerUserId: String?
+    ): List<Collection> {
+        return collectionsMap.values.filter { collection ->
+            collection.ownerId == ownerId &&
+                    canView(collection, viewerUserId)
+        }
+    }
+
+    fun deleteCollection(collectionId: String): Boolean {
+        return collectionsMap.remove(collectionId) != null
+    }
+
+    fun createCollection(
+        name: String,
+        description: String,
+        visibility: CollectionVisibility
+    ): Collection {
+        val collection = Collection(
+            id = java.util.UUID.randomUUID().toString(),
+            name = name,
+            description = description,
+            isPrivate = visibility == CollectionVisibility.PRIVATE,
+            visibility = visibility,
+            objects = emptyList(),
+            countObject = 0,
+            ownerId = CURRENT_USER_ID
+        )
+
+        collectionsMap[collection.id] = collection
+
+        return collection
+    }
+
+    fun updateCollection(
+        collectionId: String,
+        name: String,
+        description: String
+    ): Boolean {
+        val collection = collectionsMap[collectionId] ?: return false
+
+        collectionsMap[collectionId] = collection.copy(
+            name = name,
+            description = description
+        )
+
+        return true
+    }
+
+    fun searchObjects(query: String): List<CatalogObject> {
+        return mockCatalogObjects.filter { item ->
+            query.isBlank() ||
+                    item.title.contains(query, ignoreCase = true) ||
+                    item.category.name.contains(query, ignoreCase = true)
+        }
+    }
+
+    fun addObjects(
+        collectionId: String,
+        objects: List<CatalogObject>
+    ): Boolean {
+        val collection = collectionsMap[collectionId] ?: return false
+
+        val updatedObjects = (collection.objects + objects)
+            .distinctBy { it.id }
+
+        collectionsMap[collectionId] = collection.copy(
+            objects = updatedObjects,
+            countObject = updatedObjects.size
+        )
+
+        return true
+    }
+
+    fun updateVisibility(
+        collectionId: String,
+        visibility: CollectionVisibility
+    ): Boolean {
+        val collection = collectionsMap[collectionId] ?: return false
+
+        collectionsMap[collectionId] = collection.copy(
+            visibility = visibility,
+            isPrivate = visibility == CollectionVisibility.PRIVATE
+        )
+
+        return true
+    }
 
     fun canView(collection: Collection, viewerUserId: String?): Boolean {
         if (collection.ownerId == viewerUserId) return true
@@ -338,5 +468,71 @@ object CollectionsRepository {
                 else UsersRepository.getById(collection.ownerId)?.isFriend == true
             }
         }
+    }
+}
+
+object SecuritySettingsRepository {
+
+    private var email = mockUserMe.email
+    private var isEmailVerified = true
+    private var pendingEmail: String? = null
+
+    private val sessions = mutableListOf(
+        UserSession(
+            id = "session_1",
+            deviceName = "Телефон",
+            system = "Android",
+            date = "20.10.2026 14:52",
+            isCurrent = true
+        ),
+        UserSession(
+            id = "session_2",
+            deviceName = "Телефон",
+            system = "iOS",
+            date = "20.10.2026 12:38"
+        )
+    )
+
+    fun getEmail(): String = email
+
+    fun isEmailVerified(): Boolean = isEmailVerified
+
+    fun getPendingEmail(): String? = pendingEmail
+
+    fun getSessions(): List<UserSession> = sessions.toList()
+
+    fun endSession(sessionId: String): Boolean {
+        val session = sessions.find { it.id == sessionId }
+            ?: return false
+
+        if (session.isCurrent) return false
+
+        sessions.remove(session)
+        return true
+    }
+
+    fun endAllOtherSessions(): Boolean {
+        sessions.removeAll { !it.isCurrent }
+        return true
+    }
+
+    fun resendEmailConfirmation(): Boolean {
+        return pendingEmail != null
+    }
+
+    fun cancelEmailChange(): Boolean {
+        if (pendingEmail == null) return false
+
+        pendingEmail = null
+        return true
+    }
+
+    fun requestEmailChange(newEmail: String): Boolean {
+        if (newEmail.isBlank() || !newEmail.contains("@")) {
+            return false
+        }
+
+        pendingEmail = newEmail.trim()
+        return true
     }
 }

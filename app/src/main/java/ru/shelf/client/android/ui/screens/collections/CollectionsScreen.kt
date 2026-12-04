@@ -5,6 +5,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,8 +31,11 @@ import ru.shelf.client.android.data.CollectionVisibility
 import ru.shelf.client.android.data.User
 import ru.shelf.client.android.data.mockUserAnna
 import ru.shelf.client.android.data.mockUserMe
+import ru.shelf.client.android.ui.components.BannerType
+import ru.shelf.client.android.ui.components.NotificationBanner
 import ru.shelf.client.android.ui.theme.ShelfTheme
 import ru.shelf.client.android.ui.viewModels.CollectionsViewModel
+import kotlinx.coroutines.delay
 
 enum class CollectionsErrorType(val message: String) {
     LOAD_COLLECTIONS_FAILED("Не удалось загрузить коллекции. Попробуйте позже"),
@@ -41,7 +47,9 @@ enum class CollectionsErrorType(val message: String) {
 fun CollectionsScreen(
     userId: String = CURRENT_USER_ID,
     user: User? = null,
+    bannerMessage: String? = null,
     viewModel: CollectionsViewModel = viewModel(),
+    onBannerDismissed: () -> Unit = {},
     onBackClick: () -> Unit = {},
     onCreateCollectionClick: () -> Unit = {},
     onCollectionClick: (Collection) -> Unit = {}
@@ -54,22 +62,57 @@ fun CollectionsScreen(
         }
     }
 
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.refreshCollections()
+            }
+        }
+
+        lifecycleOwner.lifecycle.addObserver(observer)
+
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
     val uiState by viewModel.uiState.collectAsState()
+
+    val currentBannerMessage = bannerMessage ?: uiState.bannerNotification
+
+    var visibleBannerMessage by remember {
+        mutableStateOf<String?>(null)
+    }
+
+    LaunchedEffect(currentBannerMessage) {
+        visibleBannerMessage = currentBannerMessage
+
+        if (currentBannerMessage != null) {
+            delay(3000)
+            visibleBannerMessage = null
+            viewModel.dismissBanner()
+            onBannerDismissed()
+        }
+    }
 
     CollectionsScreen(
         user = uiState.user,
+        bannerMessage = visibleBannerMessage,
         currentUserId = uiState.currentUserId,
         errorState = uiState.errorState,
         onBackClick = onBackClick,
         onCreateCollectionClick = onCreateCollectionClick,
         onCollectionClick = onCollectionClick,
-        onRetryErrorClick = { viewModel.retryError() }
+        onRetryErrorClick = viewModel::retryError
     )
 }
 
 @Composable
 fun CollectionsScreen(
     user: User = mockUserMe,
+    bannerMessage: String? = null,
     currentUserId: String = CURRENT_USER_ID,
     errorState: CollectionsErrorType? = null,
     onBackClick: () -> Unit = {},
@@ -89,6 +132,13 @@ fun CollectionsScreen(
             count = user.collectionsCount,
             onBackClick = onBackClick
         )
+
+        if (bannerMessage != null && errorState == null) {
+            NotificationBanner(
+                message = bannerMessage,
+                typeError = BannerType.Success
+            )
+        }
 
         if (errorState != null) {
             CollectionsErrorCard(

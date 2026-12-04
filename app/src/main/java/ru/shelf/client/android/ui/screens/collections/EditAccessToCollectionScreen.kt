@@ -16,49 +16,41 @@ import androidx.compose.ui.unit.sp
 import ru.shelf.client.android.R
 import ru.shelf.client.android.data.CollectionVisibility
 import ru.shelf.client.android.ui.theme.ShelfTheme
+import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.runtime.LaunchedEffect
+import ru.shelf.client.android.ui.viewModels.EditAccessToCollectionViewModel
 
 @Composable
 fun EditAccessToCollectionScreen(
-    collectionName: String,
-    initialVisibility: CollectionVisibility? = CollectionVisibility.PRIVATE,
-    isLoadFailed: Boolean = false,
+    collectionId: String,
+    viewModel: EditAccessToCollectionViewModel = viewModel(),
     onBackClick: () -> Unit = {},
     onCancelClick: () -> Unit = onBackClick,
-    onSaveClick: (
-        visibility: CollectionVisibility,
-        onResult: (Boolean) -> Unit
-    ) -> Unit = { _, onResult -> onResult(true) },
     onSaved: () -> Unit = {},
     onRetryLoadClick: () -> Unit = {}
 ) {
-    var visibility by remember { mutableStateOf(initialVisibility) }
-    var visibilityError by remember { mutableStateOf<String?>(null) }
-    var isSaveFailed by remember { mutableStateOf(false) }
+    LaunchedEffect(collectionId) {
+        viewModel.loadCollection(collectionId)
+    }
+
+    val uiState by viewModel.uiState.collectAsState()
 
     EditAccessToCollectionContent(
-        collectionName = collectionName,
-        visibility = visibility,
-        visibilityError = visibilityError,
-        isLoadFailed = isLoadFailed,
-        isSaveFailed = isSaveFailed,
-        onVisibilityChange = {
-            visibility = it
-            visibilityError = null
-        },
+        collectionName = uiState.collectionName,
+        visibility = uiState.visibility,
+        visibilityError = uiState.visibilityError,
+        isLoadFailed = uiState.isLoadFailed,
+        isSaveFailed = uiState.isSaveFailed,
+        onVisibilityChange = viewModel::onVisibilityChange,
         onBackClick = onBackClick,
         onCancelClick = onCancelClick,
-        onRetryLoadClick = onRetryLoadClick,
+        onRetryLoadClick = {
+            viewModel.retryLoad()
+            onRetryLoadClick()
+        },
         onSaveClick = {
-            val selectedVisibility = visibility
-
-            if (selectedVisibility == null) {
-                visibilityError = COLLECTION_VISIBILITY_ERROR
-            } else {
-                isSaveFailed = false
-                onSaveClick(selectedVisibility) { success ->
-                    if (success) onSaved() else isSaveFailed = true
-                }
-            }
+            viewModel.saveAccess(onSaved)
         }
     )
 }

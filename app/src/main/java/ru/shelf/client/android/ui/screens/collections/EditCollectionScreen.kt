@@ -11,56 +11,46 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import ru.shelf.client.android.R
 import ru.shelf.client.android.ui.theme.ShelfTheme
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import ru.shelf.client.android.ui.viewModels.EditCollectionViewModel
 
 @Composable
 fun EditCollectionScreen(
-    name: String,
-    description: String,
-    isLoadFailed: Boolean = false,
+    collectionId: String,
+    viewModel: EditCollectionViewModel = viewModel(),
     onBackClick: () -> Unit = {},
     onCancelClick: () -> Unit = onBackClick,
-    onSaveClick: (
-        name: String,
-        description: String,
-        onResult: (Boolean) -> Unit
-    ) -> Unit = { _, _, onResult -> onResult(true) },
-    onSaved: () -> Unit = {},
-    onRetryLoadClick: () -> Unit = {}
+    onSaved: () -> Unit = {}
 ) {
-    var name by remember { mutableStateOf("") }
-    var description by remember { mutableStateOf("") }
-    var nameError by remember { mutableStateOf<String?>(null) }
-    var descriptionError by remember { mutableStateOf<String?>(null) }
-    var isSaveFailed by remember { mutableStateOf(false) }
+    LaunchedEffect(collectionId) {
+        viewModel.loadCollection(collectionId)
+    }
+
+    val uiState by viewModel.uiState.collectAsState()
 
     EditCollectionContent(
-        name = name,
-        description = description,
-        nameError = nameError,
-        descriptionError = descriptionError,
-        isLoadFailed = isLoadFailed,
-        isSaveFailed = isSaveFailed,
-        onNameChange = {
-            name = it
-            nameError = null
+        name = uiState.name,
+        description = uiState.description,
+        nameError = uiState.nameError,
+        descriptionError = uiState.descriptionError,
+        isLoadFailed = uiState.isLoadFailed,
+        isSaveFailed = uiState.isSaveFailed,
+        onNameChange = { value ->
+            viewModel.onNameChange(value)
         },
-        onDescriptionChange = {
-            description = it
-            descriptionError = null
+        onDescriptionChange = { value ->
+            viewModel.onDescriptionChange(value)
         },
         onBackClick = onBackClick,
         onCancelClick = onCancelClick,
-        onRetryLoadClick = onRetryLoadClick,
+        onRetryLoadClick = {
+            viewModel.retryLoad()
+        },
         onSaveClick = {
-            nameError = validateCollectionName(name)
-            descriptionError = validateCollectionDescription(description)
-
-            if (nameError == null && descriptionError == null) {
-                isSaveFailed = false
-                onSaveClick(name.trim(), description.trim()) { success ->
-                    if (success) onSaved() else isSaveFailed = true
-                }
-            }
+            viewModel.saveCollection(onSaved)
         }
     )
 }

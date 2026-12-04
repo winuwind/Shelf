@@ -23,6 +23,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.lifecycle.viewmodel.compose.viewModel
 import ru.shelf.client.android.R
 import ru.shelf.client.android.data.CURRENT_USER_ID
 import ru.shelf.client.android.data.CatalogObject
@@ -36,6 +37,8 @@ import ru.shelf.client.android.data.mockUserMe
 import ru.shelf.client.android.ui.components.BannerType
 import ru.shelf.client.android.ui.components.NotificationBanner
 import ru.shelf.client.android.ui.theme.ShelfTheme
+import ru.shelf.client.android.ui.viewModels.CollectionViewModel
+import kotlinx.coroutines.delay
 
 enum class CollectionErrorType(val message: String) {
     NOT_FOUND("Коллекция не найдена"),
@@ -43,63 +46,68 @@ enum class CollectionErrorType(val message: String) {
 }
 @Composable
 fun CollectionScreen(
-    collection: Collection,
+    collectionId: String,
     currentUserId: String = CURRENT_USER_ID,
-    ownerName: String,
+    viewModel: CollectionViewModel = viewModel(),
     bannerMessage: String? = null,
-    errorType: CollectionErrorType? = null,
+    onBannerDismissed: () -> Unit = {},
     onBackClick: () -> Unit = {},
-    onOpenProfileClick: () -> Unit = {},
+    onOpenProfileClick: (ownerId: String) -> Unit = {},
     onObjectClick: (CatalogObject) -> Unit = {},
     onAddObjectClick: () -> Unit = {},
     onEditClick: () -> Unit = {},
     onAccessSettingsClick: () -> Unit = {},
-    onDeleteCollection: (onResult: (Boolean) -> Unit) -> Unit = { onResult -> onResult(true) },
-    onCollectionDeleted: () -> Unit = {},
-    onRetryClick: () -> Unit = {}
+    onCollectionDeleted: (collectionName: String) -> Unit = {}
 ) {
-    val isOwner = collection.ownerId == currentUserId
-    var query by remember { mutableStateOf("") }
-    var isDeleteDialogVisible by remember { mutableStateOf(false) }
-    var isDeleteFailed by remember { mutableStateOf(false) }
+    LaunchedEffect(collectionId, currentUserId) {
+        viewModel.loadCollection(collectionId, currentUserId)
+    }
+
+    var visibleBannerMessage by remember(bannerMessage) {
+        mutableStateOf(bannerMessage)
+    }
+
+    LaunchedEffect(visibleBannerMessage) {
+        if (visibleBannerMessage != null) {
+            delay(3000)
+            visibleBannerMessage = null
+            onBannerDismissed()
+        }
+    }
+
+    val uiState by viewModel.uiState.collectAsState()
+    val collection = uiState.collection
+
     CollectionContent(
         collection = collection,
-        ownerName = ownerName,
-        query = query,
-        isOwner = isOwner,
-        bannerMessage = bannerMessage,
-        errorType = errorType,
-        isDeleteDialogVisible = isDeleteDialogVisible,
-        isDeleteFailed = isDeleteFailed,
-        onQueryChange = { query = it },
+        ownerName = uiState.ownerName,
+        query = uiState.query,
+        isOwner = uiState.isOwner,
+        bannerMessage = visibleBannerMessage,
+        errorType = uiState.errorType,
+        isDeleteDialogVisible = uiState.isDeleteDialogVisible,
+        isDeleteFailed = uiState.isDeleteFailed,
+        onQueryChange = viewModel::onQueryChange,
         onBackClick = onBackClick,
-        onOpenProfileClick = onOpenProfileClick,
+        onOpenProfileClick = {
+            collection?.let { onOpenProfileClick(it.ownerId) }
+        },
         onObjectClick = onObjectClick,
         onAddObjectClick = onAddObjectClick,
         onEditClick = onEditClick,
         onAccessSettingsClick = onAccessSettingsClick,
-        onDeleteClick = {
-            isDeleteFailed = false
-            isDeleteDialogVisible = true
-        },
+        onDeleteClick = viewModel::onDeleteClick,
         onDeleteConfirm = {
-            onDeleteCollection { success ->
-                if (success) {
-                    isDeleteDialogVisible = false
-                    onCollectionDeleted()
-                } else {
-                    isDeleteFailed = true
-                }
-            }
+            viewModel.confirmDelete(onCollectionDeleted)
         },
-        onDeleteDismiss = { isDeleteDialogVisible = false },
-        onRetryClick = onRetryClick
+        onDeleteDismiss = viewModel::onDeleteDismiss,
+        onRetryClick = viewModel::retry
     )
 }
 
 @Composable
 fun CollectionContent(
-    collection: Collection,
+    collection: Collection?,
     ownerName: String,
     query: String,
     isOwner: Boolean,
@@ -136,15 +144,18 @@ fun CollectionContent(
 
         if (errorType != null) {
             CollectionErrorState(
-                title = collection.name,
+                title = collection?.name.orEmpty(),
                 errorType = errorType,
                 onBackClick = onBackClick,
                 onRetryClick = onRetryClick
             )
-        } else {
+        } else if (collection != null) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)
+                contentPadding = PaddingValues(
+                    horizontal = 20.dp,
+                    vertical = 8.dp
+                )
             ) {
                 item {
                     CollectionHeader(
@@ -186,7 +197,7 @@ fun CollectionContent(
         }
     }
 
-    if (isOwner && isDeleteDialogVisible) {
+    if (isOwner && isDeleteDialogVisible && collection != null) {
         DeleteCollectionDialog(
             collectionName = collection.name,
             isError = isDeleteFailed,

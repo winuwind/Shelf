@@ -35,7 +35,13 @@ class ProfileViewModel : ViewModel() {
     private fun fetchUserFromRepository(userId: String): User {
         val base = ru.shelf.client.android.data.UsersRepository.getById(userId)
             ?: mockUserAnna.copy(id = userId)
+        val collections = ru.shelf.client.android.data.CollectionsRepository.getByOwner(userId, CURRENT_USER_ID)
+        val withCollections = base.copy(
+            collectionsPreview = collections,
+            collectionsCount = collections.size
+        )
         return if (userId == CURRENT_USER_ID || userId == mockUserMe.id) {
+
             val myCommunities = ru.shelf.client.android.data.CommunitiesRepository.getUserCommunities(CURRENT_USER_ID)
             base.copy(
                 communitiesPreview = myCommunities,
