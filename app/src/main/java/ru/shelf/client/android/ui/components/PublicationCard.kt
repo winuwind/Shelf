@@ -1,17 +1,10 @@
 package ru.shelf.client.android.ui.components
 
-import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -21,176 +14,25 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.LinkAnnotation
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextLinkStyles
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.SubcomposeAsyncImage
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlin.time.Duration.Companion.seconds
 import ru.shelf.client.android.R
 import ru.shelf.client.android.data.CURRENT_USER_ID
-import ru.shelf.client.android.data.CatalogObject
-import ru.shelf.client.android.data.Collection
-import ru.shelf.client.android.data.CollectionVisibility
 import ru.shelf.client.android.data.PublicationItem
 import ru.shelf.client.android.data.PublicationReaction
 import ru.shelf.client.android.data.PublicationStatus
 import ru.shelf.client.android.data.PublicationsRepository
-import ru.shelf.client.android.data.mockCategory
-import ru.shelf.client.android.ui.theme.ShelfTheme
-import ru.shelf.client.android.ui.viewModels.AttachedCatalogObjectUi
-import ru.shelf.client.android.ui.viewModels.AttachedCollectionUi
 import ru.shelf.client.android.ui.viewModels.PublicationCardUiState
 import ru.shelf.client.android.ui.viewModels.PublicationViewModel
 import ru.shelf.client.android.ui.viewModels.buildPublicationCardUiState
-import java.util.EnumMap
-import java.util.Locale
-
-private val urlRegex = Regex("""(https?://[^\s<>"]+|www\.[^\s<>"]+)""", RegexOption.IGNORE_CASE)
-private val formatTagRegex = Regex("""</?(b|strong|i|em|u)>""", RegexOption.IGNORE_CASE)
-
-private enum class TextFormatEffect {
-    BOLD,
-    ITALIC,
-    UNDERLINE
-}
-
-private data class FormatTagToken(
-    val range: IntRange,
-    val effect: TextFormatEffect,
-    val isClosing: Boolean
-)
-
-private data class FormattedTextSpan(
-    val start: Int,
-    val end: Int,
-    val effect: TextFormatEffect
-)
-
-private fun parseTagEffect(tagName: String): TextFormatEffect = when (tagName.lowercase(Locale.ROOT)) {
-    "b", "strong" -> TextFormatEffect.BOLD
-    "i", "em" -> TextFormatEffect.ITALIC
-    else -> TextFormatEffect.UNDERLINE
-}
-
-private fun buildFormattedPublicationText(rawText: String): AnnotatedString {
-    val tokens = formatTagRegex.findAll(rawText).map { match ->
-        val fullTag = match.value
-        val isClosing = fullTag.startsWith("</")
-        val tagName = match.groupValues[1]
-        FormatTagToken(
-            range = match.range,
-            effect = parseTagEffect(tagName),
-            isClosing = isClosing
-        )
-    }.toList()
-
-    val matched = BooleanArray(tokens.size)
-    if (tokens.isNotEmpty()) {
-        val openStacks = EnumMap<TextFormatEffect, ArrayDeque<Int>>(TextFormatEffect::class.java)
-        TextFormatEffect.entries.forEach { openStacks[it] = ArrayDeque() }
-
-        tokens.forEachIndexed { index, token ->
-            val stack = openStacks[token.effect]!!
-            if (!token.isClosing) {
-                stack.addLast(index)
-            } else if (stack.isNotEmpty()) {
-                val openIndex = stack.removeLast()
-                matched[openIndex] = true
-                matched[index] = true
-            }
-        }
-    }
-
-    val displayBuilder = StringBuilder(rawText.length)
-    val styleSpans = mutableListOf<FormattedTextSpan>()
-    val activeStarts = EnumMap<TextFormatEffect, ArrayDeque<Int>>(TextFormatEffect::class.java)
-    TextFormatEffect.entries.forEach { activeStarts[it] = ArrayDeque() }
-
-    var cursor = 0
-    tokens.forEachIndexed { index, token ->
-        if (token.range.first > cursor) {
-            displayBuilder.append(rawText, cursor, token.range.first)
-        }
-        if (matched[index]) {
-            val starts = activeStarts[token.effect]!!
-            if (!token.isClosing) {
-                starts.addLast(displayBuilder.length)
-            } else if (starts.isNotEmpty()) {
-                val start = starts.removeLast()
-                val end = displayBuilder.length
-                if (start < end) {
-                    styleSpans.add(FormattedTextSpan(start = start, end = end, effect = token.effect))
-                }
-            }
-        } else {
-            displayBuilder.append(rawText, token.range.first, token.range.last + 1)
-        }
-        cursor = token.range.last + 1
-    }
-    if (cursor < rawText.length) {
-        displayBuilder.append(rawText, cursor, rawText.length)
-    }
-
-    val displayText = displayBuilder.toString()
-    return buildAnnotatedString {
-        append(displayText)
-
-        styleSpans.forEach { span ->
-            val style = when (span.effect) {
-                TextFormatEffect.BOLD -> SpanStyle(fontWeight = FontWeight.Bold)
-                TextFormatEffect.ITALIC -> SpanStyle(fontStyle = FontStyle.Italic)
-                TextFormatEffect.UNDERLINE -> SpanStyle(textDecoration = TextDecoration.Underline)
-            }
-            addStyle(style = style, start = span.start, end = span.end)
-        }
-
-        val linkStyle = TextLinkStyles(
-            style = SpanStyle(
-                color = Color(0xFFA54E32),
-                textDecoration = TextDecoration.Underline
-            )
-        )
-        urlRegex.findAll(displayText).forEach { match ->
-            var end = match.range.last + 1
-            while (end > match.range.first && displayText[end - 1] in charArrayOf('.', ',', ')', ';', '!', '?')) {
-                end--
-            }
-            if (end > match.range.first) {
-                val matchedUrl = displayText.substring(match.range.first, end)
-                val normalizedUrl = if (matchedUrl.startsWith("www.", ignoreCase = true)) {
-                    "https://$matchedUrl"
-                } else {
-                    matchedUrl
-                }
-                addLink(
-                    url = LinkAnnotation.Url(url = normalizedUrl, styles = linkStyle),
-                    start = match.range.first,
-                    end = end
-                )
-            }
-        }
-    }
-}
 
 private fun extractInitials(name: String): String {
     val parts = name.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
@@ -199,19 +41,6 @@ private fun extractInitials(name: String): String {
         parts.size == 1 -> parts[0].take(1).uppercase()
         else -> (parts[0].take(1) + parts[1].take(1)).uppercase()
     }
-}
-
-private fun formatCollectionObjectsCount(count: Int): String {
-    val absCount = kotlin.math.abs(count)
-    val mod100 = absCount % 100
-    val mod10 = absCount % 10
-    val word = when {
-        mod100 in 11..14 -> "объектов"
-        mod10 == 1 -> "объект"
-        mod10 in 2..4 -> "объекта"
-        else -> "объектов"
-    }
-    return "$count $word"
 }
 
 @Composable
@@ -228,7 +57,13 @@ fun PublicationCard(
     onCollectionClick: (String) -> Unit = {},
     onActionMessage: ((String, Boolean) -> Unit)? = null,
     onApproveClick: (() -> Unit)? = null,
-    onRejectClick: (() -> Unit)? = null
+    onRejectClick: (() -> Unit)? = null,
+    onDeleted: () -> Unit = {},
+    showProposalActions: Boolean = false,
+    isDetail: Boolean = false,
+    expandDetailGallery: Boolean = false,
+    onSignIn: (() -> Unit)? = null,
+    onCommentClick: () -> Unit = { onOpenPublicationClick(publicationId) }
 ) {
     val viewModelStoreOwner = LocalViewModelStoreOwner.current
     val isInspection = LocalInspectionMode.current
@@ -246,31 +81,79 @@ fun PublicationCard(
         }
         val uiState by viewModel.uiState.collectAsState()
 
-        LaunchedEffect(uiState.actionFeedbackMessage) {
-            val msg = uiState.actionFeedbackMessage
-            if (msg != null) {
-                onActionMessage?.invoke(msg, uiState.isActionError)
-                viewModel.clearActionFeedback()
-            }
+        fun deliverActionFeedback() {
+            val feedback = viewModel.uiState.value
+            val message = feedback.actionFeedbackMessage ?: return
+            val listener = onActionMessage ?: return
+            listener(message, feedback.isActionError)
+            viewModel.clearActionFeedback()
         }
 
-        PublicationCardContent(
-            uiState = uiState,
-            modifier = modifier,
-            showCommunityHeader = showCommunityHeader,
-            onCommunityClick = onCommunityClick,
-            onAuthorClick = onAuthorClick,
-            onOpenPublicationClick = onOpenPublicationClick,
-            onObjectClick = onObjectClick,
-            onCollectionClick = onCollectionClick,
-            onLikeClick = { viewModel.toggleLike() },
-            onDislikeClick = { viewModel.toggleDislike() },
-            onCommentClick = { onOpenPublicationClick(publicationId) },
-            onWithdrawClick = { viewModel.withdrawPublication() },
-            onDeleteClick = { viewModel.deletePublication() },
-            onApproveClick = onApproveClick,
-            onRejectClick = onRejectClick
-        )
+        LaunchedEffect(uiState.actionFeedbackMessage) {
+            deliverActionFeedback()
+        }
+
+        var showWithdrawDialog by rememberSaveable(publicationId) { mutableStateOf(false) }
+
+        fun react(save: () -> Unit) {
+            if (currentUserId == null && onSignIn != null) onSignIn() else save()
+        }
+
+        Box(modifier = modifier.fillMaxWidth()) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                PublicationCardContent(
+                    uiState = uiState,
+                    showCommunityHeader = showCommunityHeader,
+                    onCommunityClick = onCommunityClick,
+                    onAuthorClick = onAuthorClick,
+                    onOpenPublicationClick = onOpenPublicationClick,
+                    onObjectClick = onObjectClick,
+                    onCollectionClick = onCollectionClick,
+                    onLikeClick = { react(viewModel::toggleLike) },
+                    onDislikeClick = { react(viewModel::toggleDislike) },
+                    onCommentClick = onCommentClick,
+                    onWithdrawClick = { showWithdrawDialog = true },
+                    onDeleteClick = { viewModel.showDeleteDialog(true) },
+                    onApproveClick = onApproveClick,
+                    onRejectClick = onRejectClick,
+                    onDeleted = onDeleted,
+                    showProposalActions = showProposalActions,
+                    isDetail = isDetail,
+                    initialExpanded = expandDetailGallery
+                )
+                if (uiState.reactionSaveFailed) ReactionSaveError()
+            }
+
+            FloatingNotificationBannerHost(
+                message = uiState.actionFeedbackMessage,
+                typeError = if (uiState.isActionError) BannerType.Failed else BannerType.Success,
+                onDismiss = { viewModel.clearActionFeedback() }
+            )
+
+            if (showWithdrawDialog && uiState.publication?.status == PublicationStatus.PENDING) {
+                PublicationConfirmationDialog(
+                    title = "Отозвать предложенную публикацию?",
+                    confirmLabel = "Отозвать",
+                    onDismiss = { showWithdrawDialog = false },
+                    onConfirm = {
+                        showWithdrawDialog = false
+                        viewModel.withdrawPublication()
+                        deliverActionFeedback()
+                    }
+                )
+            }
+
+            if (uiState.isDeleteDialogVisible) {
+                DeletePublicationConfirmationDialog(
+                    isRejected = uiState.publication?.status == PublicationStatus.REJECTED,
+                    onDismiss = { viewModel.showDeleteDialog(false) },
+                    onConfirm = {
+                        viewModel.confirmDelete()
+                        deliverActionFeedback()
+                    }
+                )
+            }
+        }
     } else {
         val publication = remember(publicationId, fallbackPublication) {
             PublicationsRepository.getById(publicationId) ?: fallbackPublication
@@ -287,9 +170,13 @@ fun PublicationCard(
             onOpenPublicationClick = onOpenPublicationClick,
             onObjectClick = onObjectClick,
             onCollectionClick = onCollectionClick,
-            onCommentClick = { onOpenPublicationClick(publicationId) },
+            onCommentClick = onCommentClick,
             onApproveClick = onApproveClick,
-            onRejectClick = onRejectClick
+            onRejectClick = onRejectClick,
+            onDeleted = onDeleted,
+            showProposalActions = showProposalActions,
+            isDetail = isDetail,
+            initialExpanded = expandDetailGallery
         )
     }
 }
@@ -312,18 +199,35 @@ fun PublicationCardContent(
     onWithdrawClick: () -> Unit = {},
     onDeleteClick: () -> Unit = {},
     onApproveClick: (() -> Unit)? = null,
-    onRejectClick: (() -> Unit)? = null
+    onRejectClick: (() -> Unit)? = null,
+    onDeleted: () -> Unit = {},
+    showProposalActions: Boolean = false,
+    isDetail: Boolean = false
 ) {
     val publication = uiState.publication ?: return
     val isModerationMode = onApproveClick != null && onRejectClick != null
+    val primaryActionLabel = when {
+        !isDetail -> "Открыть публикацию"
+        publication.status == PublicationStatus.PUBLISHED -> "Комментарии"
+        else -> null
+    }
 
-    var isExpanded by remember(publication.id, initialExpanded) { mutableStateOf(initialExpanded) }
+    LaunchedEffect(publication.status) {
+        if (publication.status == PublicationStatus.DELETED) {
+            onDeleted()
+        }
+    }
+
+    val expandInitially = initialExpanded || showProposalActions
+    var isExpanded by rememberSaveable(publication.id, expandInitially) { mutableStateOf(expandInitially) }
     var isTextOverflowing by remember(publication.id) { mutableStateOf(false) }
     var isMenuExpanded by remember(publication.id, initialMenuExpanded) { mutableStateOf(initialMenuExpanded) }
     var fullscreenImageIndex by rememberSaveable(publication.id) { mutableStateOf<Int?>(null) }
 
-    val canWithdraw = publication.status != PublicationStatus.PUBLISHED && uiState.isAuthor
-    val canDelete = uiState.isCommunityOwner && publication.status == PublicationStatus.PUBLISHED
+    val canWithdraw = uiState.isAuthor && publication.status == PublicationStatus.PENDING
+    val canDeleteRejected = uiState.isAuthor && publication.status == PublicationStatus.REJECTED
+    val canDelete = canDeleteRejected ||
+        (uiState.isCommunityOwner && publication.status == PublicationStatus.PUBLISHED)
 
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -406,13 +310,14 @@ fun PublicationCardContent(
 
                     PublicationMenuAnchor(
                         isExpanded = isMenuExpanded,
+                        primaryActionLabel = primaryActionLabel,
                         canWithdraw = canWithdraw,
                         canDelete = canDelete,
                         onOpenMenu = { isMenuExpanded = true },
                         onDismiss = { isMenuExpanded = false },
                         onOpenPublication = {
                             isMenuExpanded = false
-                            onOpenPublicationClick(publication.id)
+                            if (isDetail) onCommentClick() else onOpenPublicationClick(publication.id)
                         },
                         onWithdraw = {
                             isMenuExpanded = false
@@ -447,15 +352,12 @@ fun PublicationCardContent(
                             }
                         )
                 ) {
-                    Box(
-                        contentAlignment = Alignment.Center
-                    ){
-                        AuthorAvatar(
-                            isAnonymous = publication.isAnonymous,
-                            authorName = uiState.authorName,
-                            authorAvatarUrl = uiState.authorAvatarUrl
-                        )
-                    }
+                    AuthorAvatar(
+                        isAnonymous = publication.isAnonymous,
+                        isAuthor = uiState.isAuthor,
+                        authorName = uiState.authorName,
+                        authorAvatarUrl = uiState.authorAvatarUrl
+                    )
 
                     Column(
 
@@ -491,13 +393,14 @@ fun PublicationCardContent(
                     if (!showCommunityHeader || isModerationMode) {
                         PublicationMenuAnchor(
                             isExpanded = isMenuExpanded,
+                            primaryActionLabel = primaryActionLabel,
                             canWithdraw = canWithdraw,
                             canDelete = canDelete,
                             onOpenMenu = { isMenuExpanded = true },
                             onDismiss = { isMenuExpanded = false },
                             onOpenPublication = {
                                 isMenuExpanded = false
-                                onOpenPublicationClick(publication.id)
+                                if (isDetail) onCommentClick() else onOpenPublicationClick(publication.id)
                             },
                             onWithdraw = {
                                 isMenuExpanded = false
@@ -522,7 +425,7 @@ fun PublicationCardContent(
                     fontWeight = FontWeight.Normal,
                     color = Color(0xFF352A26),
                     lineHeight = 21.75.sp,
-                    maxLines = if (isExpanded) Int.MAX_VALUE else 5,
+                    maxLines = if (isExpanded || isDetail) Int.MAX_VALUE else 5,
                     overflow = TextOverflow.Ellipsis,
                     onTextLayout = { layoutResult ->
                         if (!isExpanded) {
@@ -535,7 +438,7 @@ fun PublicationCardContent(
             val hasHiddenImages = publication.imageUrls.size > 1
             val hasHiddenObjects = uiState.attachedObjects.size > 1
             val hasHiddenCollections = uiState.attachedCollections.size > 1
-            val showExpandButton = !isExpanded &&
+            val showExpandButton = !isDetail && !isExpanded &&
                 (isTextOverflowing || hasHiddenImages || hasHiddenObjects || hasHiddenCollections)
 
             if (showExpandButton) {
@@ -615,18 +518,23 @@ fun PublicationCardContent(
                     FullscreenPublicationImageDialog(
                         images = images,
                         initialIndex = selectedIndex.coerceIn(0, images.lastIndex),
+                        communityTitle = uiState.communityTitle,
+                        authorAndDate = listOf(
+                            if (publication.isAnonymous) "Аноним" else uiState.authorName,
+                            publication.date
+                        ).filter { it.isNotBlank() }.joinToString(" · "),
                         onDismiss = { fullscreenImageIndex = null }
                     )
                 }
             }
 
             if (uiState.attachedObjects.isNotEmpty()) {
-                val objectsToShow = if (isExpanded) {
+                val objectsToShow = if (isExpanded || isDetail) {
                     uiState.attachedObjects
                 } else {
                     listOf(uiState.attachedObjects.first())
                 }
-                val remainingObjects = if (isExpanded) 0 else (uiState.attachedObjects.size - 1).coerceAtLeast(0)
+                val remainingObjects = if (isExpanded || isDetail) 0 else (uiState.attachedObjects.size - 1).coerceAtLeast(0)
 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     objectsToShow.forEachIndexed { index, attachedObj ->
@@ -642,12 +550,12 @@ fun PublicationCardContent(
             }
 
             if (uiState.attachedCollections.isNotEmpty()) {
-                val collectionsToShow = if (isExpanded) {
+                val collectionsToShow = if (isExpanded || isDetail) {
                     uiState.attachedCollections
                 } else {
                     listOf(uiState.attachedCollections.first())
                 }
-                val remainingCollections = if (isExpanded) 0 else (uiState.attachedCollections.size - 1).coerceAtLeast(0)
+                val remainingCollections = if (isExpanded || isDetail) 0 else (uiState.attachedCollections.size - 1).coerceAtLeast(0)
 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     collectionsToShow.forEachIndexed { index, attachedCol ->
@@ -655,6 +563,7 @@ fun PublicationCardContent(
                         AttachedCollectionCard(
                             item = attachedCol,
                             remainingCount = badgeCount,
+                            showVisibilityInsteadOfOwner = publication.isAnonymous,
                             onCollectionClick = onCollectionClick,
                             onExpandClick = { isExpanded = true }
                         )
@@ -673,31 +582,25 @@ fun PublicationCardContent(
                         modifier = Modifier.padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Причина отклонения",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFFB44736)
-                            )
-                            if (!publication.rejectionDate.isNullOrBlank()) {
-                                Text(
-                                    text = publication.rejectionDate,
-                                    fontSize = 11.sp,
-                                    color = Color(0xFF84736B)
-                                )
-                            }
-                        }
+                        Text(
+                            text = "Причина отклонения",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFF352A26)
+                        )
                         Text(
                             text = publication.rejectionReason?.takeIf { it.isNotBlank() } ?: "Причина не указана",
                             fontSize = 13.sp,
                             color = Color(0xFF352A26),
                             lineHeight = 18.sp
                         )
+                        publication.rejectionDate?.takeIf { it.isNotBlank() }?.let { date ->
+                            Text(
+                                text = "Отклонено: $date",
+                                fontSize = 11.sp,
+                                color = Color(0xFF84736B)
+                            )
+                        }
                     }
                 }
             }
@@ -741,6 +644,22 @@ fun PublicationCardContent(
                             color = Color(0xFFB44736)
                         )
                     }
+                }
+            } else if (showProposalActions && (canWithdraw || canDeleteRejected)) {
+                Button(
+                    onClick = if (canWithdraw) onWithdrawClick else onDeleteClick,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFFFE8DA),
+                        contentColor = Color(0xFF352A26)
+                    )
+                ) {
+                    Text(
+                        text = if (canWithdraw) "Отозвать публикацию" else "Удалить",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
             } else {
                 val isLiked = uiState.userReaction == PublicationReaction.LIKE
@@ -836,18 +755,36 @@ fun PublicationCardContent(
 @Composable
 private fun AuthorAvatar(
     isAnonymous: Boolean,
+    isAuthor: Boolean,
     authorName: String,
     authorAvatarUrl: String?
 ) {
     if (isAnonymous) {
-        Image(
-            painter = painterResource(id = R.drawable.standard_avatar),
-            contentDescription = "Аноним",
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .size(28.dp)
-                .clip(CircleShape)
-        )
+        Box(modifier = Modifier.size(28.dp)) {
+            Image(
+                painter = painterResource(id = R.drawable.standard_avatar),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().clip(CircleShape)
+            )
+            if (isAuthor) {
+                Surface(
+                    modifier = Modifier.align(Alignment.BottomEnd).offset(x = 4.dp, y = 3.dp),
+                    color = Color(0xFFFFE8DA),
+                    shape = CircleShape,
+                    border = BorderStroke(1.dp, Color.White)
+                ) {
+                    Text(
+                        text = "Вы",
+                        modifier = Modifier.padding(horizontal = 3.dp),
+                        color = Color(0xFFA54E32),
+                        fontSize = 8.sp,
+                        lineHeight = 11.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        }
     } else if (!authorAvatarUrl.isNullOrBlank()) {
         SubcomposeAsyncImage(
             model = authorAvatarUrl,
@@ -908,6 +845,7 @@ private fun PublicationStatusBadge(status: PublicationStatus) {
 @Composable
 private fun PublicationMenuAnchor(
     isExpanded: Boolean,
+    primaryActionLabel: String?,
     canWithdraw: Boolean,
     canDelete: Boolean,
     onOpenMenu: () -> Unit,
@@ -933,17 +871,19 @@ private fun PublicationMenuAnchor(
             border = BorderStroke(1.dp, Color(0xFFEEDFD6)),
             shadowElevation = 6.dp
         ) {
-            DropdownMenuItem(
-                text = {
-                    Text(
-                        text = "Открыть публикацию",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Normal,
-                        color = Color(0xFF352A26)
-                    )
-                },
-                onClick = onOpenPublication,
-            )
+            if (primaryActionLabel != null) {
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = primaryActionLabel,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Normal,
+                            color = Color(0xFF352A26)
+                        )
+                    },
+                    onClick = onOpenPublication
+                )
+            }
 
             if (canWithdraw) {
                 HorizontalDivider(color = Color(0xFFF3E7E0), thickness = 1.dp)
@@ -991,862 +931,5 @@ private fun PublicationMenuAnchor(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun PublicationImageItem(
-    imageUrl: String,
-    modifier: Modifier = Modifier,
-    contentScale: ContentScale = ContentScale.Crop
-) {
-    SubcomposeAsyncImage(
-        model = imageUrl,
-        contentDescription = "Изображение публикации",
-        contentScale = contentScale,
-        modifier = modifier,
-        loading = {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color(0xFFFFF0E5)),
-                contentAlignment = Alignment.Center
-            ) {
-                Image(
-                    painter = painterResource(id = R.drawable.standard_object_cover),
-                    contentDescription = null,
-                    contentScale = contentScale,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-        },
-        error = {
-            Image(
-                painter = painterResource(id = R.drawable.standard_object_cover),
-                contentDescription = null,
-                contentScale = contentScale,
-                modifier = Modifier.fillMaxSize()
-            )
-        }
-    )
-}
-
-@Composable
-private fun FullscreenPublicationImageDialog(
-    images: List<String>,
-    initialIndex: Int,
-    onDismiss: () -> Unit
-) {
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false
-        )
-    ) {
-        FullscreenPublicationImageContent(
-            images = images,
-            initialIndex = initialIndex,
-            onDismiss = onDismiss
-        )
-    }
-}
-
-@Composable
-private fun FullscreenPublicationImageContent(
-    images: List<String>,
-    initialIndex: Int,
-    onDismiss: () -> Unit,
-    initialControlsVisible: Boolean = false
-) {
-    BackHandler(onBack = onDismiss)
-
-    val safeInitialIndex = initialIndex.coerceIn(0, (images.size - 1).coerceAtLeast(0))
-    val pagerState = rememberPagerState(
-        initialPage = safeInitialIndex,
-        pageCount = { images.size }
-    )
-    val coroutineScope = rememberCoroutineScope()
-
-    var areControlsVisible by remember { mutableStateOf(initialControlsVisible) }
-    var isPointerPressed by remember { mutableStateOf(false) }
-    var controlsInteractionTick by remember { mutableIntStateOf(0) }
-
-    LaunchedEffect(areControlsVisible, isPointerPressed, controlsInteractionTick) {
-        if (areControlsVisible && !isPointerPressed) {
-            delay(3.seconds)
-            areControlsVisible = false
-        }
-    }
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color(0xFF14110F))
-            .pointerInput(Unit) {
-                awaitPointerEventScope {
-                    while (true) {
-                        val event = awaitPointerEvent(PointerEventPass.Initial)
-                        val anyPressed = event.changes.any { it.pressed }
-                        isPointerPressed = anyPressed
-                        if (anyPressed) {
-                            areControlsVisible = true
-                        }
-                    }
-                }
-            }
-    ) {
-        HorizontalPager(
-            state = pagerState,
-            modifier = Modifier.fillMaxSize()
-        ) { page ->
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                SubcomposeAsyncImage(
-                    model = images[page],
-                    contentDescription = "Изображение публикации ${page + 1} из ${images.size}",
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize(),
-                    loading = {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator(color = Color(0xFFA54E32))
-                        }
-                    },
-                    error = {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Image(
-                                painter = painterResource(id = R.drawable.standard_object_cover),
-                                contentDescription = "Не удалось загрузить изображение",
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .size(220.dp)
-                                    .clip(RoundedCornerShape(16.dp))
-                            )
-                        }
-                    }
-                )
-            }
-        }
-
-        AnimatedVisibility(
-            visible = areControlsVisible,
-            enter = fadeIn(animationSpec = tween(durationMillis = 150)),
-            exit = fadeOut(animationSpec = tween(durationMillis = 500)),
-            modifier = Modifier
-                .fillMaxSize()
-                .systemBarsPadding()
-        ) {
-            Box(modifier = Modifier.fillMaxSize()) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(start = 6.dp, top = 6.dp)
-                        .size(56.dp)
-                        .clip(CircleShape)
-                        .clickable(onClick = onDismiss),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(Color(0x99201B18)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.back_arrow_to_certain_screen),
-                            contentDescription = "Закрыть изображение",
-                            tint = Color.White,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
-
-                if (pagerState.currentPage > 0) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.CenterStart)
-                            .padding(start = 4.dp)
-                            .size(width = 64.dp, height = 84.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .clickable {
-                                controlsInteractionTick++
-                                val prevPage = (pagerState.currentPage - 1).coerceAtLeast(0)
-                                coroutineScope.launch {
-                                    pagerState.animateScrollToPage(prevPage)
-                                }
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.feed_previous_photograph),
-                            contentDescription = "Предыдущее изображение",
-                            modifier = Modifier.size(width = 36.dp, height = 44.dp)
-                        )
-                    }
-                }
-
-                if (pagerState.currentPage < images.lastIndex) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.CenterEnd)
-                            .padding(end = 4.dp)
-                            .size(width = 64.dp, height = 84.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .clickable {
-                                controlsInteractionTick++
-                                val nextPage = (pagerState.currentPage + 1).coerceAtMost(images.lastIndex)
-                                coroutineScope.launch {
-                                    pagerState.animateScrollToPage(nextPage)
-                                }
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.feed_next_photograph),
-                            contentDescription = "Следующее изображение",
-                            modifier = Modifier.size(width = 36.dp, height = 44.dp)
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun RemainingCountBadge(
-    count: Int,
-    modifier: Modifier = Modifier
-) {
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(Color(0xB8352A26))
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = "+$count",
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = Color.White
-        )
-    }
-}
-
-@Composable
-private fun AttachedCatalogObjectCard(
-    item: AttachedCatalogObjectUi,
-    remainingCount: Int,
-    onObjectClick: (String) -> Unit,
-    onExpandClick: () -> Unit
-) {
-    when (item) {
-        is AttachedCatalogObjectUi.Available -> {
-            val obj = item.catalogObject
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = Color(0xFFFFF9F5),
-                border = BorderStroke(1.dp, Color(0xFFEEDFD6)),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable {
-                        if (remainingCount > 0) onExpandClick() else onObjectClick(obj.id)
-                    }
-            ) {
-                Row(
-                    modifier = Modifier.padding(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .width(60.dp)
-                            .height(74.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color(0xFFFFE8DA)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (!obj.imageUrl.isNullOrBlank()) {
-                            SubcomposeAsyncImage(
-                                model = obj.imageUrl,
-                                contentDescription = obj.title,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize(),
-                                error = {
-                                    Image(
-                                        painter = painterResource(id = R.drawable.standard_object_cover),
-                                        contentDescription = null,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier.fillMaxSize()
-                                    )
-                                }
-                            )
-                        } else {
-                            Image(
-                                painter = painterResource(id = R.drawable.standard_object_cover),
-                                contentDescription = obj.title,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        }
-                    }
-
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.feed_catalog_object),
-                                contentDescription = null,
-                                tint = Color(0xFFA6541F),
-                                modifier = Modifier.size(12.dp)
-                            )
-                            Text(
-                                text = "Объект каталога · ${obj.category.name}",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Normal,
-                                color = Color(0xFFA54E32),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-
-                        Text(
-                            text = obj.title,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFF352A26),
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-
-                        val subtitle = obj.rating?.let {
-                            "★ ${String.format(Locale.US, "%.1f", it)}"
-                        } ?: obj.category.name
-                        Text(
-                            text = subtitle,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Normal,
-                            color = Color(0xFF84736B)
-                        )
-                    }
-
-                    if (remainingCount > 0) {
-                        RemainingCountBadge(count = remainingCount)
-                    } else {
-                        Icon(
-                            painter = painterResource(id = R.drawable.right_arrow),
-                            contentDescription = null,
-                            tint = Color(0xFFA54E32),
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
-            }
-        }
-
-        is AttachedCatalogObjectUi.Unavailable -> {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = Color(0xFFFFF9F5),
-                border = BorderStroke(1.dp, Color(0xFFEEDFD6)),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .then(
-                        if (remainingCount > 0) {
-                            Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable { onExpandClick() }
-                        } else Modifier
-                    )
-            ) {
-                Row(
-                    modifier = Modifier.padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.object_unavailable),
-                        contentDescription = null,
-                        modifier = Modifier.size(40.dp)
-                    )
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        Text(
-                            text = "Объект недоступен",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFF352A26)
-                        )
-                        Text(
-                            text = "Возможно, он был удалён из каталога",
-                            fontSize = 11.sp,
-                            color = Color(0xFF84736B)
-                        )
-                    }
-                    if (remainingCount > 0) {
-                        RemainingCountBadge(count = remainingCount)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun AttachedCollectionCard(
-    item: AttachedCollectionUi,
-    remainingCount: Int,
-    onCollectionClick: (String) -> Unit,
-    onExpandClick: () -> Unit
-) {
-    when (item) {
-        is AttachedCollectionUi.Available -> {
-            val collection = item.collection
-            val coverUrl = collection.coverUrl ?: collection.objects.firstOrNull()?.imageUrl
-            val count = if (collection.countObject > 0) collection.countObject else collection.objects.size
-
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = Color(0xFFFFF9F5),
-                border = BorderStroke(1.dp, Color(0xFFEEDFD6)),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable {
-                        if (remainingCount > 0) onExpandClick() else onCollectionClick(collection.id)
-                    }
-            ) {
-                Row(
-                    modifier = Modifier.padding(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .width(60.dp)
-                            .height(74.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color(0xFFFFE8DA)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (!coverUrl.isNullOrBlank()) {
-                            SubcomposeAsyncImage(
-                                model = coverUrl,
-                                contentDescription = collection.name,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize(),
-                                error = {
-                                    Icon(
-                                        painter = painterResource(id = R.drawable.feed_collection),
-                                        contentDescription = null,
-                                        tint = Color(0xFFA6541F),
-                                        modifier = Modifier.size(24.dp)
-                                    )
-                                }
-                            )
-                        } else {
-                            Icon(
-                                painter = painterResource(id = R.drawable.feed_collection),
-                                contentDescription = null,
-                                tint = Color(0xFFA6541F),
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                    }
-
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.feed_collection),
-                                contentDescription = null,
-                                tint = Color(0xFFA6541F),
-                                modifier = Modifier.size(12.dp)
-                            )
-                            Text(
-                                text = "Коллекция",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Normal,
-                                color = Color(0xFFA54E32)
-                            )
-                        }
-
-                        Text(
-                            text = collection.name,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFF352A26),
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-
-                        val ownerSuffix = item.ownerName?.let { " · $it" } ?: ""
-                        Text(
-                            text = "${formatCollectionObjectsCount(count)}$ownerSuffix",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Normal,
-                            color = Color(0xFF84736B),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-
-                    if (remainingCount > 0) {
-                        RemainingCountBadge(count = remainingCount)
-                    } else {
-                        Icon(
-                            painter = painterResource(id = R.drawable.right_arrow),
-                            contentDescription = null,
-                            tint = Color(0xFFA54E32),
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
-            }
-        }
-
-        is AttachedCollectionUi.Unavailable -> {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = Color(0xFFFFF9F5),
-                border = BorderStroke(1.dp, Color(0xFFEEDFD6)),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .then(
-                        if (remainingCount > 0) {
-                            Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable { onExpandClick() }
-                        } else Modifier
-                    )
-            ) {
-                Row(
-                    modifier = Modifier.padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.object_collection_unavailable),
-                        contentDescription = null,
-                        modifier = Modifier.size(40.dp)
-                    )
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        Text(
-                            text = "Коллекция недоступна",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFF352A26)
-                        )
-                        Text(
-                            text = "Доступ к коллекции ограничен или она была удалена",
-                            fontSize = 11.sp,
-                            color = Color(0xFF84736B)
-                        )
-                    }
-                    if (remainingCount > 0) {
-                        RemainingCountBadge(count = remainingCount)
-                    }
-                }
-            }
-        }
-    }
-}
-
-private val previewSampleObject1 = CatalogObject(
-    id = "1",
-    category = mockCategory[0],
-    title = "1984",
-    rating = 8.9f
-)
-
-private val previewSampleObject2 = CatalogObject(
-    id = "10",
-    category = mockCategory[0],
-    title = "Дюна",
-    rating = 8.9f
-)
-
-private val previewSampleCollection1 = Collection(
-    id = "col_4",
-    name = "Антиутопии и классика",
-    visibility = CollectionVisibility.PUBLIC,
-    countObject = 12
-)
-
-private val previewSampleCollection2 = Collection(
-    id = "col_5",
-    name = "Лучшая фантастика",
-    visibility = CollectionVisibility.PUBLIC,
-    countObject = 8
-)
-
-@Preview(name = "1. Обычная + Популярная + Ссылка", showBackground = true)
-@Composable
-private fun Preview_PublicationCard_PopularWithLink() {
-    ShelfTheme {
-        Box(modifier = Modifier.background(Color(0xFFFFF9F5)).padding(16.dp)) {
-            PublicationCardContent(
-                uiState = PublicationCardUiState(
-                    publication = PublicationItem(
-                        id = "pub_1",
-                        communityId = "1",
-                        authorId = "user_anna_smirnova",
-                        date = "Сегодня в 14:20",
-                        text = "Всем привет! Завершила чтение романа «Пиранези». Подробный разбор: https://shelf.ru/reviews/piranesi и немного тегов <b>для проверки</b>, <i>курсива</i> и <u>подчёркивания</u>.",
-                        likesCount = 24,
-                        dislikesCount = 1,
-                        commentsCount = 5,
-                        status = PublicationStatus.PUBLISHED,
-                        isPopular = true
-                    ),
-                    communityTitle = "Мир книгоманов",
-                    communityIsPrivate = false,
-                    authorName = "Анна Смирнова",
-                    userReaction = PublicationReaction.LIKE,
-                    attachedObjects = listOf(AttachedCatalogObjectUi.Available(previewSampleObject1))
-                )
-            )
-        }
-    }
-}
-
-@Preview(name = "2. Свёрнутая (+N и Показать полностью)", showBackground = true, heightDp = 820)
-@Composable
-private fun Preview_PublicationCard_CollapsedMulti() {
-    ShelfTheme {
-        Box(modifier = Modifier.background(Color(0xFFFFF9F5)).padding(16.dp)) {
-            PublicationCardContent(
-                uiState = PublicationCardUiState(
-                    publication = PublicationItem(
-                        id = "pub_2",
-                        communityId = "1",
-                        authorId = "user_dmitry_kovalev",
-                        date = "Вчера в 18:05",
-                        text = "Большой обзор классических антиутопий этого месяца.\nСтрока 2: подробности о стиле и структуре повествования.\nСтрока 3: сравнение нескольких переводов.\nСтрока 4: заметки о редких изданиях.\nСтрока 5: рекомендации для первого чтения.\nСтрока 6: скрытая часть текста.",
-                        likesCount = 18,
-                        dislikesCount = 2,
-                        commentsCount = 4,
-                        status = PublicationStatus.PUBLISHED,
-                        imageUrls = listOf("img1", "img2", "img3", "img4")
-                    ),
-                    communityTitle = "Мир книгоманов",
-                    authorName = "Дмитрий Ковалёв",
-                    attachedObjects = listOf(
-                        AttachedCatalogObjectUi.Available(previewSampleObject1),
-                        AttachedCatalogObjectUi.Available(previewSampleObject2)
-                    ),
-                    attachedCollections = listOf(
-                        AttachedCollectionUi.Available(previewSampleCollection1, "Анна Смирнова"),
-                        AttachedCollectionUi.Available(previewSampleCollection2, "Дмитрий Ковалёв")
-                    )
-                ),
-                initialExpanded = false
-            )
-        }
-    }
-}
-
-@Preview(name = "3. Развёрнутая (сетка фото + все вложения)", showBackground = true, heightDp = 1150)
-@Composable
-private fun Preview_PublicationCard_ExpandedMulti() {
-    ShelfTheme {
-        Box(modifier = Modifier.background(Color(0xFFFFF9F5)).padding(16.dp)) {
-            PublicationCardContent(
-                uiState = PublicationCardUiState(
-                    publication = PublicationItem(
-                        id = "pub_2",
-                        communityId = "1",
-                        authorId = "user_dmitry_kovalev",
-                        date = "Вчера в 18:05",
-                        text = "Большой обзор классических антиутопий этого месяца.\nСтрока 2: подробности о стиле и структуре повествования.\nСтрока 3: сравнение нескольких переводов.\nСтрока 4: заметки о редких изданиях.\nСтрока 5: рекомендации для первого чтения.\nСтрока 6: теперь видна полностью!",
-                        likesCount = 18,
-                        dislikesCount = 2,
-                        commentsCount = 4,
-                        status = PublicationStatus.PUBLISHED,
-                        imageUrls = listOf("img1", "img2", "img3")
-                    ),
-                    communityTitle = "Мир книгоманов",
-                    authorName = "Дмитрий Ковалёв",
-                    attachedObjects = listOf(
-                        AttachedCatalogObjectUi.Available(previewSampleObject1),
-                        AttachedCatalogObjectUi.Available(previewSampleObject2)
-                    ),
-                    attachedCollections = listOf(
-                        AttachedCollectionUi.Available(previewSampleCollection1, "Анна Смирнова"),
-                        AttachedCollectionUi.Available(previewSampleCollection2, "Дмитрий Ковалёв")
-                    )
-                ),
-                initialExpanded = true
-            )
-        }
-    }
-}
-
-@Preview(name = "4. Аноним + недоступные вложения", showBackground = true)
-@Composable
-private fun Preview_PublicationCard_AnonymousAndUnavailable() {
-    ShelfTheme {
-        Box(modifier = Modifier.background(Color(0xFFFFF9F5)).padding(16.dp)) {
-            PublicationCardContent(
-                uiState = PublicationCardUiState(
-                    publication = PublicationItem(
-                        id = "pub_anon",
-                        communityId = "3",
-                        authorId = "user_dmitry_kovalev",
-                        date = "3 дня назад",
-                        text = "Анонимная запись с недоступным объектом и скрытой коллекцией.",
-                        likesCount = 14,
-                        commentsCount = 3,
-                        isAnonymous = true
-                    ),
-                    communityTitle = "Клуб любителей манги",
-                    communityIsPrivate = true,
-                    authorName = "Дмитрий Ковалёв",
-                    attachedObjects = listOf(AttachedCatalogObjectUi.Unavailable("missing")),
-                    attachedCollections = listOf(AttachedCollectionUi.Unavailable("col_private"))
-                )
-            )
-        }
-    }
-}
-
-@Preview(name = "5. На проверке / Отклонена / Удалена", showBackground = true, heightDp = 960)
-@Composable
-private fun Preview_PublicationCard_Statuses() {
-    ShelfTheme {
-        Column(
-            modifier = Modifier
-                .background(Color(0xFFFFF9F5))
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            PublicationCardContent(
-                uiState = PublicationCardUiState(
-                    publication = PublicationItem(
-                        id = "mp_1",
-                        communityId = "1",
-                        authorId = CURRENT_USER_ID,
-                        date = "Сегодня в 10:15",
-                        text = "Подборка малоизвестных детективов с неожиданной развязкой.",
-                        status = PublicationStatus.PENDING
-                    ),
-                    communityTitle = "Мир книгоманов",
-                    authorName = "Вы",
-                    isAuthor = true
-                )
-            )
-
-            PublicationCardContent(
-                uiState = PublicationCardUiState(
-                    publication = PublicationItem(
-                        id = "mp_2",
-                        communityId = "1",
-                        authorId = CURRENT_USER_ID,
-                        date = "Вчера в 15:10",
-                        text = "Сравнение двух переводов романа.",
-                        status = PublicationStatus.REJECTED,
-                        rejectionReason = "Публикация не соответствует тематике сообщества.",
-                        rejectionDate = "Вчера в 18:40"
-                    ),
-                    communityTitle = "Мир книгоманов",
-                    authorName = "Вы",
-                    isAuthor = true
-                )
-            )
-
-            PublicationCardContent(
-                uiState = PublicationCardUiState(
-                    publication = PublicationItem(
-                        id = "mp_3",
-                        communityId = "1",
-                        authorId = CURRENT_USER_ID,
-                        date = "2 дня назад",
-                        text = "Запись удалена владельцем сообщества.",
-                        status = PublicationStatus.DELETED
-                    ),
-                    communityTitle = "Мир книгоманов",
-                    authorName = "Вы"
-                )
-            )
-        }
-    }
-}
-
-@Preview(name = "6. Модерация (Одобрить / Отклонить)", showBackground = true)
-@Composable
-private fun Preview_PublicationCard_Moderation() {
-    ShelfTheme {
-        Box(modifier = Modifier.background(Color(0xFFFFF9F5)).padding(16.dp)) {
-            PublicationCardContent(
-                uiState = PublicationCardUiState(
-                    publication = PublicationItem(
-                        id = "prop_1",
-                        communityId = "owner_1",
-                        authorId = "user_ivan_sokolov",
-                        date = "Сегодня в 11:30",
-                        text = "Предлагаю обсудить экранизации классических романов последних пяти лет.",
-                        status = PublicationStatus.PENDING
-                    ),
-                    communityTitle = "Моё личное сообщество",
-                    authorName = "Иван Соколов",
-                    attachedObjects = listOf(AttachedCatalogObjectUi.Available(previewSampleObject1))
-                ),
-                showCommunityHeader = false,
-                onApproveClick = {},
-                onRejectClick = {}
-            )
-        }
-    }
-}
-
-@Preview(name = "7. Полноэкранный просмотр (среднее фото)", showBackground = true, device = "id:pixel_5")
-@Composable
-private fun Preview_PublicationCard_FullscreenViewerMiddle() {
-    ShelfTheme {
-        FullscreenPublicationImageContent(
-            images = listOf("img1", "img2", "img3"),
-            initialIndex = 1,
-            onDismiss = {},
-            initialControlsVisible = true
-        )
-    }
-}
-
-@Preview(name = "8. Полноэкранный просмотр (первое фото)", showBackground = true, device = "id:pixel_5")
-@Composable
-private fun Preview_PublicationCard_FullscreenViewerFirst() {
-    ShelfTheme {
-        FullscreenPublicationImageContent(
-            images = listOf("img1", "img2", "img3"),
-            initialIndex = 0,
-            onDismiss = {},
-            initialControlsVisible = true
-        )
     }
 }

@@ -53,6 +53,13 @@ data class CommunityFull(
     val proposedPublications: List<PublicationItem> = emptyList()
 )
 
+internal fun CommunityFull.canViewPublications(userId: String?): Boolean =
+    !isPrivate || (userId != null && (
+        ownerId == userId ||
+            (userId == CURRENT_USER_ID && (isOwner || isMember)) ||
+            members.any { it.id == userId }
+        ))
+
 object CommunityValidation {
     const val MAX_OWNED_COMMUNITIES = 10
     private val disallowedCharsRegex = Regex("[<>{}|\\\\^~$]")
@@ -95,7 +102,7 @@ object CommunityValidation {
         }
     }
 
-    fun validatePickedImage(context: Context, uri: Uri): String? {
+    fun validatePickedImage(context: Context, uri: Uri, maxSizeMb: Int = 5): String? {
         val resolver = context.contentResolver
         val mimeType = resolver.getType(uri)?.lowercase()
         val fileName = runCatching {
@@ -117,7 +124,7 @@ object CommunityValidation {
             return "Поддерживаются только изображения в форматах JPEG, PNG и WebP"
         }
 
-        val maxSizeBytes = 5L * 1024L * 1024L
+        val maxSizeBytes = maxSizeMb * 1024L * 1024L
         val sizeBytes = runCatching {
             resolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { c ->
                 if (c.moveToFirst()) {
@@ -128,7 +135,7 @@ object CommunityValidation {
         }.getOrNull()
 
         if (sizeBytes != null && sizeBytes > maxSizeBytes) {
-            return "Размер файла не должен превышать 5 МБ"
+            return "Размер файла не должен превышать $maxSizeMb МБ"
         }
 
         val isDecodable = runCatching {
@@ -175,7 +182,7 @@ object CommunitiesRepository {
             title = "Мир книгоманов",
             description = "Клуб любителей художественной литературы и редких изданий. Обсуждаем новинки, делимся отзывами и впечатлениями.",
             isPrivate = false,
-            whoCanPublish = WhoCanPublishOption.ALL_MEMBERS,
+            whoCanPublish = WhoCanPublishOption.OWNER_ONLY,
             allowProposals = true,
             allowAnonymous = false,
             catalogCategories = listOf("Книги", "Манга"),
@@ -212,7 +219,7 @@ object CommunitiesRepository {
             title = "Клуб любителей манги",
             description = "Обсуждаем свежие главы, коллекционные издания и культовые серии манги.",
             isPrivate = false,
-            whoCanPublish = WhoCanPublishOption.ALL_MEMBERS,
+            whoCanPublish = WhoCanPublishOption.OWNER_ONLY,
             allowProposals = true,
             allowAnonymous = true,
             catalogCategories = listOf("Манга", "Аниме"),
@@ -284,6 +291,34 @@ object CommunitiesRepository {
             ),
             publications = PublicationsRepository.getPublishedForCommunity("owner_2"),
             proposedPublications = PublicationsRepository.getPendingProposalsForCommunity("owner_2")
+        ),
+        CommunityFull(
+            id = "test_no_proposals",
+            title = "Сообщество (без предложек)",
+            description = "Сообщество, где предложение публикаций отключено.",
+            isPrivate = false,
+            allowProposals = false,
+            isMember = true,
+            publications = PublicationsRepository.getPublishedForCommunity("test_no_proposals")
+        ),
+        CommunityFull(
+            id = "test_not_member",
+            title = "Закрытое сообщество (не участник)",
+            description = "Сообщество, куда могут предлагать публикации только участники.",
+            isPrivate = true,
+            allowProposals = true,
+            isMember = false,
+            publications = PublicationsRepository.getPublishedForCommunity("test_not_member")
+        ),
+        CommunityFull(
+            id = "test_limit_proposals",
+            title = "Сообщество (лимит 5 предложек)",
+            description = "Сообщество, где у вас уже есть 5 публикаций на проверке.",
+            isPrivate = true,
+            allowProposals = false,
+            isMember = true,
+            publications = PublicationsRepository.getPublishedForCommunity("test_limit_proposals"),
+            proposedPublications = PublicationsRepository.getPendingProposalsForCommunity("test_limit_proposals")
         )
     )
 

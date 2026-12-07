@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -79,6 +80,7 @@ import ru.shelf.client.android.ui.screens.collections.EditAccessToCollectionScre
 import ru.shelf.client.android.ui.screens.collections.EditCollectionScreen
 import ru.shelf.client.android.ui.screens.profile.ProfileSettingsScreen
 import ru.shelf.client.android.ui.screens.users.BlockedUsersScreen
+import ru.shelf.client.android.ui.viewModels.CommunityDetailViewModel
 
 @Composable
 fun AppNavGraph(
@@ -505,10 +507,30 @@ fun AppNavGraph(
                             else -> "Назад"
                         }
                         val effectiveUserId = if (isAuthorized) (currentUser?.id ?: CURRENT_USER_ID) else null
+
+                        val communityDetailViewModel: CommunityDetailViewModel = viewModel(backStackEntry)
+                        val successMessage = backStackEntry.savedStateHandle.get<String>("publication_success_message")
+                        val publicationDeletedSuccess = backStackEntry.savedStateHandle.get<Boolean>("publication_deleted_success")
+
+                        LaunchedEffect(successMessage) {
+                            if (!successMessage.isNullOrEmpty()) {
+                                communityDetailViewModel.showBanner(successMessage)
+                                backStackEntry.savedStateHandle.remove<String>("publication_success_message")
+                            }
+                        }
+
+                        LaunchedEffect(publicationDeletedSuccess) {
+                            if (publicationDeletedSuccess == true) {
+                                communityDetailViewModel.showBanner("Публикация успешно удалена")
+                                backStackEntry.savedStateHandle.remove<Boolean>("publication_deleted_success")
+                            }
+                        }
+
                         CommunityDetailScreen(
                             communityId = communityId,
                             previousScreenName = previousScreenName,
                             currentUserId = effectiveUserId,
+                            viewModel = communityDetailViewModel,
                             onBackClick = { navController.popBackStack() },
                             onOpenManagementClick = {
                                 navController.navigate(Routes.CommunityManagement.createRoute(communityId))
@@ -588,7 +610,26 @@ fun AppNavGraph(
                         val publicationId = backStackEntry.arguments?.getString("publicationId") ?: ""
                         DetailPublicationScreen(
                             publicationId = publicationId,
-                            onBackClick = { navController.popBackStack() }
+                            onSignIn = { navController.navigate(Routes.SignIn.route) },
+                            currentUserId = if (isAuthorized) currentUser?.id ?: CURRENT_USER_ID else null,
+                            onBackClick = { navController.popBackStack() },
+                            onDeleted = {
+                                navController.previousBackStackEntry?.savedStateHandle?.set("publication_deleted_success", true)
+                                navController.popBackStack()
+                            },
+                            onCommunityClick = { communityId ->
+                                navController.navigate(Routes.CommunityDetail.createRoute(communityId))
+                            },
+                            onAuthorClick = { authorId ->
+                                activeProfileUserId = authorId
+                                navController.navigate(Routes.Profile.route)
+                            },
+                            onObjectClick = { objectId ->
+                                navController.navigate(Routes.ObjectDetail.createRoute(objectId))
+                            },
+                            onCollectionClick = { collectionId ->
+                                navController.navigate(Routes.CollectionDetail.createRoute(collectionId))
+                            }
                         )
                     }
                 }
@@ -672,7 +713,10 @@ fun AppNavGraph(
                         CreatePublicationScreen(
                             communityId = communityId,
                             onBackClick = { navController.popBackStack() },
-                            onSubmitClick = { navController.popBackStack() }
+                            onSubmitSuccess = {
+                                navController.previousBackStackEntry?.savedStateHandle?.set("publication_success_message", "Публикация опубликована")
+                                navController.popBackStack()
+                            }
                         )
                     }
                 }
@@ -691,7 +735,10 @@ fun AppNavGraph(
                         SuggestPublicationScreen(
                             communityId = communityId,
                             onBackClick = { navController.popBackStack() },
-                            onSubmitClick = { navController.popBackStack() }
+                            onSubmitSuccess = {
+                                navController.previousBackStackEntry?.savedStateHandle?.set("publication_success_message", "Публикация отправлена на проверку")
+                                navController.popBackStack()
+                            }
                         )
                     }
                 }
@@ -857,6 +904,9 @@ fun AppNavGraph(
                                         popUpTo(Routes.SignIn.route) { inclusive = true }
                                         launchSingleTop = true
                                     }
+                                } else if (navController.previousBackStackEntry?.destination?.route == Routes.DetailPublication.route) {
+                                    pendingTargetRoute = null
+                                    navController.popBackStack()
                                 } else {
                                     val target = pendingTargetRoute ?: Routes.Profile.route
                                     lastSelectedTabRoute = target

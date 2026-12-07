@@ -667,9 +667,8 @@ fun CommunityDetailContent(
                                             }
                                         }
 
-                                        val canCreateDirectly = community.isOwner ||
-                                            (community.isMember && community.whoCanPublish == WhoCanPublishOption.ALL_MEMBERS)
-                                        val canPropose = !canCreateDirectly && community.isMember && community.allowProposals
+                                        val canCreateDirectly = community.isOwner || community.whoCanPublish == WhoCanPublishOption.ALL_MEMBERS
+                                        val canPropose = !canCreateDirectly && community.allowProposals
 
                                         if (canCreateDirectly) {
                                             Button(
@@ -729,7 +728,19 @@ fun CommunityDetailContent(
                                             }
                                         }
 
-                                        if (publicationSubTab == 0) {
+                                        if (publicationSubTab == 1) {
+                                            Text(
+                                                text = "Мои предложения",
+                                                fontSize = 22.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = Color(0xFF352A26)
+                                            )
+                                            Text(
+                                                text = "Сначала новые",
+                                                fontSize = 12.sp,
+                                                color = Color(0xFF84736B)
+                                            )
+                                        } else {
                                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                                 Row(
                                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -798,14 +809,31 @@ fun CommunityDetailContent(
                                                 publicationId = pub.id,
                                                 currentUserId = currentUserId,
                                                 fallbackPublication = pub,
-                                                showCommunityHeader = true,
+                                                showCommunityHeader = publicationSubTab == 0,
                                                 onCommunityClick = onCommunityClick,
                                                 onAuthorClick = onAuthorClick,
                                                 onOpenPublicationClick = onOpenPublicationClick,
                                                 onObjectClick = onObjectClick,
                                                 onCollectionClick = onCollectionClick,
-                                                onActionMessage = onPublicationActionMessage
+                                                onActionMessage = onPublicationActionMessage,
+                                                showProposalActions = publicationSubTab == 1
                                             )
+                                        }
+                                    }
+                                    if (publicationSubTab == 1 && currentList.any { it.status == PublicationStatus.REJECTED }) {
+                                        item(key = "rejected_proposal_expiration") {
+                                            Surface(
+                                                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+                                                shape = RoundedCornerShape(12.dp),
+                                                color = Color(0xFFFFF0E5)
+                                            ) {
+                                                Text(
+                                                    text = "Отклонённое предложение автоматически удаляется через 30 дней после отклонения.",
+                                                    modifier = Modifier.padding(12.dp),
+                                                    fontSize = 12.sp,
+                                                    color = Color(0xFF84736B)
+                                                )
+                                            }
                                         }
                                     }
                                 }

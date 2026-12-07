@@ -43,7 +43,9 @@ data class PublicationCardUiState(
     val attachedCollections: List<AttachedCollectionUi> = emptyList(),
     val isLoading: Boolean = false,
     val actionFeedbackMessage: String? = null,
-    val isActionError: Boolean = false
+    val isActionError: Boolean = false,
+    val reactionSaveFailed: Boolean = false,
+    val isDeleteDialogVisible: Boolean = false
 )
 
 fun buildPublicationCardUiState(
@@ -51,7 +53,11 @@ fun buildPublicationCardUiState(
     currentUserId: String?
 ): PublicationCardUiState {
     if (publication == null) {
-        return PublicationCardUiState(isLoading = false)
+        return PublicationCardUiState(
+            isLoading = false,
+            actionFeedbackMessage = "Публикация не найдена",
+            isActionError = true
+        )
     }
     val community = CommunitiesRepository.getById(publication.communityId)
     val author = UsersRepository.getById(publication.authorId)
@@ -143,34 +149,27 @@ class PublicationViewModel : ViewModel() {
         _uiState.update { prev ->
             next.copy(
                 actionFeedbackMessage = prev.actionFeedbackMessage,
-                isActionError = prev.isActionError
+                isActionError = prev.isActionError,
+                reactionSaveFailed = prev.reactionSaveFailed,
+                isDeleteDialogVisible = prev.isDeleteDialogVisible
             )
         }
     }
 
-    fun toggleLike() {
-        val id = targetPublicationId ?: return
-        val result = PublicationsRepository.toggleLike(id, targetCurrentUserId)
-        result.onFailure { err ->
-            _uiState.update {
-                it.copy(
-                    actionFeedbackMessage = err.message ?: "Не удалось поставить реакцию",
-                    isActionError = true
-                )
-            }
-        }
-    }
+    fun toggleLike() = saveReaction(PublicationsRepository::toggleLike)
 
-    fun toggleDislike() {
+    fun toggleDislike() = saveReaction(PublicationsRepository::toggleDislike)
+
+    private fun saveReaction(toggle: (String, String?) -> Result<PublicationReaction>) {
         val id = targetPublicationId ?: return
-        val result = PublicationsRepository.toggleDislike(id, targetCurrentUserId)
-        result.onFailure { err ->
-            _uiState.update {
-                it.copy(
-                    actionFeedbackMessage = err.message ?: "Не удалось поставить реакцию",
-                    isActionError = true
-                )
-            }
+        val result = toggle(id, targetCurrentUserId)
+        val requiresSignIn = targetCurrentUserId.isNullOrBlank()
+        _uiState.update {
+            it.copy(
+                reactionSaveFailed = result.isFailure && !requiresSignIn,
+                actionFeedbackMessage = if (requiresSignIn) result.exceptionOrNull()?.message else null,
+                isActionError = requiresSignIn && result.isFailure
+            )
         }
     }
 
@@ -194,20 +193,29 @@ class PublicationViewModel : ViewModel() {
         }
     }
 
+    fun showDeleteDialog(show: Boolean) {
+        _uiState.update { it.copy(isDeleteDialogVisible = show) }
+    }
+
+    fun confirmDelete() {
+        _uiState.update { it.copy(isDeleteDialogVisible = false) }
+        deletePublication()
+    }
+
     fun deletePublication() {
         val id = targetPublicationId ?: return
         val result = PublicationsRepository.deletePublication(id, targetCurrentUserId)
         result.onSuccess {
             _uiState.update {
                 it.copy(
-                    actionFeedbackMessage = "Публикация удалена",
+                    actionFeedbackMessage = "Публикация успешно удалена",
                     isActionError = false
                 )
             }
         }.onFailure { err ->
             _uiState.update {
                 it.copy(
-                    actionFeedbackMessage = err.message ?: "Не удалось удалить публикацию",
+                    actionFeedbackMessage = err.message ?: "Не удалось удалить публикацию. Попробуйте позже",
                     isActionError = true
                 )
             }

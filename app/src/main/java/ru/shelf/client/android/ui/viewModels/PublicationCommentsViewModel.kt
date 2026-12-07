@@ -1,0 +1,161 @@
+package ru.shelf.client.android.ui.viewModels
+
+import androidx.lifecycle.ViewModel
+import java.util.UUID
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import ru.shelf.client.android.data.CommentSubmissionResult
+import ru.shelf.client.android.data.PublicationComment
+import ru.shelf.client.android.data.PublicationReaction
+import ru.shelf.client.android.data.PublicationsRepository
+
+data class CommentEditUiState(
+    val original: PublicationComment,
+    val draft: String = original.text,
+    val feedback: CommentSubmissionResult? = null
+)
+
+data class PublicationCommentsUiState(
+    val draft: String = "",
+    val replyTo: PublicationComment? = null,
+    val replyDraft: String = "",
+    val replyFeedback: CommentSubmissionResult? = null,
+    val edit: CommentEditUiState? = null,
+    val sort: PublicationCommentSort = PublicationCommentSort.Oldest,
+    val visibleCount: Int = 2,
+    val visibleReplyCounts: Map<String, Int> = emptyMap(),
+    val lastSubmittedCommentId: String? = null,
+    val failedReactionCommentId: String? = null,
+    val submissionFeedback: CommentSubmissionResult? = null
+) {
+    val draftError: CommentSubmissionResult?
+        get() = PublicationComment.validateText(draft)
+}
+
+class PublicationCommentsViewModel : ViewModel() {
+    private val _uiState = MutableStateFlow(PublicationCommentsUiState())
+    val uiState = _uiState.asStateFlow()
+
+    fun changeDraft(value: String) {
+        _uiState.update { it.copy(draft = value, submissionFeedback = null) }
+    }
+
+    fun replyTo(comment: PublicationComment?) {
+        _uiState.update {
+            if (it.replyTo?.id == comment?.id) it
+            else it.copy(replyTo = comment, replyDraft = "", replyFeedback = null, edit = null)
+        }
+    }
+
+    fun changeReplyDraft(value: String) {
+        _uiState.update { it.copy(replyDraft = value, replyFeedback = null) }
+    }
+
+    fun editComment(comment: PublicationComment?) {
+        _uiState.update {
+            if (it.edit?.original?.id == comment?.id) it
+            else it.copy(
+                edit = comment?.let { item -> CommentEditUiState(item) },
+                replyTo = null,
+                replyDraft = "",
+                replyFeedback = null
+            )
+        }
+    }
+
+    fun changeEditDraft(value: String) {
+        _uiState.update { it.copy(edit = it.edit?.copy(draft = value, feedback = null)) }
+    }
+
+    fun saveEdit(publicationId: String, userId: String) {
+        val edit = _uiState.value.edit ?: return
+        val text = edit.draft.trim()
+        if (text.isEmpty() || text == edit.original.text || PublicationComment.validateText(edit.draft) != null) return
+
+        val result = PublicationsRepository.editComment(publicationId, edit.original.id, userId, text)
+        _uiState.update {
+            it.copy(edit = if (result == CommentSubmissionResult.Sent) null else edit.copy(feedback = result))
+        }
+    }
+
+    fun selectSort(sort: PublicationCommentSort) {
+        _uiState.update { if (it.sort == sort) it else it.copy(sort = sort, visibleCount = PAGE_SIZE) }
+    }
+
+    fun loadMoreReplies(threadId: String) {
+        _uiState.update { state ->
+            val nextCount = state.visibleReplyCounts.getOrDefault(threadId, REPLY_PAGE_SIZE) + REPLY_PAGE_SIZE
+            state.copy(visibleReplyCounts = state.visibleReplyCounts + (threadId to nextCount))
+        }
+    }
+
+    fun loadMore() {
+        _uiState.update { it.copy(visibleCount = it.visibleCount + PAGE_SIZE) }
+    }
+
+    fun submit(publicationId: String, userId: String) {
+        sendComment(publicationId, userId, _uiState.value.draft, parent = null)
+    }
+
+    fun submitReply(publicationId: String, userId: String) {
+        val state = _uiState.value
+        val parent = state.replyTo ?: return
+        sendComment(publicationId, userId, state.replyDraft, parent)
+    }
+
+    private fun sendComment(publicationId: String, userId: String, draft: String, parent: PublicationComment?) {
+        val text = draft.trim()
+        if (text.isEmpty() || PublicationComment.validateText(draft) != null) return
+
+        val comment = PublicationComment(
+            id = UUID.randomUUID().toString(),
+            authorId = userId,
+            text = text,
+            createdAt = System.currentTimeMillis(),
+            replyToAuthorId = parent?.authorId,
+            parentCommentId = parent?.id
+        )
+        val result = PublicationsRepository.submitComment(publicationId, comment)
+        _uiState.update { state ->
+            when {
+                parent == null && result == CommentSubmissionResult.Sent -> state.copy(
+                    draft = "",
+                    lastSubmittedCommentId = comment.id,
+                    submissionFeedback = result
+                )
+                parent == null -> state.copy(submissionFeedback = result)
+                result == CommentSubmissionResult.Sent -> state.copy(
+                    replyTo = null,
+                    replyDraft = "",
+                    replyFeedback = null,
+                    lastSubmittedCommentId = comment.id
+                )
+                else -> state.copy(replyFeedback = result)
+            }
+        }
+    }
+
+    fun react(publicationId: String, commentId: String, userId: String, reaction: PublicationReaction) {
+        val saved = PublicationsRepository.reactToComment(publicationId, commentId, userId, reaction)
+        _uiState.update { it.copy(failedReactionCommentId = if (saved) null else commentId) }
+    }
+
+    fun delete(publicationId: String, commentId: String, userId: String) {
+        PublicationsRepository.updateComments(publicationId) { comments ->
+            val deleted = comments.find { it.id == commentId && it.authorId == userId }
+                ?: return@updateComments comments
+            comments.filterNot { it.id == deleted.id }.map { comment ->
+                if (comment.parentCommentId == deleted.id) comment.copy(parentCommentId = deleted.parentCommentId)
+                else comment
+            }
+        }
+        if (_uiState.value.replyTo?.id == commentId) replyTo(null)
+        if (_uiState.value.edit?.original?.id == commentId) editComment(null)
+    }
+
+    companion object {
+        private const val PAGE_SIZE = 2
+        internal const val REPLY_PAGE_SIZE = 3
+    }
+}

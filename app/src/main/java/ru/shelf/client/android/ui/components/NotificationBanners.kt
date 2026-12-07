@@ -43,7 +43,8 @@ enum class BannerType {
 @Composable
 fun NotificationBanner(
     message: String,
-    typeError: BannerType = BannerType.Failed
+    typeError: BannerType = BannerType.Failed,
+    showLeadingIcon: Boolean = true
 ) {
     val containerColor = when (typeError) {
         BannerType.Success -> Color(0xFFEDF4EA)
@@ -73,14 +74,14 @@ fun NotificationBanner(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            if (typeError == BannerType.Success) {
+            if (showLeadingIcon && typeError == BannerType.Success) {
                 Icon(
                     painter = painterResource(id = R.drawable.check),
                     contentDescription = null,
                     tint = Color(0xFF487154),
                     modifier = Modifier.size(18.dp)
                 )
-            } else if (typeError == BannerType.Blocked) {
+            } else if (showLeadingIcon && typeError == BannerType.Blocked) {
                 Icon(
                     painter = painterResource(id = R.drawable.collection_access_settings),
                     contentDescription = null,
@@ -98,6 +99,14 @@ fun NotificationBanner(
             )
         }
     }
+}
+
+@Composable
+internal fun ReactionSaveError() {
+    NotificationBanner(
+        message = "Не удалось сохранить реакцию. Попробуйте позже",
+        showLeadingIcon = false
+    )
 }
 
 @Composable
