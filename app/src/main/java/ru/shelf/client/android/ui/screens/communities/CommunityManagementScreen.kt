@@ -41,6 +41,7 @@ import ru.shelf.client.android.data.Friend
 import ru.shelf.client.android.data.ProposalOption
 import ru.shelf.client.android.data.PublicationItem
 import ru.shelf.client.android.data.PublicationStatus
+import ru.shelf.client.android.data.PublicationRules
 import ru.shelf.client.android.data.WhoCanPublishOption
 import ru.shelf.client.android.data.formatMembersCount
 import ru.shelf.client.android.ui.components.BannerType
@@ -68,8 +69,8 @@ fun CommunityManagementScreen(
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
 
-    LaunchedEffect(communityId) {
-        viewModel.loadCommunity(communityId)
+    LaunchedEffect(communityId, currentUserId) {
+        viewModel.loadCommunity(communityId, currentUserId)
     }
 
     LaunchedEffect(uiState.isDeleted) {
@@ -215,7 +216,7 @@ fun CommunityManagementContent(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = 32.dp)
         ) {
-            // Top Header (Figma 905:3083)
+
             item {
                 Column(
                     modifier = Modifier
@@ -345,7 +346,7 @@ fun CommunityManagementContent(
                 HorizontalDivider(color = Color(0xFFEEDFD6), thickness = 1.dp)
             }
 
-            // Active Section Content
+
             when (uiState.activeSection) {
                 ManagementSection.SETTINGS -> {
                     item {
@@ -355,7 +356,7 @@ fun CommunityManagementContent(
                                 .padding(horizontal = 20.dp, vertical = 20.dp),
                             verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
-                            // Exact field order matching Figma 905:3076 & CreateCommunityScreen
+
                             CommunityLabeledTextField(
                                 label = "Название сообщества",
                                 isRequired = true,
@@ -589,7 +590,7 @@ fun CommunityManagementContent(
                                         }
                                     }
 
-                                    // LEFT = "Принять" (#F7C5AC), RIGHT = "Отклонить" (#FFF0E5) (Figma 525:81563)
+
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -967,7 +968,7 @@ fun RejectProposalReasonDialogContent(
                     color = Color(0xFF352A26)
                 )
                 Text(
-                    text = "Необязательно · до 500 символов",
+                    text = "Необязательно · до ${PublicationRules.MAX_REJECTION_REASON_LENGTH} символов",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Normal,
                     color = Color(0xFF84736B)
@@ -1007,9 +1008,9 @@ fun RejectProposalReasonDialogContent(
                     )
                 }
 
-                // Left-aligned counter BELOW textarea (Figma 832:3468)
+
                 Text(
-                    text = "${reasonInput.length}/500",
+                    text = "${reasonInput.length}/${PublicationRules.MAX_REJECTION_REASON_LENGTH}",
                     fontSize = 11.sp,
                     color = if (isOverLimit) Color(0xFFB44736) else Color(0xFF84736B),
                     textAlign = TextAlign.Start,

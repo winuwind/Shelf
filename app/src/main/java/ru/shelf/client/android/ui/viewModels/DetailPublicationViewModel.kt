@@ -8,12 +8,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
-import ru.shelf.client.android.data.CURRENT_USER_ID
 import ru.shelf.client.android.data.CommunitiesRepository
 import ru.shelf.client.android.data.CommunityFull
 import ru.shelf.client.android.data.PublicationItem
 import ru.shelf.client.android.data.PublicationStatus
+import ru.shelf.client.android.data.PublicationDataSource
 import ru.shelf.client.android.data.PublicationsRepository
+import ru.shelf.client.android.data.isOwnedBy
 import ru.shelf.client.android.data.canViewPublications
 
 sealed interface DetailPublicationState {
@@ -35,8 +36,7 @@ internal fun resolvePublicationDetails(
     }
     if (community == null) return DetailPublicationState.LoadError
 
-    val isOwner = currentUserId == community.ownerId ||
-        (currentUserId == CURRENT_USER_ID && community.isOwner)
+    val isOwner = community.isOwnedBy(currentUserId)
     return when {
         !community.canViewPublications(currentUserId) ->
             DetailPublicationState.Restricted(community.id)
@@ -46,7 +46,9 @@ internal fun resolvePublicationDetails(
     }
 }
 
-class DetailPublicationViewModel : ViewModel() {
+class DetailPublicationViewModel(
+    private val publications: PublicationDataSource = PublicationsRepository
+) : ViewModel() {
     private val _state = MutableStateFlow<DetailPublicationState>(DetailPublicationState.Loading)
     val state = _state.asStateFlow()
 
@@ -57,8 +59,8 @@ class DetailPublicationViewModel : ViewModel() {
         _state.value = DetailPublicationState.Loading
         loadJob = viewModelScope.launch {
             var wasAvailable = false
-            combine(PublicationsRepository.publications, CommunitiesRepository.communities) { publications, communities ->
-                val publication = publications.find { it.id == publicationId }
+            combine(publications.snapshots, CommunitiesRepository.communities) { snapshot, communities ->
+                val publication = snapshot.publications.find { it.id == publicationId }
                 val community = publication?.let { item -> communities.find { it.id == item.communityId } }
                 if (wasAvailable && publication?.status == PublicationStatus.DELETED) {
                     DetailPublicationState.Deleted

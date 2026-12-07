@@ -1,40 +1,45 @@
 package ru.shelf.client.android.data
 
+import java.time.Duration
+import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
-import java.time.Duration
 
-object PublicationsRepository {
-    private val rejectedProposalLifetimeMillis = Duration.ofDays(30).toMillis()
-    private const val COMMENT_INTERVAL_MILLIS = 10_000L
-    private val lastCommentTimeByAuthor = mutableMapOf<String, Long>()
-
-    private val _publications = MutableStateFlow(
+object PublicationsRepository : PublicationDataSource by InMemoryPublicationRepository(
+    initial = PublicationSnapshot(
         initialPublications.map { publication ->
             val comments = initialPublicationComments[publication.id].orEmpty()
             publication.copy(comments = comments, commentsCount = comments.size)
-        }
-    )
-    val publications: StateFlow<List<PublicationItem>> = _publications.asStateFlow()
-
-    private val _userReactions = MutableStateFlow<Map<Pair<String, String>, PublicationReaction>>(
+        },
         initialPublicationReactions
-    )
-    val userReactions: StateFlow<Map<Pair<String, String>, PublicationReaction>> = _userReactions.asStateFlow()
+    ),
+    communities = { CommunitiesRepository.communities.value }
+)
 
-    fun getById(publicationId: String): PublicationItem? =
-        _publications.value.find { it.id == publicationId }
+internal class InMemoryPublicationRepository(
+    initial: PublicationSnapshot,
+    private val communities: () -> List<CommunityFull>,
+    private val clock: () -> Long = System::currentTimeMillis
+) : PublicationDataSource {
+    private val state = MutableStateFlow(initial)
+    override val snapshots = state.asStateFlow()
+    private val submissionTimesByAuthor = initial.publications
+        .mapNotNull { item -> item.createdAtMillis?.let { item.authorId to it } }
+        .groupBy({ it.first }, { it.second })
+        .toMutableMap()
+    private val lastCommentTimeByAuthor = mutableMapOf<String, Long>()
+    private val hourlyWindow = Duration.ofHours(1).toMillis()
+    private val rejectedLifetime = Duration.ofDays(PublicationRules.REJECTED_PROPOSAL_LIFETIME_DAYS).toMillis()
 
     @Synchronized
-    internal fun submitComment(publicationId: String, comment: PublicationComment): CommentSubmissionResult {
+    override fun submitComment(publicationId: String, comment: PublicationComment): CommentSubmissionResult {
         if (comment.authorId.isBlank() || comment.text.isBlank()) return CommentSubmissionResult.Failed
         PublicationComment.validateText(comment.text)?.let { return it }
 
-        val communities = CommunitiesRepository.communities.value
-        val now = System.currentTimeMillis()
+        val communities = communities()
+        val now = clock()
         val isRateLimited = lastCommentTimeByAuthor[comment.authorId]?.let {
             now - it < COMMENT_INTERVAL_MILLIS
         } == true
@@ -55,12 +60,12 @@ object PublicationsRepository {
         return result
     }
 
-    internal fun editComment(publicationId: String, commentId: String, userId: String, text: String): CommentSubmissionResult {
+    override fun editComment(publicationId: String, commentId: String, userId: String, text: String): CommentSubmissionResult {
         if (userId.isBlank() || text.isBlank()) return CommentSubmissionResult.Failed
         PublicationComment.validateText(text)?.let { return it }
 
-        val communities = CommunitiesRepository.communities.value
-        val editedAt = System.currentTimeMillis()
+        val communities = communities()
+        val editedAt = clock()
         return mutateComments(
             publicationId = publicationId,
             check = { publication ->
@@ -80,14 +85,14 @@ object PublicationsRepository {
         )
     }
 
-    internal fun reactToComment(
+    override fun reactToComment(
         publicationId: String,
         commentId: String,
         userId: String,
         reaction: PublicationReaction
     ): Boolean {
         if (userId.isBlank() || reaction == PublicationReaction.NONE) return false
-        val communities = CommunitiesRepository.communities.value
+        val communities = communities()
         return mutateComments(
             publicationId = publicationId,
             check = { publication ->
@@ -108,14 +113,22 @@ object PublicationsRepository {
         ) == CommentSubmissionResult.Sent
     }
 
-    internal fun updateComments(
-        publicationId: String,
-        update: (List<PublicationComment>) -> List<PublicationComment>
-    ) {
+    override fun deleteComment(publicationId: String, commentId: String, userId: String) {
+        val communities = communities()
         mutateComments(
             publicationId = publicationId,
-            check = { if (it?.status == PublicationStatus.PUBLISHED) null else CommentSubmissionResult.Failed },
-            update = update
+            check = { publication ->
+                commentAccessError(publication, userId, communities)
+                    ?: if (publication?.comments?.any { it.id == commentId && it.authorId == userId } == true) null
+                    else CommentSubmissionResult.Failed
+            },
+            update = { comments ->
+                val removed = comments.first { it.id == commentId }
+                comments.filterNot { it.id == commentId }.map { comment ->
+                    if (comment.parentCommentId == commentId) comment.copy(parentCommentId = removed.parentCommentId)
+                    else comment
+                }
+            }
         )
     }
 
@@ -136,259 +149,190 @@ object PublicationsRepository {
         check: (PublicationItem?) -> CommentSubmissionResult?,
         update: (List<PublicationComment>) -> List<PublicationComment>
     ): CommentSubmissionResult {
-        val previous = _publications.getAndUpdate { publications ->
-            publications.map { publication ->
-                if (publication.id == publicationId && check(publication) == null) {
-                    val comments = update(publication.comments)
-                    publication.copy(comments = comments, commentsCount = comments.size)
-                } else {
-                    publication
-                }
-            }
+        val previous = updatePublication(publicationId) { publication ->
+            if (check(publication) != null) return@updatePublication publication
+            val comments = update(publication.comments)
+            publication.copy(comments = comments, commentsCount = comments.size)
         }
-        return check(previous.find { it.id == publicationId }) ?: CommentSubmissionResult.Sent
+        return check(previous) ?: CommentSubmissionResult.Sent
     }
 
-    fun getPublishedForCommunity(communityId: String): List<PublicationItem> =
-        _publications.value.filter {
-            it.communityId == communityId && it.status == PublicationStatus.PUBLISHED
+    override fun getMyProposalsForCommunity(communityId: String, userId: String?): List<PublicationItem> {
+        if (userId == null) return emptyList()
+        val cutoff = clock() - rejectedLifetime
+        state.update { snapshot ->
+            snapshot.copy(publications = snapshot.publications.filterNot {
+                it.status == PublicationStatus.REJECTED && it.rejectedAtMillis?.let { time -> time <= cutoff } == true
+            })
         }
-
-    fun getMyProposalsForCommunity(communityId: String, userId: String = CURRENT_USER_ID): List<PublicationItem> {
-        val cutoff = System.currentTimeMillis() - rejectedProposalLifetimeMillis
-        _publications.update { list ->
-            list.filterNot { item ->
-                item.status == PublicationStatus.REJECTED &&
-                    item.rejectedAtMillis?.let { it <= cutoff } == true
-            }
-        }
-        return _publications.value.filter {
-            it.communityId == communityId &&
-                it.authorId == userId &&
+        return state.value.publications.filter {
+            it.communityId == communityId && it.authorId == userId &&
                 (it.status == PublicationStatus.PENDING || it.status == PublicationStatus.REJECTED)
         }
     }
 
-    fun getPendingProposalsForCommunity(communityId: String): List<PublicationItem> =
-        _publications.value.filter {
-            it.communityId == communityId && it.status == PublicationStatus.PENDING
-        }
+    override fun toggleReaction(
+        publicationId: String,
+        userId: String?,
+        reaction: PublicationReaction
+    ): Result<PublicationReaction> {
+        if (userId.isNullOrBlank()) return failure("Для оценки публикации необходимо авторизоваться")
+        if (reaction == PublicationReaction.NONE) return failure("Некорректная реакция")
 
-    fun getUserReaction(publicationId: String, userId: String?): PublicationReaction {
-        if (userId.isNullOrBlank()) return PublicationReaction.NONE
-        return _userReactions.value[userId to publicationId] ?: PublicationReaction.NONE
-    }
+        val communities = communities()
+        fun canReact(publication: PublicationItem?): Boolean =
+            publication?.status == PublicationStatus.PUBLISHED &&
+                communities.find { it.id == publication.communityId }?.canViewPublications(userId) == true
 
-    fun toggleLike(publicationId: String, userId: String?): Result<PublicationReaction> {
-        if (userId.isNullOrBlank()) {
-            return Result.failure(IllegalStateException("Для оценки публикации необходимо авторизоваться"))
-        }
-        val currentPub = getById(publicationId)
-            ?: return Result.failure(IllegalStateException("Публикация не найдена"))
-        if (currentPub.status != PublicationStatus.PUBLISHED) {
-            return Result.failure(IllegalStateException("Нельзя оценить неопубликованную запись"))
-        }
+        val previous = state.getAndUpdate { snapshot ->
+            val publication = snapshot.publications.find { it.id == publicationId }
+            if (!canReact(publication)) return@getAndUpdate snapshot
+            val old = snapshot.reactionFor(publicationId, userId)
+            val new = if (old == reaction) PublicationReaction.NONE else reaction
+            fun count(current: Int, kind: PublicationReaction): Int =
+                (current + (if (new == kind) 1 else 0) - (if (old == kind) 1 else 0)).coerceAtLeast(0)
 
-        val key = userId to publicationId
-        val prevReaction = _userReactions.value[key] ?: PublicationReaction.NONE
-        val nextReaction = if (prevReaction == PublicationReaction.LIKE) {
-            PublicationReaction.NONE
-        } else {
-            PublicationReaction.LIKE
-        }
-
-        _userReactions.update { map ->
-            if (nextReaction == PublicationReaction.NONE) map - key else map + (key to nextReaction)
-        }
-
-        _publications.update { list ->
-            list.map { pub ->
-                if (pub.id != publicationId) pub
-                else {
-                    val nextLikes = when {
-                        prevReaction == PublicationReaction.LIKE -> (pub.likesCount - 1).coerceAtLeast(0)
-                        else -> pub.likesCount + 1
-                    }
-                    val nextDislikes = if (prevReaction == PublicationReaction.DISLIKE) {
-                        (pub.dislikesCount - 1).coerceAtLeast(0)
-                    } else pub.dislikesCount
-                    pub.copy(likesCount = nextLikes, dislikesCount = nextDislikes)
+            snapshot.withReaction(publicationId, userId, new).copy(
+                publications = snapshot.publications.map { item ->
+                    if (item.id != publicationId) item
+                    else item.copy(
+                        likesCount = count(item.likesCount, PublicationReaction.LIKE),
+                        dislikesCount = count(item.dislikesCount, PublicationReaction.DISLIKE)
+                    )
                 }
-            }
+            )
         }
-        return Result.success(nextReaction)
+        if (!canReact(previous.publications.find { it.id == publicationId })) {
+            return failure("Не удалось сохранить реакцию")
+        }
+        val old = previous.reactionFor(publicationId, userId)
+        return Result.success(if (old == reaction) PublicationReaction.NONE else reaction)
     }
 
-    fun toggleDislike(publicationId: String, userId: String?): Result<PublicationReaction> {
-        if (userId.isNullOrBlank()) {
-            return Result.failure(IllegalStateException("Для оценки публикации необходимо авторизоваться"))
-        }
-        val currentPub = getById(publicationId)
-            ?: return Result.failure(IllegalStateException("Публикация не найдена"))
-        if (currentPub.status != PublicationStatus.PUBLISHED) {
-            return Result.failure(IllegalStateException("Нельзя оценить неопубликованную запись"))
-        }
-
-        val key = userId to publicationId
-        val prevReaction = _userReactions.value[key] ?: PublicationReaction.NONE
-        val nextReaction = if (prevReaction == PublicationReaction.DISLIKE) {
-            PublicationReaction.NONE
-        } else {
-            PublicationReaction.DISLIKE
-        }
-
-        _userReactions.update { map ->
-            if (nextReaction == PublicationReaction.NONE) map - key else map + (key to nextReaction)
-        }
-
-        _publications.update { list ->
-            list.map { pub ->
-                if (pub.id != publicationId) pub
-                else {
-                    val nextDislikes = when {
-                        prevReaction == PublicationReaction.DISLIKE -> (pub.dislikesCount - 1).coerceAtLeast(0)
-                        else -> pub.dislikesCount + 1
-                    }
-                    val nextLikes = if (prevReaction == PublicationReaction.LIKE) {
-                        (pub.likesCount - 1).coerceAtLeast(0)
-                    } else pub.likesCount
-                    pub.copy(likesCount = nextLikes, dislikesCount = nextDislikes)
-                }
-            }
-        }
-        return Result.success(nextReaction)
-    }
-
-    fun withdrawPublication(publicationId: String, userId: String?): Result<Unit> {
-        if (userId.isNullOrBlank()) {
-            return Result.failure(IllegalStateException("Требуется авторизация"))
-        }
-        val previous = _publications.getAndUpdate { list ->
-            list.filterNot {
+    override fun withdrawPublication(publicationId: String, userId: String?): Result<Unit> {
+        if (userId.isNullOrBlank()) return failure("Требуется авторизация")
+        val previous = state.getAndUpdate { snapshot ->
+            snapshot.copy(publications = snapshot.publications.filterNot {
                 it.id == publicationId && it.authorId == userId && it.status == PublicationStatus.PENDING
-            }
+            })
         }
-        val publication = previous.find { it.id == publicationId }
-            ?: return Result.failure(IllegalStateException("Публикация не найдена"))
+        val publication = previous.publications.find { it.id == publicationId }
+            ?: return failure("Публикация не найдена")
         return when {
-            publication.authorId != userId ->
-                Result.failure(IllegalStateException("Отозвать публикацию может только автор"))
-            publication.status != PublicationStatus.PENDING ->
-                Result.failure(IllegalStateException("Отозвать можно только предложение на проверке"))
+            publication.authorId != userId -> failure("Отозвать публикацию может только автор")
+            publication.status != PublicationStatus.PENDING -> failure("Отозвать можно только предложение на проверке")
             else -> Result.success(Unit)
         }
     }
 
-    fun deletePublication(publicationId: String, userId: String?): Result<Unit> {
-        if (userId.isNullOrBlank()) {
-            return Result.failure(IllegalStateException("Требуется авторизация"))
-        }
-        fun canDelete(publication: PublicationItem): Boolean = when (publication.status) {
-            PublicationStatus.REJECTED -> publication.authorId == userId
-            PublicationStatus.PUBLISHED -> {
-                val community = CommunitiesRepository.getById(publication.communityId)
-                community?.ownerId == userId || community?.isOwner == true
-            }
+    override fun deletePublication(publicationId: String, userId: String?): Result<Unit> {
+        if (userId.isNullOrBlank()) return failure("Требуется авторизация")
+        val communities = communities()
+        fun canDelete(item: PublicationItem): Boolean = when (item.status) {
+            PublicationStatus.REJECTED -> item.authorId == userId
+            PublicationStatus.PUBLISHED -> communities.find { it.id == item.communityId }?.isOwnedBy(userId) == true
             else -> false
         }
 
-        val previous = _publications.getAndUpdate { list ->
-            list.map { item ->
-                if (item.id == publicationId && canDelete(item)) {
-                    item.copy(status = PublicationStatus.DELETED)
-                } else {
-                    item
-                }
-            }
-        }
-        val publication = previous.find { it.id == publicationId }
-            ?: return Result.failure(IllegalStateException("Публикация не найдена"))
-        return if (canDelete(publication)) {
-            Result.success(Unit)
-        } else {
-            Result.failure(IllegalStateException("Не удалось удалить публикацию. Попробуйте позже"))
-        }
+        val previous = updatePublication(publicationId) {
+            if (canDelete(it)) it.copy(status = PublicationStatus.DELETED) else it
+        } ?: return failure("Публикация не найдена")
+        return if (canDelete(previous)) Result.success(Unit) else failure("Не удалось удалить публикацию. Попробуйте позже")
     }
 
-    fun approveProposal(publicationId: String): Result<Unit> {
-        getById(publicationId)
-            ?: return Result.failure(IllegalStateException("Публикация не найдена"))
-        _publications.update { list ->
-            list.map { item ->
-                if (item.id == publicationId) {
-                    item.copy(
-                        status = PublicationStatus.PUBLISHED,
-                        date = "Только что",
-                        rejectionReason = null,
-                        rejectionDate = null,
-                        rejectedAtMillis = null
-                    )
-                } else item
-            }
-        }
-        return Result.success(Unit)
-    }
-
-    fun rejectProposal(publicationId: String, reason: String? = null): Result<Unit> {
-        getById(publicationId)
-            ?: return Result.failure(IllegalStateException("Публикация не найдена"))
-        _publications.update { list ->
-            list.map { item ->
-                if (item.id == publicationId) {
-                    item.copy(
-                        status = PublicationStatus.REJECTED,
-                        rejectionReason = reason?.trim()?.takeIf { it.isNotEmpty() },
-                        rejectionDate = "Только что",
-                        rejectedAtMillis = System.currentTimeMillis()
-                    )
-                } else item
-            }
-        }
-        return Result.success(Unit)
-    }
-
-    fun createPublication(
+    override fun moderateProposal(
         communityId: String,
-        authorId: String = CURRENT_USER_ID,
-        text: String,
-        imageUrls: List<String> = emptyList(),
-        catalogObjectIds: List<String> = emptyList(),
-        collectionIds: List<String> = emptyList(),
-        isAnonymous: Boolean = false
-    ): Result<PublicationItem> {
-        val community = CommunitiesRepository.getById(communityId)
-        val isOwner = community?.ownerId == authorId || community?.isOwner == true
-        val canPublishInCommunity = isOwner || (community?.whoCanPublish == WhoCanPublishOption.ALL_MEMBERS) || (community?.allowProposals == true)
-
-        if (!canPublishInCommunity) {
-            return Result.failure(IllegalStateException("У вас нет права публиковать в этом сообществе"))
+        publicationId: String,
+        moderatorId: String?,
+        decision: ProposalDecision
+    ): Result<Unit> {
+        val community = communities().find { it.id == communityId }
+        if (community?.isOwnedBy(moderatorId) != true) return failure("У вас нет права модерировать публикации")
+        if (decision is ProposalDecision.Reject && decision.reason.orEmpty().length > PublicationRules.MAX_REJECTION_REASON_LENGTH) {
+            return failure("Причина отклонения не должна превышать ${PublicationRules.MAX_REJECTION_REASON_LENGTH} символов")
         }
 
-        val recentUserPosts = _publications.value.count { it.authorId == authorId && it.date == "Только что" }
-        if (recentUserPosts >= 10) {
-            return Result.failure(IllegalStateException("Вы достигли лимит публикаций 10 публикаций за последние 60 минут"))
+        val now = clock()
+        fun canModerate(item: PublicationItem) =
+            item.communityId == communityId && item.status == PublicationStatus.PENDING
+
+        val previous = updatePublication(publicationId) { item ->
+            if (!canModerate(item)) return@updatePublication item
+            when (decision) {
+                ProposalDecision.Approve -> item.copy(
+                    status = PublicationStatus.PUBLISHED,
+                    publishedAtMillis = now,
+                    rejectionReason = null,
+                    rejectionDate = null,
+                    rejectedAtMillis = null
+                )
+                is ProposalDecision.Reject -> item.copy(
+                    status = PublicationStatus.REJECTED,
+                    rejectionReason = decision.reason?.trim()?.takeIf { it.isNotEmpty() },
+                    rejectedAtMillis = now
+                )
+            }
+        } ?: return failure("Публикация не найдена")
+        return if (canModerate(previous)) Result.success(Unit) else failure("Предложение уже недоступно для модерации")
+    }
+
+    @Synchronized
+    override fun createPublication(draft: PublicationDraft): Result<PublicationItem> {
+        val community = communities().find { it.id == draft.communityId } ?: return failure("Сообщество не найдено")
+        val mode = community.publicationModeFor(draft.authorId)
+        if (mode != draft.mode) return failure("У вас нет права публиковать в этом режиме")
+        if (draft.isAnonymous && !community.allowAnonymous) return failure("Анонимные публикации в этом сообществе отключены")
+
+        PublicationRules.textError(draft.text)?.let { return failure(it) }
+        if (draft.text.isBlank() && draft.imageUrls.isEmpty()) return failure("Добавьте текст или хотя бы одно изображение")
+        if (draft.imageUrls.size > PublicationItem.MAX_IMAGES ||
+            draft.catalogObjectIds.size > PublicationItem.MAX_CATALOG_OBJECTS ||
+            draft.collectionIds.size > PublicationItem.MAX_COLLECTIONS
+        ) return failure("Превышен лимит вложений")
+
+        val now = clock()
+        val recentSubmissions = submissionTimesByAuthor[draft.authorId].orEmpty().filter { now - it in 0 until hourlyWindow }
+        if (recentSubmissions.size >= PublicationRules.MAX_POSTS_PER_HOUR) {
+            return failure("Вы достигли лимита публикаций за последние 60 минут")
         }
+        fun hasPendingLimit(publications: List<PublicationItem>): Boolean =
+            draft.mode == PublicationMode.Proposal && publications.count {
+                it.authorId == draft.authorId && it.communityId == draft.communityId && it.status == PublicationStatus.PENDING
+            } >= PublicationRules.MAX_PENDING_PROPOSALS
 
-        if (text.trim().isEmpty() && imageUrls.isEmpty()) {
-            return Result.failure(IllegalStateException("Добавьте текст или хотя бы одно изображение"))
-        }
-
-        val canDirectPublish = isOwner || community?.whoCanPublish == WhoCanPublishOption.ALL_MEMBERS
-
-        val newPub = PublicationItem(
-            id = "pub_" + System.currentTimeMillis(),
-            communityId = communityId,
-            authorId = authorId,
-            date = "Только что",
-            text = text.trim(),
-            status = if (canDirectPublish) PublicationStatus.PUBLISHED else PublicationStatus.PENDING,
-            isAnonymous = isAnonymous,
-            imageUrls = imageUrls,
-            catalogObjectIds = catalogObjectIds,
-            collectionIds = collectionIds
+        val publication = PublicationItem(
+            id = UUID.randomUUID().toString(),
+            communityId = draft.communityId,
+            authorId = draft.authorId,
+            date = "",
+            createdAtMillis = now,
+            publishedAtMillis = now.takeIf { draft.mode == PublicationMode.Direct },
+            text = draft.text.trim(),
+            status = if (draft.mode == PublicationMode.Direct) PublicationStatus.PUBLISHED else PublicationStatus.PENDING,
+            isAnonymous = draft.isAnonymous,
+            imageUrls = draft.imageUrls.toList(),
+            catalogObjectIds = draft.catalogObjectIds.distinct(),
+            collectionIds = draft.collectionIds.distinct()
         )
+        val previous = state.getAndUpdate { snapshot ->
+            if (hasPendingLimit(snapshot.publications)) snapshot
+            else snapshot.copy(publications = listOf(publication) + snapshot.publications)
+        }
+        if (hasPendingLimit(previous.publications)) {
+            return failure("В этом сообществе уже ${PublicationRules.MAX_PENDING_PROPOSALS} ваших публикаций на проверке")
+        }
+        submissionTimesByAuthor[draft.authorId] = recentSubmissions + now
+        return Result.success(publication)
+    }
 
-        _publications.update { listOf(newPub) + it }
-        return Result.success(newPub)
+    private fun updatePublication(id: String, transform: (PublicationItem) -> PublicationItem): PublicationItem? =
+        state.getAndUpdate { snapshot ->
+            snapshot.copy(publications = snapshot.publications.map { if (it.id == id) transform(it) else it })
+        }.publications.find { it.id == id }
+
+    private fun <T> failure(message: String): Result<T> = Result.failure(IllegalStateException(message))
+
+    private companion object {
+        const val COMMENT_INTERVAL_MILLIS = 10_000L
     }
 }

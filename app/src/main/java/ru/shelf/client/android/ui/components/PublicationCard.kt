@@ -25,9 +25,7 @@ import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.SubcomposeAsyncImage
 import ru.shelf.client.android.R
-import ru.shelf.client.android.data.CURRENT_USER_ID
 import ru.shelf.client.android.data.PublicationItem
-import ru.shelf.client.android.data.PublicationReaction
 import ru.shelf.client.android.data.PublicationStatus
 import ru.shelf.client.android.data.PublicationsRepository
 import ru.shelf.client.android.ui.viewModels.PublicationCardUiState
@@ -47,7 +45,7 @@ private fun extractInitials(name: String): String {
 fun PublicationCard(
     publicationId: String,
     modifier: Modifier = Modifier,
-    currentUserId: String? = CURRENT_USER_ID,
+    currentUserId: String?,
     fallbackPublication: PublicationItem? = null,
     showCommunityHeader: Boolean = true,
     onCommunityClick: (String) -> Unit = {},
@@ -72,11 +70,10 @@ fun PublicationCard(
         val viewModel: PublicationViewModel = viewModel(
             key = "pub_${publicationId}_${currentUserId ?: "guest"}"
         )
-        LaunchedEffect(publicationId, currentUserId, fallbackPublication) {
+        LaunchedEffect(publicationId, currentUserId) {
             viewModel.load(
                 publicationId = publicationId,
-                currentUserId = currentUserId,
-                fallbackPublication = fallbackPublication
+                currentUserId = currentUserId
             )
         }
         val uiState by viewModel.uiState.collectAsState()
@@ -159,7 +156,8 @@ fun PublicationCard(
             PublicationsRepository.getById(publicationId) ?: fallbackPublication
         }
         val uiState = remember(publication, currentUserId) {
-            buildPublicationCardUiState(publication, currentUserId)
+            val reaction = PublicationsRepository.snapshots.value.reactionFor(publicationId, currentUserId)
+            buildPublicationCardUiState(publication, currentUserId, reaction)
         }
         PublicationCardContent(
             uiState = uiState,
@@ -205,6 +203,7 @@ fun PublicationCardContent(
     isDetail: Boolean = false
 ) {
     val publication = uiState.publication ?: return
+    val publicationDate = publicationDateLabel(publication.publishedAtMillis ?: publication.createdAtMillis, publication.date)
     val isModerationMode = onApproveClick != null && onRejectClick != null
     val primaryActionLabel = when {
         !isDetail -> "Открыть публикацию"
@@ -371,11 +370,7 @@ fun PublicationCardContent(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.height(18.dp)
                         )
-                        val displayDate = if (isModerationMode && !publication.date.startsWith("Отправлено")) {
-                            "Отправлено ${publication.date}"
-                        } else {
-                            publication.date
-                        }
+                        val displayDate = if (isModerationMode) "Отправлено $publicationDate" else publicationDate
                         Text(
                             text = displayDate,
                             fontSize = 10.sp,
@@ -521,7 +516,7 @@ fun PublicationCardContent(
                         communityTitle = uiState.communityTitle,
                         authorAndDate = listOf(
                             if (publication.isAnonymous) "Аноним" else uiState.authorName,
-                            publication.date
+                            publicationDate
                         ).filter { it.isNotBlank() }.joinToString(" · "),
                         onDismiss = { fullscreenImageIndex = null }
                     )
@@ -594,7 +589,8 @@ fun PublicationCardContent(
                             color = Color(0xFF352A26),
                             lineHeight = 18.sp
                         )
-                        publication.rejectionDate?.takeIf { it.isNotBlank() }?.let { date ->
+                        publicationDateLabel(publication.rejectedAtMillis, publication.rejectionDate.orEmpty())
+                        .takeIf { it.isNotBlank() }?.let { date ->
                             Text(
                                 text = "Отклонено: $date",
                                 fontSize = 11.sp,
@@ -605,149 +601,20 @@ fun PublicationCardContent(
                 }
             }
 
-            if (isModerationMode) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Button(
-                        onClick = onApproveClick,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF7C5AC)),
-                        elevation = ButtonDefaults.buttonElevation(0.dp)
-                    ) {
-                        Text(
-                            text = "Одобрить",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFF352A26)
-                        )
-                    }
-
-                    OutlinedButton(
-                        onClick = onRejectClick,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(containerColor = Color(0xFFFFF0EB)),
-                        border = BorderStroke(1.dp, Color(0xFFEBC5B9)),
-                        elevation = ButtonDefaults.buttonElevation(0.dp)
-                    ) {
-                        Text(
-                            text = "Отклонить",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFFB44736)
-                        )
-                    }
-                }
-            } else if (showProposalActions && (canWithdraw || canDeleteRejected)) {
-                Button(
-                    onClick = if (canWithdraw) onWithdrawClick else onDeleteClick,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFFFFE8DA),
-                        contentColor = Color(0xFF352A26)
-                    )
-                ) {
-                    Text(
-                        text = if (canWithdraw) "Отозвать публикацию" else "Удалить",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            } else {
-                val isLiked = uiState.userReaction == PublicationReaction.LIKE
-                val isDisliked = uiState.userReaction == PublicationReaction.DISLIKE
-
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    HorizontalDivider(color = Color(0xFFEEDFD6), thickness = 1.dp)
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(100.dp))
-                                    .background(if (isLiked) Color(0xFFFFE8DA) else Color(0xFFFFF0E5))
-                                    .clickable { onLikeClick() }
-                                    .padding(horizontal = 10.dp, vertical = 7.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.feed_like),
-                                    contentDescription = "Нравится",
-                                    tint = if (isLiked) Color(0xFFDE6B3B) else Color(0xFFA54E32),
-                                    modifier = Modifier.size(17.dp)
-                                )
-                                Text(
-                                    text = publication.likesCount.toString(),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Normal,
-                                    color = if (isLiked) Color(0xFFDE6B3B) else Color(0xFFA54E32)
-                                )
-                            }
-
-                            Row(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(100.dp))
-                                    .background(if (isDisliked) Color(0xFFFFF0EB) else Color.Transparent)
-                                    .clickable { onDislikeClick() }
-                                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.feed_dislike),
-                                    contentDescription = "Не нравится",
-                                    tint = if (isDisliked) Color(0xFFB44736) else Color(0xFF84736B),
-                                    modifier = Modifier.size(17.dp)
-                                )
-                                Text(
-                                    text = publication.dislikesCount.toString(),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Normal,
-                                    color = if (isDisliked) Color(0xFFB44736) else Color(0xFF84736B)
-                                )
-                            }
-                        }
-
-                        Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable { onCommentClick() }
-                                .padding(horizontal = 4.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.feed_comment),
-                                contentDescription = "Комментарии",
-                                tint = Color(0xFF84736B),
-                                modifier = Modifier.size(17.dp)
-                            )
-                            Text(
-                                text = publication.commentsCount.toString(),
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Normal,
-                                color = Color(0xFF84736B)
-                            )
-                        }
-                    }
-                }
-            }
+            PublicationActions(
+                publication = publication,
+                userReaction = uiState.userReaction,
+                showProposalActions = showProposalActions,
+                canWithdraw = canWithdraw,
+                canDeleteRejected = canDeleteRejected,
+                onApproveClick = onApproveClick,
+                onRejectClick = onRejectClick,
+                onWithdrawClick = onWithdrawClick,
+                onDeleteClick = onDeleteClick,
+                onLikeClick = onLikeClick,
+                onDislikeClick = onDislikeClick,
+                onCommentClick = onCommentClick
+            )
         }
     }
 }

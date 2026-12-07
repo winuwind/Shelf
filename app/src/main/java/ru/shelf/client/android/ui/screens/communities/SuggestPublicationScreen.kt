@@ -6,10 +6,11 @@ import ru.shelf.client.android.ui.viewModels.CreatePublicationViewModel
 
 @Composable
 fun SuggestPublicationScreen(
-    communityId: String = "",
+    communityId: String,
+    currentUserId: String?,
     viewModel: CreatePublicationViewModel = viewModel(),
     onBackClick: () -> Unit = {},
     onSubmitSuccess: () -> Unit = {}
 ) {
-    PublicationEditorScreen(communityId, true, viewModel, onBackClick, onSubmitSuccess)
+    PublicationEditorScreen(communityId, currentUserId, true, viewModel, onBackClick, onSubmitSuccess)
 }

@@ -29,6 +29,8 @@ import ru.shelf.client.android.data.CURRENT_USER_ID
 import ru.shelf.client.android.data.Friend
 import ru.shelf.client.android.data.PublicationItem
 import ru.shelf.client.android.data.PublicationStatus
+import ru.shelf.client.android.data.PublicationMode
+import ru.shelf.client.android.data.PublicationRules
 import ru.shelf.client.android.data.WhoCanPublishOption
 import ru.shelf.client.android.data.formatMembersCount
 import ru.shelf.client.android.ui.components.BannerType
@@ -58,8 +60,8 @@ fun CommunityDetailScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
-    LaunchedEffect(communityId) {
-        viewModel.loadCommunity(communityId)
+    LaunchedEffect(communityId, currentUserId) {
+        viewModel.loadCommunity(communityId, currentUserId)
     }
 
     CommunityDetailContent(
@@ -93,7 +95,6 @@ fun CommunityDetailScreen(
         onOpenUnsubscribeDialog = { viewModel.openUnsubscribeDialog() },
         onCloseUnsubscribeDialog = { viewModel.closeUnsubscribeDialog() },
         onConfirmUnsubscribe = { viewModel.confirmUnsubscribe() },
-        onToggleLike = { viewModel.toggleLikePublication(it) },
         onDismissBanner = { viewModel.dismissBanner() },
         onOpenManagementClick = onOpenManagementClick,
         onOpenCreatePublicationClick = onOpenCreatePublicationClick,
@@ -141,7 +142,6 @@ fun CommunityDetailContent(
     onOpenUnsubscribeDialog: () -> Unit,
     onCloseUnsubscribeDialog: () -> Unit,
     onConfirmUnsubscribe: () -> Unit,
-    onToggleLike: (String) -> Unit = {},
     onDismissBanner: () -> Unit,
     onOpenManagementClick: () -> Unit,
     onOpenCreatePublicationClick: () -> Unit,
@@ -588,7 +588,6 @@ fun CommunityDetailContent(
                         }
                     }
 
-                    // Main Underline Tabs: Публикации, Правила, Участники (Figma 525:64137)
                     item {
                         Spacer(modifier = Modifier.height(18.dp))
                         val tabs = listOf("Публикации", "Правила", "Участники")
@@ -627,7 +626,6 @@ fun CommunityDetailContent(
                         }
                     }
 
-                    // Tab Content
                     when (activeTab) {
                         0 -> {
                             val isPrivateLocked = community.isPrivate && !community.isMember && !community.isOwner
@@ -645,7 +643,6 @@ fun CommunityDetailContent(
                                             .padding(horizontal = 20.dp, vertical = 14.dp),
                                         verticalArrangement = Arrangement.spacedBy(12.dp)
                                     ) {
-                                        // Sub-tabs ABOVE CTA (Figma 525:64271 / 525:64472)
                                         if (community.isMember && !community.isOwner && community.allowProposals) {
                                             Row(
                                                 horizontalArrangement = Arrangement.spacedBy(24.dp),
@@ -667,10 +664,12 @@ fun CommunityDetailContent(
                                             }
                                         }
 
-                                        val canCreateDirectly = community.isOwner || community.whoCanPublish == WhoCanPublishOption.ALL_MEMBERS
-                                        val canPropose = !canCreateDirectly && community.allowProposals
+                                        val publicationMode = PublicationRules.modeFor(
+                                            community.isOwner, community.isMember,
+                                            community.whoCanPublish, community.allowProposals
+                                        )
 
-                                        if (canCreateDirectly) {
+                                        if (publicationMode == PublicationMode.Direct) {
                                             Button(
                                                 onClick = onOpenCreatePublicationClick,
                                                 modifier = Modifier
@@ -698,7 +697,7 @@ fun CommunityDetailContent(
                                                     )
                                                 }
                                             }
-                                        } else if (canPropose) {
+                                        } else if (publicationMode == PublicationMode.Proposal) {
                                             Button(
                                                 onClick = onOpenSuggestPublicationClick,
                                                 modifier = Modifier
@@ -822,7 +821,7 @@ fun CommunityDetailContent(
                                                 color = Color(0xFFFFF0E5)
                                             ) {
                                                 Text(
-                                                    text = "Отклонённое предложение автоматически удаляется через 30 дней после отклонения.",
+                                                    text = "Отклонённое предложение автоматически удаляется через ${PublicationRules.REJECTED_PROPOSAL_LIFETIME_DAYS} дней после отклонения.",
                                                     modifier = Modifier.padding(12.dp),
                                                     fontSize = 12.sp,
                                                     color = Color(0xFF84736B)
@@ -1260,7 +1259,7 @@ fun Preview_CommunityDetail_OpenNonMember() {
             onBackClick = {}, onSelectTab = {}, onSelectSubTab = {}, onSelectSort = {},
             onToggleSubscribedMenu = {}, onOpenRulesDialog = {}, onCloseRulesDialog = {},
             onConfirmJoin = {}, onCancelJoinRequest = {}, onOpenUnsubscribeDialog = {},
-            onCloseUnsubscribeDialog = {}, onConfirmUnsubscribe = {}, onToggleLike = {},
+            onCloseUnsubscribeDialog = {}, onConfirmUnsubscribe = {},
             onDismissBanner = {}, onOpenManagementClick = {}, onOpenCreatePublicationClick = {},
             onOpenSuggestPublicationClick = {}, onRetryClick = {}
         )
@@ -1294,7 +1293,7 @@ fun Preview_CommunityDetail_OpenMember() {
             onBackClick = {}, onSelectTab = {}, onSelectSubTab = {}, onSelectSort = {},
             onToggleSubscribedMenu = {}, onOpenRulesDialog = {}, onCloseRulesDialog = {},
             onConfirmJoin = {}, onCancelJoinRequest = {}, onOpenUnsubscribeDialog = {},
-            onCloseUnsubscribeDialog = {}, onConfirmUnsubscribe = {}, onToggleLike = {},
+            onCloseUnsubscribeDialog = {}, onConfirmUnsubscribe = {},
             onDismissBanner = {}, onOpenManagementClick = {}, onOpenCreatePublicationClick = {},
             onOpenSuggestPublicationClick = {}, onRetryClick = {}
         )
@@ -1337,7 +1336,7 @@ fun Preview_CommunityDetail_MemberExpandedProposals() {
             onBackClick = {}, onSelectTab = {}, onSelectSubTab = {}, onSelectSort = {},
             onToggleSubscribedMenu = {}, onOpenRulesDialog = {}, onCloseRulesDialog = {},
             onConfirmJoin = {}, onCancelJoinRequest = {}, onOpenUnsubscribeDialog = {},
-            onCloseUnsubscribeDialog = {}, onConfirmUnsubscribe = {}, onToggleLike = {},
+            onCloseUnsubscribeDialog = {}, onConfirmUnsubscribe = {},
             onDismissBanner = {}, onOpenManagementClick = {}, onOpenCreatePublicationClick = {},
             onOpenSuggestPublicationClick = {}, onRetryClick = {}
         )
@@ -1370,7 +1369,7 @@ fun Preview_CommunityDetail_PrivateLocked() {
             onBackClick = {}, onSelectTab = {}, onSelectSubTab = {}, onSelectSort = {},
             onToggleSubscribedMenu = {}, onOpenRulesDialog = {}, onCloseRulesDialog = {},
             onConfirmJoin = {}, onCancelJoinRequest = {}, onOpenUnsubscribeDialog = {},
-            onCloseUnsubscribeDialog = {}, onConfirmUnsubscribe = {}, onToggleLike = {},
+            onCloseUnsubscribeDialog = {}, onConfirmUnsubscribe = {},
             onDismissBanner = {}, onOpenManagementClick = {}, onOpenCreatePublicationClick = {},
             onOpenSuggestPublicationClick = {}, onRetryClick = {}
         )
@@ -1404,7 +1403,7 @@ fun Preview_CommunityDetail_PrivatePending() {
             onBackClick = {}, onSelectTab = {}, onSelectSubTab = {}, onSelectSort = {},
             onToggleSubscribedMenu = {}, onOpenRulesDialog = {}, onCloseRulesDialog = {},
             onConfirmJoin = {}, onCancelJoinRequest = {}, onOpenUnsubscribeDialog = {},
-            onCloseUnsubscribeDialog = {}, onConfirmUnsubscribe = {}, onToggleLike = {},
+            onCloseUnsubscribeDialog = {}, onConfirmUnsubscribe = {},
             onDismissBanner = {}, onOpenManagementClick = {}, onOpenCreatePublicationClick = {},
             onOpenSuggestPublicationClick = {}, onRetryClick = {}
         )
@@ -1438,7 +1437,7 @@ fun Preview_CommunityDetail_PrivateMember() {
             onBackClick = {}, onSelectTab = {}, onSelectSubTab = {}, onSelectSort = {},
             onToggleSubscribedMenu = {}, onOpenRulesDialog = {}, onCloseRulesDialog = {},
             onConfirmJoin = {}, onCancelJoinRequest = {}, onOpenUnsubscribeDialog = {},
-            onCloseUnsubscribeDialog = {}, onConfirmUnsubscribe = {}, onToggleLike = {},
+            onCloseUnsubscribeDialog = {}, onConfirmUnsubscribe = {},
             onDismissBanner = {}, onOpenManagementClick = {}, onOpenCreatePublicationClick = {},
             onOpenSuggestPublicationClick = {}, onRetryClick = {}
         )
@@ -1472,7 +1471,7 @@ fun Preview_CommunityDetail_Owner() {
             onBackClick = {}, onSelectTab = {}, onSelectSubTab = {}, onSelectSort = {},
             onToggleSubscribedMenu = {}, onOpenRulesDialog = {}, onCloseRulesDialog = {},
             onConfirmJoin = {}, onCancelJoinRequest = {}, onOpenUnsubscribeDialog = {},
-            onCloseUnsubscribeDialog = {}, onConfirmUnsubscribe = {}, onToggleLike = {},
+            onCloseUnsubscribeDialog = {}, onConfirmUnsubscribe = {},
             onDismissBanner = {}, onOpenManagementClick = {}, onOpenCreatePublicationClick = {},
             onOpenSuggestPublicationClick = {}, onRetryClick = {}
         )
@@ -1505,7 +1504,7 @@ fun Preview_CommunityDetail_EmptyPublications() {
             onBackClick = {}, onSelectTab = {}, onSelectSubTab = {}, onSelectSort = {},
             onToggleSubscribedMenu = {}, onOpenRulesDialog = {}, onCloseRulesDialog = {},
             onConfirmJoin = {}, onCancelJoinRequest = {}, onOpenUnsubscribeDialog = {},
-            onCloseUnsubscribeDialog = {}, onConfirmUnsubscribe = {}, onToggleLike = {},
+            onCloseUnsubscribeDialog = {}, onConfirmUnsubscribe = {},
             onDismissBanner = {}, onOpenManagementClick = {}, onOpenCreatePublicationClick = {},
             onOpenSuggestPublicationClick = {}, onRetryClick = {}
         )
@@ -1536,7 +1535,7 @@ fun Preview_CommunityDetail_RulesTab() {
             onBackClick = {}, onSelectTab = {}, onSelectSubTab = {}, onSelectSort = {},
             onToggleSubscribedMenu = {}, onOpenRulesDialog = {}, onCloseRulesDialog = {},
             onConfirmJoin = {}, onCancelJoinRequest = {}, onOpenUnsubscribeDialog = {},
-            onCloseUnsubscribeDialog = {}, onConfirmUnsubscribe = {}, onToggleLike = {},
+            onCloseUnsubscribeDialog = {}, onConfirmUnsubscribe = {},
             onDismissBanner = {}, onOpenManagementClick = {}, onOpenCreatePublicationClick = {},
             onOpenSuggestPublicationClick = {}, onRetryClick = {}
         )
@@ -1569,7 +1568,7 @@ fun Preview_CommunityDetail_MembersTab_NotOwner() {
             onBackClick = {}, onSelectTab = {}, onSelectSubTab = {}, onSelectSort = {},
             onToggleSubscribedMenu = {}, onOpenRulesDialog = {}, onCloseRulesDialog = {},
             onConfirmJoin = {}, onCancelJoinRequest = {}, onOpenUnsubscribeDialog = {},
-            onCloseUnsubscribeDialog = {}, onConfirmUnsubscribe = {}, onToggleLike = {},
+            onCloseUnsubscribeDialog = {}, onConfirmUnsubscribe = {},
             onDismissBanner = {}, onOpenManagementClick = {}, onOpenCreatePublicationClick = {},
             onOpenSuggestPublicationClick = {}, onRetryClick = {}
         )
@@ -1602,7 +1601,7 @@ fun Preview_CommunityDetail_MembersTab() {
             onBackClick = {}, onSelectTab = {}, onSelectSubTab = {}, onSelectSort = {},
             onToggleSubscribedMenu = {}, onOpenRulesDialog = {}, onCloseRulesDialog = {},
             onConfirmJoin = {}, onCancelJoinRequest = {}, onOpenUnsubscribeDialog = {},
-            onCloseUnsubscribeDialog = {}, onConfirmUnsubscribe = {}, onToggleLike = {},
+            onCloseUnsubscribeDialog = {}, onConfirmUnsubscribe = {},
             onDismissBanner = {}, onOpenManagementClick = {}, onOpenCreatePublicationClick = {},
             onOpenSuggestPublicationClick = {}, onRetryClick = {}
         )
@@ -1635,7 +1634,7 @@ fun Preview_CommunityDetail_MembersLocked() {
             onBackClick = {}, onSelectTab = {}, onSelectSubTab = {}, onSelectSort = {},
             onToggleSubscribedMenu = {}, onOpenRulesDialog = {}, onCloseRulesDialog = {},
             onConfirmJoin = {}, onCancelJoinRequest = {}, onOpenUnsubscribeDialog = {},
-            onCloseUnsubscribeDialog = {}, onConfirmUnsubscribe = {}, onToggleLike = {},
+            onCloseUnsubscribeDialog = {}, onConfirmUnsubscribe = {},
             onDismissBanner = {}, onOpenManagementClick = {}, onOpenCreatePublicationClick = {},
             onOpenSuggestPublicationClick = {}, onRetryClick = {}
         )
@@ -1663,7 +1662,7 @@ fun Preview_CommunityDetail_NotFound() {
             onBackClick = {}, onSelectTab = {}, onSelectSubTab = {}, onSelectSort = {},
             onToggleSubscribedMenu = {}, onOpenRulesDialog = {}, onCloseRulesDialog = {},
             onConfirmJoin = {}, onCancelJoinRequest = {}, onOpenUnsubscribeDialog = {},
-            onCloseUnsubscribeDialog = {}, onConfirmUnsubscribe = {}, onToggleLike = {},
+            onCloseUnsubscribeDialog = {}, onConfirmUnsubscribe = {},
             onDismissBanner = {}, onOpenManagementClick = {}, onOpenCreatePublicationClick = {},
             onOpenSuggestPublicationClick = {}, onRetryClick = {}
         )
@@ -1692,7 +1691,7 @@ fun Preview_CommunityDetail_LoadError() {
             onBackClick = {}, onSelectTab = {}, onSelectSubTab = {}, onSelectSort = {},
             onToggleSubscribedMenu = {}, onOpenRulesDialog = {}, onCloseRulesDialog = {},
             onConfirmJoin = {}, onCancelJoinRequest = {}, onOpenUnsubscribeDialog = {},
-            onCloseUnsubscribeDialog = {}, onConfirmUnsubscribe = {}, onToggleLike = {},
+            onCloseUnsubscribeDialog = {}, onConfirmUnsubscribe = {},
             onDismissBanner = {}, onOpenManagementClick = {}, onOpenCreatePublicationClick = {},
             onOpenSuggestPublicationClick = {}, onRetryClick = {}
         )

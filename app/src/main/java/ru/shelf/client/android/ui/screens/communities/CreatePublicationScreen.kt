@@ -30,32 +30,33 @@ import ru.shelf.client.android.R
 import ru.shelf.client.android.data.CatalogObject
 import ru.shelf.client.android.data.Collection
 import ru.shelf.client.android.data.PublicationItem
+import ru.shelf.client.android.data.PublicationRules
 import ru.shelf.client.android.ui.theme.ShelfTheme
 import ru.shelf.client.android.ui.viewModels.CreatePublicationUiState
 import ru.shelf.client.android.ui.viewModels.CreatePublicationViewModel
 
 @Composable
 fun CreatePublicationScreen(
-    communityId: String = "",
+    communityId: String,
+    currentUserId: String?,
     viewModel: CreatePublicationViewModel = viewModel(),
     onBackClick: () -> Unit = {},
     onSubmitSuccess: () -> Unit = {}
 ) {
-    PublicationEditorScreen(communityId, false, viewModel, onBackClick, onSubmitSuccess)
+    PublicationEditorScreen(communityId, currentUserId, false, viewModel, onBackClick, onSubmitSuccess)
 }
 
 @Composable
 internal fun PublicationEditorScreen(
     communityId: String,
+    currentUserId: String?,
     isSuggestion: Boolean,
     viewModel: CreatePublicationViewModel,
     onBackClick: () -> Unit,
     onSubmitSuccess: () -> Unit
 ) {
-    LaunchedEffect(communityId, isSuggestion) {
-        if (communityId.isNotEmpty()) {
-            viewModel.load(communityId, isSuggestion)
-        }
+    LaunchedEffect(communityId, isSuggestion, currentUserId) {
+        viewModel.load(communityId, isSuggestion, currentUserId)
     }
 
     val uiState by viewModel.uiState.collectAsState()
@@ -161,7 +162,7 @@ fun CreatePublicationContent(
             }
         }
 
-        if (uiState.isSuggestion && uiState.generalError == null) {
+        if (uiState.isSuggestion && uiState.accessError == null) {
             Card(
                 shape = RoundedCornerShape(10.dp),
                 colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF0E5)),
@@ -176,7 +177,8 @@ fun CreatePublicationContent(
             }
         }
 
-        if (uiState.generalError != null) {
+        val formError = uiState.accessError ?: uiState.generalError
+        if (formError != null) {
             Card(
                 shape = RoundedCornerShape(14.dp),
                 colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF0EB)),
@@ -184,7 +186,7 @@ fun CreatePublicationContent(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    text = uiState.generalError,
+                    text = formError,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium,
                     color = Color(0xFFB44736),
@@ -208,7 +210,7 @@ fun CreatePublicationContent(
                     color = Color(0xFF352A26)
                 )
                 Text(
-                    text = "${uiState.text.length}/10 000",
+                    text = "${uiState.text.length}/${PublicationRules.MAX_TEXT_LENGTH}",
                     fontSize = 11.sp,
                     color = Color(0xFF84736B)
                 )
@@ -256,7 +258,7 @@ fun CreatePublicationContent(
         ) {
             if (uiState.imageUrls.isNotEmpty()) {
                 Text(
-                    text = "${uiState.imageUrls.size} / 10 файлов - каждое не более 10 МБ",
+                    text = "${uiState.imageUrls.size} / ${PublicationItem.MAX_IMAGES} файлов, каждое не более ${PublicationRules.MAX_IMAGE_SIZE_MB} МБ",
                     fontSize = 11.sp,
                     color = Color(0xFF84736B)
                 )
@@ -298,7 +300,7 @@ fun CreatePublicationContent(
 
             if (uiState.imageUrls.isEmpty()) {
                 Text(
-                    text = "До 10 изображений, каждое не более 10 МБ",
+                    text = "До ${PublicationItem.MAX_IMAGES} изображений, каждое не более ${PublicationRules.MAX_IMAGE_SIZE_MB} МБ",
                     fontSize = 11.sp,
                     color = Color(0xFF84736B)
                 )
@@ -355,7 +357,7 @@ fun CreatePublicationContent(
                 )
                 if (uiState.attachedCatalogObjects.isNotEmpty() || uiState.unavailableObjectError) {
                     Text(
-                        text = "${uiState.attachedCatalogObjects.size + if (uiState.unavailableObjectError) 1 else 0}/5",
+                        text = "${uiState.attachedCatalogObjects.size + if (uiState.unavailableObjectError) 1 else 0}/${PublicationItem.MAX_CATALOG_OBJECTS}",
                         fontSize = 11.sp,
                         color = Color(0xFF84736B)
                     )
@@ -516,7 +518,7 @@ fun CreatePublicationContent(
                 )
                 if (uiState.attachedCollections.isNotEmpty() || uiState.unavailableCollectionError) {
                     Text(
-                        text = "${uiState.attachedCollections.size + if (uiState.unavailableCollectionError) 1 else 0}/3",
+                        text = "${uiState.attachedCollections.size + if (uiState.unavailableCollectionError) 1 else 0}/${PublicationItem.MAX_COLLECTIONS}",
                         fontSize = 11.sp,
                         color = Color(0xFF84736B)
                     )

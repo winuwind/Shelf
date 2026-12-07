@@ -11,9 +11,12 @@ import kotlinx.coroutines.launch
 import ru.shelf.client.android.data.CommunitiesRepository
 import ru.shelf.client.android.data.CommunityFull
 import ru.shelf.client.android.data.Friend
+import ru.shelf.client.android.data.PublicationDataSource
 import ru.shelf.client.android.data.PublicationItem
 import ru.shelf.client.android.data.PublicationsRepository
 import ru.shelf.client.android.data.WhoCanPublishOption
+import ru.shelf.client.android.data.hasMember
+import ru.shelf.client.android.data.isOwnedBy
 import ru.shelf.client.android.ui.components.BannerType
 
 data class CommunityDetailData(
@@ -35,9 +38,9 @@ data class CommunityDetailData(
 
 data class CommunityDetailUiState(
     val community: CommunityDetailData = CommunityDetailData(),
-    val activeTab: Int = 0, // 0 = Публикации, 1 = Правила, 2 = Участники
-    val publicationSubTab: Int = 0, // 0 = Все, 1 = Мои предложения
-    val publicationSort: String = "NEW", // "NEW" or "POPULAR"
+    val activeTab: Int = 0,
+    val publicationSubTab: Int = 0,
+    val publicationSort: String = "NEW",
     val isSubscribedMenuExpanded: Boolean = false,
     val isRulesDialogVisible: Boolean = false,
     val isUnsubscribeDialogVisible: Boolean = false,
@@ -52,25 +55,29 @@ data class CommunityDetailUiState(
     val errorMessage: String? = null
 )
 
-class CommunityDetailViewModel : ViewModel() {
+class CommunityDetailViewModel(
+    private val publications: PublicationDataSource = PublicationsRepository
+) : ViewModel() {
     private val _uiState = MutableStateFlow(CommunityDetailUiState())
     val uiState: StateFlow<CommunityDetailUiState> = _uiState.asStateFlow()
 
-    private var currentCommunityId: String = "1"
+    private var currentCommunityId: String = ""
+    private var currentUserId: String? = null
 
     init {
         viewModelScope.launch {
             combine(
                 CommunitiesRepository.communities,
-                PublicationsRepository.publications
+                publications.snapshots
             ) { _, _ -> }.collect {
                 syncFromRepository()
             }
         }
     }
 
-    fun loadCommunity(id: String) {
+    fun loadCommunity(id: String, userId: String?) {
         currentCommunityId = id
+        currentUserId = userId
         syncFromRepository()
     }
 
@@ -89,13 +96,13 @@ class CommunityDetailViewModel : ViewModel() {
     }
 
     private fun applyCommunity(c: CommunityFull) {
-        val publishedList = PublicationsRepository.getPublishedForCommunity(c.id)
+        val publishedList = publications.getPublishedForCommunity(c.id)
         val sortedPubs = if (_uiState.value.publicationSort == "POPULAR") {
             publishedList.sortedByDescending { it.likesCount }
         } else {
             publishedList
         }
-        val myProposalsList = PublicationsRepository.getMyProposalsForCommunity(c.id)
+        val myProposalsList = publications.getMyProposalsForCommunity(c.id, currentUserId)
         _uiState.update {
             it.copy(
                 community = CommunityDetailData(
@@ -106,8 +113,8 @@ class CommunityDetailViewModel : ViewModel() {
                     whoCanPublish = c.whoCanPublish,
                     allowProposals = c.allowProposals,
                     membersCount = c.membersCount,
-                    isOwner = c.isOwner,
-                    isMember = c.isMember,
+                    isOwner = c.isOwnedBy(currentUserId),
+                    isMember = c.hasMember(currentUserId),
                     isJoinPending = c.isJoinPending,
                     rulesText = c.rulesText,
                     bannerUrl = c.bannerUrl,
@@ -198,10 +205,6 @@ class CommunityDetailViewModel : ViewModel() {
                 bannerKey = it.bannerKey + 1
             )
         }
-    }
-
-    fun toggleLikePublication(pubId: String) {
-        CommunitiesRepository.toggleLikePublication(currentCommunityId, pubId)
     }
 
     fun showBanner(message: String, isError: Boolean = false) {

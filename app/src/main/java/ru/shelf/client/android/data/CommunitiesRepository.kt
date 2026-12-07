@@ -47,18 +47,11 @@ data class CommunityFull(
     val isJoinPending: Boolean = false,
     val membersCount: Int = 1,
     val members: List<Friend> = emptyList(),
-    val joinRequests: List<Friend> = emptyList(),
-    val publications: List<PublicationItem> = emptyList(),
-    val myProposals: List<PublicationItem> = emptyList(),
-    val proposedPublications: List<PublicationItem> = emptyList()
+    val joinRequests: List<Friend> = emptyList()
 )
 
 internal fun CommunityFull.canViewPublications(userId: String?): Boolean =
-    !isPrivate || (userId != null && (
-        ownerId == userId ||
-            (userId == CURRENT_USER_ID && (isOwner || isMember)) ||
-            members.any { it.id == userId }
-        ))
+    !isPrivate || isOwnedBy(userId) || hasMember(userId)
 
 object CommunityValidation {
     const val MAX_OWNED_COMMUNITIES = 10
@@ -193,8 +186,6 @@ object CommunitiesRepository {
             isJoinPending = false,
             membersCount = 1240,
             members = defaultMembers,
-            publications = PublicationsRepository.getPublishedForCommunity("1"),
-            myProposals = PublicationsRepository.getMyProposalsForCommunity("1")
         ),
         CommunityFull(
             id = "2",
@@ -212,7 +203,6 @@ object CommunitiesRepository {
             isJoinPending = false,
             membersCount = 860,
             members = defaultMembers,
-            publications = PublicationsRepository.getPublishedForCommunity("2")
         ),
         CommunityFull(
             id = "3",
@@ -230,7 +220,6 @@ object CommunitiesRepository {
             isJoinPending = false,
             membersCount = 542,
             members = defaultMembers,
-            publications = PublicationsRepository.getPublishedForCommunity("3")
         ),
         CommunityFull(
             id = "4",
@@ -248,7 +237,6 @@ object CommunitiesRepository {
             isJoinPending = false,
             membersCount = 319,
             members = defaultMembers,
-            publications = PublicationsRepository.getPublishedForCommunity("4")
         ),
         CommunityFull(
             id = "owner_1",
@@ -266,8 +254,6 @@ object CommunitiesRepository {
             isJoinPending = false,
             membersCount = 48,
             members = listOf(Friend(CURRENT_USER_ID, "Вы", "В", 0xFFE5D5D0)) + defaultMembers,
-            publications = PublicationsRepository.getPublishedForCommunity("owner_1"),
-            proposedPublications = PublicationsRepository.getPendingProposalsForCommunity("owner_1")
         ),
         CommunityFull(
             id = "owner_2",
@@ -289,8 +275,6 @@ object CommunitiesRepository {
                 Friend("req_1", "Екатерина Морозова", "Е", 0xFFDAE2D6),
                 Friend("req_2", "Артём Васильев", "А", 0xFFE8D6C8)
             ),
-            publications = PublicationsRepository.getPublishedForCommunity("owner_2"),
-            proposedPublications = PublicationsRepository.getPendingProposalsForCommunity("owner_2")
         ),
         CommunityFull(
             id = "test_no_proposals",
@@ -299,7 +283,6 @@ object CommunitiesRepository {
             isPrivate = false,
             allowProposals = false,
             isMember = true,
-            publications = PublicationsRepository.getPublishedForCommunity("test_no_proposals")
         ),
         CommunityFull(
             id = "test_not_member",
@@ -308,17 +291,15 @@ object CommunitiesRepository {
             isPrivate = true,
             allowProposals = true,
             isMember = false,
-            publications = PublicationsRepository.getPublishedForCommunity("test_not_member")
         ),
         CommunityFull(
             id = "test_limit_proposals",
             title = "Сообщество (лимит 5 предложек)",
             description = "Сообщество, где у вас уже есть 5 публикаций на проверке.",
             isPrivate = true,
-            allowProposals = false,
+            whoCanPublish = WhoCanPublishOption.OWNER_ONLY,
+            allowProposals = true,
             isMember = true,
-            publications = PublicationsRepository.getPublishedForCommunity("test_limit_proposals"),
-            proposedPublications = PublicationsRepository.getPendingProposalsForCommunity("test_limit_proposals")
         )
     )
 
@@ -539,46 +520,8 @@ object CommunitiesRepository {
         }
     }
 
-    fun approveProposal(communityId: String, proposalId: String) {
-        PublicationsRepository.approveProposal(proposalId)
-        _communities.update { list ->
-            list.map { c ->
-                if (c.id != communityId) c
-                else {
-                    c.copy(
-                        proposedPublications = PublicationsRepository.getPendingProposalsForCommunity(communityId),
-                        publications = PublicationsRepository.getPublishedForCommunity(communityId)
-                    )
-                }
-            }
-        }
-    }
-
-    fun rejectProposal(communityId: String, proposalId: String, reason: String? = null) {
-        PublicationsRepository.rejectProposal(proposalId, reason)
-        _communities.update { list ->
-            list.map { c ->
-                if (c.id != communityId) c else c.copy(
-                    proposedPublications = PublicationsRepository.getPendingProposalsForCommunity(communityId),
-                    myProposals = PublicationsRepository.getMyProposalsForCommunity(communityId)
-                )
-            }
-        }
-    }
-
     fun deleteCommunity(communityId: String) {
         _communities.update { list -> list.filterNot { it.id == communityId } }
     }
 
-    fun toggleLikePublication(communityId: String, pubId: String) {
-        PublicationsRepository.toggleLike(pubId, CURRENT_USER_ID)
-        _communities.update { list ->
-            list.map { c ->
-                if (c.id != communityId) c
-                else c.copy(
-                    publications = PublicationsRepository.getPublishedForCommunity(communityId)
-                )
-            }
-        }
-    }
 }

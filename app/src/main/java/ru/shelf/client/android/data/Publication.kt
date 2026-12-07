@@ -15,8 +15,8 @@ enum class PublicationReaction {
 
 data class PublicationItem(
     val id: String,
-    val communityId: String = "1",
-    val authorId: String = CURRENT_USER_ID,
+    val communityId: String,
+    val authorId: String,
     val date: String,
     val text: String,
     val likesCount: Int = 0,
@@ -32,7 +32,9 @@ data class PublicationItem(
     val rejectionReason: String? = null,
     val rejectionDate: String? = null,
     val rejectedAtMillis: Long? = null,
-    val comments: List<PublicationComment> = emptyList()
+    val comments: List<PublicationComment> = emptyList(),
+    val createdAtMillis: Long? = null,
+    val publishedAtMillis: Long? = null
 ) {
     init {
         require(imageUrls.size <= MAX_IMAGES) {

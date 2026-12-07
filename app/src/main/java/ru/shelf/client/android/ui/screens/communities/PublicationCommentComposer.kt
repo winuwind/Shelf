@@ -73,7 +73,7 @@ internal fun CommentComposer(
             }
         }
         val errorMessage = when (error) {
-            CommentSubmissionResult.TooLong -> "Комментарий не должен превышать 2000 символов"
+            CommentSubmissionResult.TooLong -> "Комментарий не должен превышать ${PublicationComment.MAX_LENGTH} символов"
             CommentSubmissionResult.InvalidCharacters -> "Комментарий содержит недопустимые символы"
             CommentSubmissionResult.RateLimited -> "Комментарии можно отправлять не чаще одного раза в 10 секунд"
             CommentSubmissionResult.PublicationDeleted -> "Публикация удалена"

@@ -30,7 +30,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
 import ru.shelf.client.android.R
-import ru.shelf.client.android.data.CURRENT_USER_ID
 import ru.shelf.client.android.data.CommunitiesRepository
 import ru.shelf.client.android.data.PublicationStatus
 import ru.shelf.client.android.data.PublicationsRepository
@@ -56,7 +55,7 @@ fun DetailPublicationScreen(
     onObjectClick: (String) -> Unit = {},
     onCollectionClick: (String) -> Unit = {},
     onDeleted: () -> Unit = {},
-    currentUserId: String? = CURRENT_USER_ID,
+    currentUserId: String? = null,
     onSignIn: () -> Unit = {}
 ) {
     val isPreview = LocalInspectionMode.current

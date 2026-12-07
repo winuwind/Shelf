@@ -18,7 +18,11 @@ import ru.shelf.client.android.data.CommunityValidation
 import ru.shelf.client.android.data.Friend
 import ru.shelf.client.android.data.ProposalOption
 import ru.shelf.client.android.data.PublicationItem
+import ru.shelf.client.android.data.PublicationDataSource
+import ru.shelf.client.android.data.PublicationRules
+import ru.shelf.client.android.data.ProposalDecision
 import ru.shelf.client.android.data.PublicationsRepository
+import ru.shelf.client.android.data.isOwnedBy
 import ru.shelf.client.android.data.WhoCanPublishOption
 import ru.shelf.client.android.data.mockCategory
 import ru.shelf.client.android.ui.components.BannerType
@@ -99,26 +103,30 @@ data class CommunityManagementUiState(
         }
 }
 
-class CommunityManagementViewModel : ViewModel() {
+class CommunityManagementViewModel(
+    private val publications: PublicationDataSource = PublicationsRepository
+) : ViewModel() {
     private val _uiState = MutableStateFlow(CommunityManagementUiState())
     val uiState: StateFlow<CommunityManagementUiState> = _uiState.asStateFlow()
 
-    private var currentCommunityId: String = "owner_1"
+    private var currentCommunityId: String = ""
+    private var currentUserId: String? = null
     private var loadedBaseline: CommunityFull? = null
 
     init {
         viewModelScope.launch {
             combine(
                 CommunitiesRepository.communities,
-                PublicationsRepository.publications
+                publications.snapshots
             ) { _, _ -> }.collect {
                 syncListsFromRepository()
             }
         }
     }
 
-    fun loadCommunity(communityId: String) {
+    fun loadCommunity(communityId: String, userId: String?) {
         currentCommunityId = communityId
+        currentUserId = userId
         val found = CommunitiesRepository.getById(communityId) ?: return
         loadedBaseline = found
         _uiState.update {
@@ -139,7 +147,7 @@ class CommunityManagementViewModel : ViewModel() {
                 avatarUrl = found.avatarUrl,
                 bannerUrl = found.bannerUrl,
                 joinRequests = found.joinRequests,
-                proposedPublications = PublicationsRepository.getPendingProposalsForCommunity(currentCommunityId),
+                proposedPublications = pendingProposals(found),
                 activeSection = if (!found.isPrivate && it.activeSection == ManagementSection.JOIN_REQUESTS) {
                     ManagementSection.SETTINGS
                 } else it.activeSection,
@@ -161,11 +169,15 @@ class CommunityManagementViewModel : ViewModel() {
                 savedMembersCount = found.membersCount,
                 savedAvatarUrl = found.avatarUrl,
                 joinRequests = found.joinRequests,
-                proposedPublications = PublicationsRepository.getPendingProposalsForCommunity(currentCommunityId),
+                proposedPublications = pendingProposals(found),
                 activeSection = nextSection
             )
         }
     }
+
+    private fun pendingProposals(community: CommunityFull) =
+        if (community.isOwnedBy(currentUserId)) publications.getPendingProposalsForCommunity(community.id)
+        else emptyList()
 
     private fun computeHasChanges(state: CommunityManagementUiState): Boolean {
         val base = loadedBaseline ?: return false
@@ -435,11 +447,11 @@ class CommunityManagementViewModel : ViewModel() {
     }
 
     fun approveProposal(proposalId: String) {
-        CommunitiesRepository.approveProposal(currentCommunityId, proposalId)
+        val result = publications.moderateProposal(currentCommunityId, proposalId, currentUserId, ProposalDecision.Approve)
         _uiState.update {
             it.copy(
-                bannerNotification = "Публикация одобрена и опубликована",
-                bannerType = BannerType.Success,
+                bannerNotification = result.exceptionOrNull()?.message ?: "Публикация одобрена и опубликована",
+                bannerType = if (result.isSuccess) BannerType.Success else BannerType.Failed,
                 bannerKey = it.bannerKey + 1
             )
         }
@@ -468,8 +480,8 @@ class CommunityManagementViewModel : ViewModel() {
     }
 
     fun onRejectionReasonChange(reason: String) {
-        val error = if (reason.length > 500) {
-            "Причина отклонения не должна превышать 500 символов"
+        val error = if (reason.length > PublicationRules.MAX_REJECTION_REASON_LENGTH) {
+            "Причина отклонения не должна превышать ${PublicationRules.MAX_REJECTION_REASON_LENGTH} символов"
         } else null
         _uiState.update {
             it.copy(
@@ -481,17 +493,18 @@ class CommunityManagementViewModel : ViewModel() {
 
     fun confirmRejectProposal() {
         val state = _uiState.value
-        if (state.rejectionReasonInput.length > 500) {
+        if (state.rejectionReasonInput.length > PublicationRules.MAX_REJECTION_REASON_LENGTH) {
             _uiState.update {
-                it.copy(rejectionReasonError = "Причина отклонения не должна превышать 500 символов")
+                it.copy(rejectionReasonError = "Причина отклонения не должна превышать ${PublicationRules.MAX_REJECTION_REASON_LENGTH} символов")
             }
             return
         }
         val targetId = state.rejectingProposalId ?: return
-        CommunitiesRepository.rejectProposal(
+        val result = publications.moderateProposal(
             communityId = currentCommunityId,
-            proposalId = targetId,
-            reason = state.rejectionReasonInput
+            publicationId = targetId,
+            moderatorId = currentUserId,
+            decision = ProposalDecision.Reject(state.rejectionReasonInput)
         )
         _uiState.update {
             it.copy(
@@ -499,8 +512,8 @@ class CommunityManagementViewModel : ViewModel() {
                 rejectingProposalId = null,
                 rejectionReasonInput = "",
                 rejectionReasonError = null,
-                bannerNotification = "Публикация отклонена",
-                bannerType = BannerType.Success,
+                bannerNotification = result.exceptionOrNull()?.message ?: "Публикация отклонена",
+                bannerType = if (result.isSuccess) BannerType.Success else BannerType.Failed,
                 bannerKey = it.bannerKey + 1
             )
         }

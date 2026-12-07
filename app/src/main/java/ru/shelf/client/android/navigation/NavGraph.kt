@@ -709,9 +709,10 @@ fun AppNavGraph(
                             onNavigateHome = { navController.navigate(Routes.Catalog.route) }
                         )
                     } else {
-                        val communityId = backStackEntry.arguments?.getString("communityId") ?: "1"
+                        val communityId = backStackEntry.arguments?.getString("communityId").orEmpty()
                         CreatePublicationScreen(
                             communityId = communityId,
+                            currentUserId = if (isAuthorized) (currentUser ?: mockUserMe).id else null,
                             onBackClick = { navController.popBackStack() },
                             onSubmitSuccess = {
                                 navController.previousBackStackEntry?.savedStateHandle?.set("publication_success_message", "Публикация опубликована")
@@ -731,9 +732,10 @@ fun AppNavGraph(
                             onNavigateHome = { navController.navigate(Routes.Catalog.route) }
                         )
                     } else {
-                        val communityId = backStackEntry.arguments?.getString("communityId") ?: "1"
+                        val communityId = backStackEntry.arguments?.getString("communityId").orEmpty()
                         SuggestPublicationScreen(
                             communityId = communityId,
+                            currentUserId = if (isAuthorized) (currentUser ?: mockUserMe).id else null,
                             onBackClick = { navController.popBackStack() },
                             onSubmitSuccess = {
                                 navController.previousBackStackEntry?.savedStateHandle?.set("publication_success_message", "Публикация отправлена на проверку")

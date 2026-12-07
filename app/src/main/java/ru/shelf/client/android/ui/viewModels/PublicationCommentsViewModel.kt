@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import ru.shelf.client.android.data.CommentSubmissionResult
 import ru.shelf.client.android.data.PublicationComment
+import ru.shelf.client.android.data.PublicationDataSource
 import ru.shelf.client.android.data.PublicationReaction
 import ru.shelf.client.android.data.PublicationsRepository
 
@@ -33,7 +34,9 @@ data class PublicationCommentsUiState(
         get() = PublicationComment.validateText(draft)
 }
 
-class PublicationCommentsViewModel : ViewModel() {
+class PublicationCommentsViewModel(
+    private val publications: PublicationDataSource = PublicationsRepository
+) : ViewModel() {
     private val _uiState = MutableStateFlow(PublicationCommentsUiState())
     val uiState = _uiState.asStateFlow()
 
@@ -73,7 +76,7 @@ class PublicationCommentsViewModel : ViewModel() {
         val text = edit.draft.trim()
         if (text.isEmpty() || text == edit.original.text || PublicationComment.validateText(edit.draft) != null) return
 
-        val result = PublicationsRepository.editComment(publicationId, edit.original.id, userId, text)
+        val result = publications.editComment(publicationId, edit.original.id, userId, text)
         _uiState.update {
             it.copy(edit = if (result == CommentSubmissionResult.Sent) null else edit.copy(feedback = result))
         }
@@ -116,7 +119,7 @@ class PublicationCommentsViewModel : ViewModel() {
             replyToAuthorId = parent?.authorId,
             parentCommentId = parent?.id
         )
-        val result = PublicationsRepository.submitComment(publicationId, comment)
+        val result = publications.submitComment(publicationId, comment)
         _uiState.update { state ->
             when {
                 parent == null && result == CommentSubmissionResult.Sent -> state.copy(
@@ -137,19 +140,12 @@ class PublicationCommentsViewModel : ViewModel() {
     }
 
     fun react(publicationId: String, commentId: String, userId: String, reaction: PublicationReaction) {
-        val saved = PublicationsRepository.reactToComment(publicationId, commentId, userId, reaction)
+        val saved = publications.reactToComment(publicationId, commentId, userId, reaction)
         _uiState.update { it.copy(failedReactionCommentId = if (saved) null else commentId) }
     }
 
     fun delete(publicationId: String, commentId: String, userId: String) {
-        PublicationsRepository.updateComments(publicationId) { comments ->
-            val deleted = comments.find { it.id == commentId && it.authorId == userId }
-                ?: return@updateComments comments
-            comments.filterNot { it.id == deleted.id }.map { comment ->
-                if (comment.parentCommentId == deleted.id) comment.copy(parentCommentId = deleted.parentCommentId)
-                else comment
-            }
-        }
+        publications.deleteComment(publicationId, commentId, userId)
         if (_uiState.value.replyTo?.id == commentId) replyTo(null)
         if (_uiState.value.edit?.original?.id == commentId) editComment(null)
     }

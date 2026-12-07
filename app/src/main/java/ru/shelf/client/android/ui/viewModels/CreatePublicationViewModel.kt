@@ -11,7 +11,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import ru.shelf.client.android.data.CURRENT_USER_ID
 import ru.shelf.client.android.data.CatalogObject
 import ru.shelf.client.android.data.Collection
 import ru.shelf.client.android.data.CollectionsRepository
@@ -19,7 +18,11 @@ import ru.shelf.client.android.data.CommunityValidation
 import ru.shelf.client.android.data.CommunitiesRepository
 import ru.shelf.client.android.data.PublicationItem
 import ru.shelf.client.android.data.PublicationsRepository
-import ru.shelf.client.android.data.WhoCanPublishOption
+import ru.shelf.client.android.data.PublicationDataSource
+import ru.shelf.client.android.data.PublicationDraft
+import ru.shelf.client.android.data.PublicationMode
+import ru.shelf.client.android.data.PublicationRules
+import ru.shelf.client.android.data.publicationModeFor
 import ru.shelf.client.android.data.mockCatalogObjects
 
 data class CreatePublicationUiState(
@@ -46,6 +49,7 @@ data class CreatePublicationUiState(
     val imageErrorsList: List<String> = emptyList(),
     val catalogError: String? = null,
     val collectionError: String? = null,
+    val accessError: String? = null,
     val generalError: String? = null,
     val isLoading: Boolean = false,
     val isSuccess: Boolean = false
@@ -55,28 +59,28 @@ data class CreatePublicationUiState(
 
     val canPublish: Boolean
         get() = (text.trim().isNotEmpty() || imageUrls.isNotEmpty()) &&
-            textError == null && generalError == null && !isLoading && !isCheckingImage
+            textError == null && accessError == null && !isLoading && !isCheckingImage
 }
 
-class CreatePublicationViewModel : ViewModel() {
+class CreatePublicationViewModel(
+    private val publications: PublicationDataSource = PublicationsRepository
+) : ViewModel() {
+    private var authorId: String? = null
 
     private val _uiState = MutableStateFlow(CreatePublicationUiState())
     val uiState: StateFlow<CreatePublicationUiState> = _uiState.asStateFlow()
 
-    fun load(communityId: String, isSuggestion: Boolean = false) {
+    fun load(communityId: String, isSuggestion: Boolean, currentUserId: String?) {
+        authorId = currentUserId
         val community = CommunitiesRepository.getById(communityId)
-        val collections = CollectionsRepository.getByOwner(CURRENT_USER_ID, CURRENT_USER_ID)
-        val isOwner = community?.ownerId == CURRENT_USER_ID || community?.isOwner == true
-
-        val initialError = when {
-            isSuggestion && community?.allowProposals == false ->
-                "Предложение публикаций в этом сообществе отключено"
-            isSuggestion && !isOwner && community?.isMember == false ->
-                "Предлагать публикации могут только участники сообщества"
-            isSuggestion && PublicationsRepository.getPendingProposalsForCommunity(communityId).count { it.authorId == CURRENT_USER_ID } >= 5 ->
-                "У вас уже 5 публикаций на проверке в этом сообществе. Дождитесь их рассмотрения"
-            !isSuggestion && (!isOwner && community?.whoCanPublish == WhoCanPublishOption.OWNER_ONLY) ->
-                "У вас нет права публиковать в этом сообществе"
+        val mode = if (isSuggestion) PublicationMode.Proposal else PublicationMode.Direct
+        val accessError = when {
+            currentUserId == null -> "Войдите, чтобы опубликовать запись"
+            community == null -> "Сообщество не найдено"
+            community.publicationModeFor(currentUserId) != mode -> "У вас нет права публиковать в этом режиме"
+            isSuggestion && publications.getPendingProposalsForCommunity(communityId).count { it.authorId == currentUserId } >=
+                PublicationRules.MAX_PENDING_PROPOSALS ->
+                "В этом сообществе уже ${PublicationRules.MAX_PENDING_PROPOSALS} ваших публикаций на проверке"
             else -> null
         }
 
@@ -86,26 +90,14 @@ class CreatePublicationViewModel : ViewModel() {
                 communityTitle = community?.title ?: "Сообщество",
                 allowAnonymousOption = community?.allowAnonymous ?: false,
                 isSuggestion = isSuggestion,
-                availableUserCollections = collections,
-                generalError = initialError
+                availableUserCollections = currentUserId?.let { id -> CollectionsRepository.getByOwner(id, id) }.orEmpty(),
+                accessError = accessError
             )
         }
     }
 
     fun onTextChange(value: String) {
-        val textErr = when {
-            value.length > 10000 -> "Текст не должен превышать 10 000 символов"
-            CommunityValidation.containsDisallowedChars(value) -> "Текст содержит недопустимые символы"
-            else -> null
-        }
-
-        _uiState.update {
-            it.copy(
-                text = value,
-                textError = textErr,
-                generalError = if (it.generalError?.contains("право") == true || it.generalError?.contains("отключено") == true || it.generalError?.contains("проверке") == true) it.generalError else null
-            )
-        }
+        _uiState.update { it.copy(text = value, textError = PublicationRules.textError(value), generalError = null) }
     }
 
     fun onImagePicked(context: Context, uri: Uri?) {
@@ -115,7 +107,7 @@ class CreatePublicationViewModel : ViewModel() {
         viewModelScope.launch {
             val error = withContext(Dispatchers.IO) {
                 try {
-                    CommunityValidation.validatePickedImage(context.applicationContext, uri, maxSizeMb = 10)
+                    CommunityValidation.validatePickedImage(context.applicationContext, uri, maxSizeMb = PublicationRules.MAX_IMAGE_SIZE_MB)
                 } catch (_: SecurityException) {
                     "Не удалось открыть выбранное изображение"
                 }
@@ -173,10 +165,10 @@ class CreatePublicationViewModel : ViewModel() {
 
     fun onAttachCatalogObject(catalogObject: CatalogObject) {
         val current = _uiState.value.attachedCatalogObjects
-        if (current.size >= 5) {
+        if (current.size >= PublicationItem.MAX_CATALOG_OBJECTS) {
             _uiState.update {
                 it.copy(
-                    catalogError = "Можно добавить не более 5 объектов",
+                    catalogError = "Можно добавить не более ${PublicationItem.MAX_CATALOG_OBJECTS} объектов",
                     catalogSearchQuery = "",
                     catalogSearchResults = emptyList(),
                     isCatalogSearchActive = false
@@ -193,7 +185,7 @@ class CreatePublicationViewModel : ViewModel() {
                     catalogSearchQuery = "",
                     catalogSearchResults = emptyList(),
                     isCatalogSearchActive = false,
-                    catalogError = if (nextList.size >= 5) "Можно добавить не более 5 объектов" else null
+                    catalogError = if (nextList.size >= PublicationItem.MAX_CATALOG_OBJECTS) "Можно добавить не более ${PublicationItem.MAX_CATALOG_OBJECTS} объектов" else null
                 )
             }
         }
@@ -204,7 +196,7 @@ class CreatePublicationViewModel : ViewModel() {
             val nextList = it.attachedCatalogObjects.filterNot { obj -> obj.id == objectId }
             it.copy(
                 attachedCatalogObjects = nextList,
-                catalogError = if (nextList.size >= 5) "Можно добавить не более 5 объектов" else null
+                catalogError = if (nextList.size >= PublicationItem.MAX_CATALOG_OBJECTS) "Можно добавить не более ${PublicationItem.MAX_CATALOG_OBJECTS} объектов" else null
             )
         }
     }
@@ -217,10 +209,10 @@ class CreatePublicationViewModel : ViewModel() {
 
     fun onAttachCollection(collection: Collection) {
         val current = _uiState.value.attachedCollections
-        if (current.size >= 3) {
+        if (current.size >= PublicationItem.MAX_COLLECTIONS) {
             _uiState.update {
                 it.copy(
-                    collectionError = "Можно добавить не более 3 коллекций",
+                    collectionError = "Можно добавить не более ${PublicationItem.MAX_COLLECTIONS} коллекций",
                     isCollectionSelectorOpen = false
                 )
             }
@@ -233,7 +225,7 @@ class CreatePublicationViewModel : ViewModel() {
                 it.copy(
                     attachedCollections = nextList,
                     isCollectionSelectorOpen = false,
-                    collectionError = if (nextList.size >= 3) "Можно добавить не более 3 коллекций" else null
+                    collectionError = if (nextList.size >= PublicationItem.MAX_COLLECTIONS) "Можно добавить не более ${PublicationItem.MAX_COLLECTIONS} коллекций" else null
                 )
             }
         }
@@ -244,7 +236,7 @@ class CreatePublicationViewModel : ViewModel() {
             val nextList = it.attachedCollections.filterNot { col -> col.id == collectionId }
             it.copy(
                 attachedCollections = nextList,
-                collectionError = if (nextList.size >= 3) "Can add max 3 collections" else null
+                collectionError = if (nextList.size >= PublicationItem.MAX_COLLECTIONS) "Можно добавить не более ${PublicationItem.MAX_COLLECTIONS} коллекций" else null
             )
         }
     }
@@ -261,7 +253,8 @@ class CreatePublicationViewModel : ViewModel() {
 
     fun publish(onSuccess: () -> Unit) {
         val state = _uiState.value
-        if (state.isCheckingImage || state.isLoading) return
+        val userId = authorId ?: return
+        if (state.accessError != null || state.isCheckingImage || state.isLoading) return
 
         if (state.text.trim().isEmpty() && state.imageUrls.isEmpty()) {
             _uiState.update {
@@ -278,14 +271,17 @@ class CreatePublicationViewModel : ViewModel() {
         _uiState.update { it.copy(isLoading = true, generalError = null) }
 
         viewModelScope.launch {
-            val result = PublicationsRepository.createPublication(
-                communityId = state.communityId,
-                authorId = CURRENT_USER_ID,
-                text = state.text,
-                imageUrls = state.imageUrls,
-                catalogObjectIds = state.attachedCatalogObjects.map { it.id },
-                collectionIds = state.attachedCollections.map { it.id },
-                isAnonymous = state.isAnonymous
+            val result = publications.createPublication(
+                PublicationDraft(
+                    communityId = state.communityId,
+                    authorId = userId,
+                    mode = if (state.isSuggestion) PublicationMode.Proposal else PublicationMode.Direct,
+                    text = state.text,
+                    imageUrls = state.imageUrls,
+                    catalogObjectIds = state.attachedCatalogObjects.map { it.id },
+                    collectionIds = state.attachedCollections.map { it.id },
+                    isAnonymous = state.isAnonymous
+                )
             )
 
             result.onSuccess {

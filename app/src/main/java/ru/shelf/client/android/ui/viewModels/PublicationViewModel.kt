@@ -8,15 +8,16 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import ru.shelf.client.android.data.CURRENT_USER_ID
 import ru.shelf.client.android.data.CatalogObject
 import ru.shelf.client.android.data.Collection
 import ru.shelf.client.android.data.CollectionsRepository
 import ru.shelf.client.android.data.CommunitiesRepository
+import ru.shelf.client.android.data.PublicationDataSource
 import ru.shelf.client.android.data.PublicationItem
 import ru.shelf.client.android.data.PublicationReaction
 import ru.shelf.client.android.data.PublicationsRepository
 import ru.shelf.client.android.data.UsersRepository
+import ru.shelf.client.android.data.isOwnedBy
 import ru.shelf.client.android.data.mockCatalogObjects
 
 sealed interface AttachedCatalogObjectUi {
@@ -50,7 +51,8 @@ data class PublicationCardUiState(
 
 fun buildPublicationCardUiState(
     publication: PublicationItem?,
-    currentUserId: String?
+    currentUserId: String?,
+    reaction: PublicationReaction = PublicationReaction.NONE
 ): PublicationCardUiState {
     if (publication == null) {
         return PublicationCardUiState(
@@ -62,11 +64,7 @@ fun buildPublicationCardUiState(
     val community = CommunitiesRepository.getById(publication.communityId)
     val author = UsersRepository.getById(publication.authorId)
     val isAuthor = !currentUserId.isNullOrBlank() && publication.authorId == currentUserId
-    val isCommunityOwner = !currentUserId.isNullOrBlank() && (
-        community?.ownerId == currentUserId ||
-            (community?.isOwner == true && currentUserId == CURRENT_USER_ID)
-        )
-    val reaction = PublicationsRepository.getUserReaction(publication.id, currentUserId)
+    val isCommunityOwner = community?.isOwnedBy(currentUserId) == true
 
     val objects = publication.catalogObjectIds
         .take(PublicationItem.MAX_CATALOG_OBJECTS)
@@ -106,21 +104,21 @@ fun buildPublicationCardUiState(
     )
 }
 
-class PublicationViewModel : ViewModel() {
+class PublicationViewModel(
+    private val publications: PublicationDataSource = PublicationsRepository
+) : ViewModel() {
     private val _uiState = MutableStateFlow(PublicationCardUiState(isLoading = true))
     val uiState: StateFlow<PublicationCardUiState> = _uiState.asStateFlow()
 
     private var targetPublicationId: String? = null
-    private var targetCurrentUserId: String? = CURRENT_USER_ID
-    private var fallbackItem: PublicationItem? = null
+    private var targetCurrentUserId: String? = null
 
     init {
         viewModelScope.launch {
             combine(
-                PublicationsRepository.publications,
-                PublicationsRepository.userReactions,
+                publications.snapshots,
                 CommunitiesRepository.communities
-            ) { _, _, _ -> }.collect {
+            ) { _, _ -> }.collect {
                 refreshState()
             }
         }
@@ -128,15 +126,11 @@ class PublicationViewModel : ViewModel() {
 
     fun load(
         publicationId: String,
-        currentUserId: String? = CURRENT_USER_ID,
-        fallbackPublication: PublicationItem? = null
+        currentUserId: String?
     ) {
-        val changed = targetPublicationId != publicationId ||
-            targetCurrentUserId != currentUserId ||
-            fallbackItem != fallbackPublication
+        val changed = targetPublicationId != publicationId || targetCurrentUserId != currentUserId
         targetPublicationId = publicationId
         targetCurrentUserId = currentUserId
-        fallbackItem = fallbackPublication
         if (changed || _uiState.value.publication == null) {
             refreshState()
         }
@@ -144,8 +138,9 @@ class PublicationViewModel : ViewModel() {
 
     private fun refreshState() {
         val id = targetPublicationId ?: return
-        val pub = PublicationsRepository.getById(id) ?: fallbackItem
-        val next = buildPublicationCardUiState(pub, targetCurrentUserId)
+        val snapshot = publications.snapshots.value
+        val pub = snapshot.publications.find { it.id == id }
+        val next = buildPublicationCardUiState(pub, targetCurrentUserId, snapshot.reactionFor(id, targetCurrentUserId))
         _uiState.update { prev ->
             next.copy(
                 actionFeedbackMessage = prev.actionFeedbackMessage,
@@ -156,13 +151,13 @@ class PublicationViewModel : ViewModel() {
         }
     }
 
-    fun toggleLike() = saveReaction(PublicationsRepository::toggleLike)
+    fun toggleLike() = saveReaction(PublicationReaction.LIKE)
 
-    fun toggleDislike() = saveReaction(PublicationsRepository::toggleDislike)
+    fun toggleDislike() = saveReaction(PublicationReaction.DISLIKE)
 
-    private fun saveReaction(toggle: (String, String?) -> Result<PublicationReaction>) {
+    private fun saveReaction(reaction: PublicationReaction) {
         val id = targetPublicationId ?: return
-        val result = toggle(id, targetCurrentUserId)
+        val result = publications.toggleReaction(id, targetCurrentUserId, reaction)
         val requiresSignIn = targetCurrentUserId.isNullOrBlank()
         _uiState.update {
             it.copy(
@@ -175,7 +170,7 @@ class PublicationViewModel : ViewModel() {
 
     fun withdrawPublication() {
         val id = targetPublicationId ?: return
-        val result = PublicationsRepository.withdrawPublication(id, targetCurrentUserId)
+        val result = publications.withdrawPublication(id, targetCurrentUserId)
         result.onSuccess {
             _uiState.update {
                 it.copy(
@@ -204,7 +199,7 @@ class PublicationViewModel : ViewModel() {
 
     fun deletePublication() {
         val id = targetPublicationId ?: return
-        val result = PublicationsRepository.deletePublication(id, targetCurrentUserId)
+        val result = publications.deletePublication(id, targetCurrentUserId)
         result.onSuccess {
             _uiState.update {
                 it.copy(
