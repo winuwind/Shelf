@@ -712,12 +712,6 @@ fun CommunityDetailContent(
                                                     verticalAlignment = Alignment.CenterVertically,
                                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                                 ) {
-                                                    Icon(
-                                                        painter = painterResource(id = R.drawable.community_create_publication),
-                                                        contentDescription = null,
-                                                        tint = Color(0xFF352A26),
-                                                        modifier = Modifier.size(16.dp)
-                                                    )
                                                     Text(
                                                         text = "Предложить публикацию",
                                                         color = Color(0xFF352A26),
