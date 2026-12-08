@@ -27,8 +27,8 @@ data class BottomNavItem(
 
 val bottomNavItems = listOf(
     BottomNavItem(
-        title = "Каталог",
-        route = Routes.Catalog.route,
+        title = "Лента",
+        route = Routes.Feed.route,
         normalIconRes = R.drawable.feed_main_panel,
         activeIconRes = R.drawable.highlighted_feed_main_panel,
         requiresAuth = false

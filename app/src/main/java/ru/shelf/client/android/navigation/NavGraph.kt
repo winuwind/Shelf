@@ -47,14 +47,13 @@ import ru.shelf.client.android.ui.screens.objects.CategorySelectionScreen
 import ru.shelf.client.android.ui.screens.profile.ProfileScreen
 import ru.shelf.client.android.data.User
 import ru.shelf.client.android.data.mockUserAdmin
-import ru.shelf.client.android.data.CollectionsRepository
-import ru.shelf.client.android.data.UsersRepository
 import ru.shelf.client.android.ui.screens.communities.CommunityDetailScreen
 import ru.shelf.client.android.ui.screens.communities.CommunityManagementScreen
 import ru.shelf.client.android.ui.screens.communities.CreateCommunityScreen
 import ru.shelf.client.android.ui.screens.communities.CreatePublicationScreen
 import ru.shelf.client.android.ui.screens.communities.DetailPublicationScreen
 import ru.shelf.client.android.ui.screens.communities.SuggestPublicationScreen
+import ru.shelf.client.android.ui.screens.communities.FeedScreen
 import ru.shelf.client.android.ui.screens.collections.CollectionScreen
 import ru.shelf.client.android.ui.screens.admin.AdminAccessDeniedScreen
 import ru.shelf.client.android.ui.screens.admin.AdminApplicationDetailScreen
@@ -67,8 +66,6 @@ import ru.shelf.client.android.ui.screens.registration.EmailVerifySuccessScreen
 import ru.shelf.client.android.ui.screens.registration.RegistrationScreen
 import ru.shelf.client.android.ui.screens.search.SearchScreen
 import ru.shelf.client.android.ui.screens.users.FriendsScreen
-import androidx.compose.runtime.DisposableEffect
-import androidx.navigation.NavHostController
 import ru.shelf.client.android.ui.screens.account.AccountSettingsScreen
 import ru.shelf.client.android.ui.screens.account.ChangeEmailScreen
 import ru.shelf.client.android.ui.screens.account.SecuritySettingsScreen
@@ -93,7 +90,8 @@ fun AppNavGraph(
     var activeProfileUserId by remember { mutableStateOf<String>(CURRENT_USER_ID) }
 
     var pendingTargetRoute by remember { mutableStateOf<String?>(null) }
-    var lastSelectedTabRoute by remember { mutableStateOf(Routes.Catalog.route) }
+    var lastSelectedTabRoute by remember { mutableStateOf(Routes.Feed.route) }
+   // var lastSelectedTabRoute by remember { mutableStateOf(Routes.Catalog.route) }
 
     var collectionBannerMessage by remember {
         mutableStateOf<String?>(null)
@@ -104,7 +102,8 @@ fun AppNavGraph(
     }
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
-    val currentRoute = navBackStackEntry?.destination?.route ?: Routes.Catalog.route
+    val currentRoute = navBackStackEntry?.destination?.route ?: Routes.Feed.route
+   // val currentRoute = navBackStackEntry?.destination?.route ?: Routes.Catalog.route
 
     val authRoutes = remember {
         setOf(
@@ -121,11 +120,11 @@ fun AppNavGraph(
         )
     }
 
-    LaunchedEffect(currentRoute, navBackStackEntry) {
-        if (currentRoute == Routes.Catalog.route && navController.previousBackStackEntry == null) {
-            lastSelectedTabRoute = Routes.Catalog.route
-        }
-    }
+//    LaunchedEffect(currentRoute, navBackStackEntry) {
+//        if (currentRoute == Routes.Catalog.route && navController.previousBackStackEntry == null) {
+//            lastSelectedTabRoute = Routes.Catalog.route
+//        }
+//    }
 
     val navBarRoute = if (currentRoute in authRoutes) currentRoute else lastSelectedTabRoute
 
@@ -173,8 +172,62 @@ fun AppNavGraph(
         ) {
             NavHost(
                 navController = navController,
-                startDestination = Routes.Catalog.route
+                startDestination = Routes.Feed.route
             ) {
+                composable(Routes.Feed.route) {
+                    FeedScreen(
+                        currentUserId = if (isAuthorized) {
+                            currentUser?.id ?: CURRENT_USER_ID
+                        } else {
+                            null
+                        },
+
+                        onCatalogClick = {
+                            lastSelectedTabRoute = Routes.Feed.route
+                            navController.navigate(Routes.Catalog.route)
+                        },
+
+                        onSignInClick = {
+                            pendingTargetRoute = Routes.Feed.route
+                            navController.navigate(Routes.SignIn.route)
+                        },
+
+                        onSignUpClick = {
+                            pendingTargetRoute = Routes.Feed.route
+                            navController.navigate(Routes.Registration.route)
+                        },
+
+                        onCommunityClick = { communityId ->
+                            navController.navigate(
+                                Routes.CommunityDetail.createRoute(communityId)
+                            )
+                        },
+
+                        onAuthorClick = { authorId ->
+                            activeProfileUserId = authorId
+                            navController.navigate(Routes.Profile.route)
+                        },
+
+                        onPublicationClick = { publicationId ->
+                            navController.navigate(
+                                Routes.DetailPublication.createRoute(publicationId)
+                            )
+                        },
+
+                        onObjectClick = { objectId ->
+                            navController.navigate(
+                                Routes.ObjectDetail.createRoute(objectId)
+                            )
+                        },
+
+                        onCollectionClick = { collectionId ->
+                            navController.navigate(
+                                Routes.CollectionDetail.createRoute(collectionId)
+                            )
+                        }
+                    )
+                }
+
                 composable(Routes.Catalog.route) {
                     ru.shelf.client.android.ui.screens.objects.CatalogScreen(
                         previousScreenName = "Лента",

@@ -1,6 +1,7 @@
 package ru.shelf.client.android.navigation
 
 sealed class Routes(val route: String) {
+    object Feed : Routes("feed")
     object Catalog : Routes("catalog")
     object Search : Routes("search")
     object Messages : Routes("messages")
