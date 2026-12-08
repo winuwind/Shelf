@@ -34,6 +34,8 @@ import ru.shelf.client.android.data.CommunitiesRepository
 import ru.shelf.client.android.data.PublicationStatus
 import ru.shelf.client.android.data.PublicationsRepository
 import ru.shelf.client.android.ui.components.AnonymousPublicationCommentConfirmationDialog
+import ru.shelf.client.android.ui.components.BannerType
+import ru.shelf.client.android.ui.components.FloatingNotificationBannerHost
 import ru.shelf.client.android.ui.components.PublicationCard
 import ru.shelf.client.android.ui.theme.ShelfTheme
 import ru.shelf.client.android.ui.viewModels.DetailPublicationState
@@ -98,14 +100,14 @@ fun DetailPublicationScreen(
     val commentsRequester = remember { BringIntoViewRequester() }
     val coroutineScope = rememberCoroutineScope()
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color(0xFFFFF9F5))
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
+    Box(Modifier.fillMaxSize().background(Color(0xFFFFF9F5))) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
         Row(
             modifier = Modifier.fillMaxWidth().clickable(onClick = onBackClick),
             verticalAlignment = Alignment.CenterVertically,
@@ -213,6 +215,14 @@ fun DetailPublicationScreen(
                 onRetry = { detailViewModel?.load(publicationId, currentUserId) }
             )
         }
+        }
+        FloatingNotificationBannerHost(
+            modifier = Modifier.align(Alignment.TopCenter),
+            message = commentState.bannerMessage,
+            typeError = BannerType.Success,
+            bannerKey = commentState.bannerKey,
+            onDismiss = commentsViewModel::clearBanner
+        )
     }
 }
 

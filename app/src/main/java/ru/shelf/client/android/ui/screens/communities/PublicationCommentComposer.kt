@@ -18,8 +18,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ru.shelf.client.android.data.CommentSubmissionResult
 import ru.shelf.client.android.data.PublicationComment
-import ru.shelf.client.android.ui.components.BannerType
-import ru.shelf.client.android.ui.components.NotificationBanner
 
 internal enum class CommentComposerMode { New, Reply, Edit }
 

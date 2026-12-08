@@ -28,7 +28,9 @@ data class PublicationCommentsUiState(
     val visibleReplyCounts: Map<String, Int> = emptyMap(),
     val lastSubmittedCommentId: String? = null,
     val failedReactionCommentId: String? = null,
-    val submissionFeedback: CommentSubmissionResult? = null
+    val submissionFeedback: CommentSubmissionResult? = null,
+    val bannerMessage: String? = null,
+    val bannerKey: Int = 0
 ) {
     val draftError: CommentSubmissionResult?
         get() = PublicationComment.validateText(draft)
@@ -125,18 +127,26 @@ class PublicationCommentsViewModel(
                 parent == null && result == CommentSubmissionResult.Sent -> state.copy(
                     draft = "",
                     lastSubmittedCommentId = comment.id,
-                    submissionFeedback = result
+                    submissionFeedback = result,
+                    bannerMessage = "Комментарий отправлен",
+                    bannerKey = state.bannerKey + 1
                 )
                 parent == null -> state.copy(submissionFeedback = result)
                 result == CommentSubmissionResult.Sent -> state.copy(
                     replyTo = null,
                     replyDraft = "",
                     replyFeedback = null,
-                    lastSubmittedCommentId = comment.id
+                    lastSubmittedCommentId = comment.id,
+                    bannerMessage = "Комментарий отправлен",
+                    bannerKey = state.bannerKey + 1
                 )
                 else -> state.copy(replyFeedback = result)
             }
         }
+    }
+
+    fun clearBanner() {
+        _uiState.update { it.copy(bannerMessage = null) }
     }
 
     fun react(publicationId: String, commentId: String, userId: String, reaction: PublicationReaction) {
@@ -146,6 +156,9 @@ class PublicationCommentsViewModel(
 
     fun delete(publicationId: String, commentId: String, userId: String) {
         publications.deleteComment(publicationId, commentId, userId)
+        _uiState.update {
+            it.copy(bannerMessage = "Комментарий удалён", bannerKey = it.bannerKey + 1)
+        }
         if (_uiState.value.replyTo?.id == commentId) replyTo(null)
         if (_uiState.value.edit?.original?.id == commentId) editComment(null)
     }
