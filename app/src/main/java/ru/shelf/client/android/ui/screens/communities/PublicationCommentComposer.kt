@@ -56,6 +56,8 @@ internal fun CommentComposer(
                 modifier = Modifier.weight(1f).focusRequester(focusRequester),
                 placeholder = { Text(if (mode == CommentComposerMode.Reply) "Написать ответ" else "Написать комментарий") },
                 shape = RoundedCornerShape(24.dp),
+                textStyle = LocalTextStyle.current.copy(color = commentTextColor),
+                colors = OutlinedTextFieldDefaults.colors(cursorColor = commentTextColor),
                 isError = draftError != null,
                 maxLines = 5
             )
@@ -96,15 +98,6 @@ internal fun CommentComposer(
             color = Color(0xFF84736B),
             fontSize = 11.sp
         )
-        if (feedback == CommentSubmissionResult.Sent) {
-            Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-                NotificationBanner(
-                    message = "Комментарий отправлен",
-                    typeError = BannerType.Success,
-                    showLeadingIcon = false
-                )
-            }
-        }
     }
 }
 
