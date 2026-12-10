@@ -35,11 +35,9 @@ import ru.shelf.client.android.data.mockCategory
 import ru.shelf.client.android.data.mockUserAnna
 import ru.shelf.client.android.data.mockUserMe
 import ru.shelf.client.android.ui.components.BannerType
-import ru.shelf.client.android.ui.components.NotificationBanner
+import ru.shelf.client.android.ui.components.FloatingNotificationBannerHost
 import ru.shelf.client.android.ui.theme.ShelfTheme
 import ru.shelf.client.android.ui.viewModels.CollectionViewModel
-import kotlinx.coroutines.delay
-
 enum class CollectionErrorType(val message: String) {
     NOT_FOUND("Коллекция не найдена"),
     LOAD_FAILED("Не удалось загрузить коллекцию. Попробуйте позже")
@@ -50,7 +48,6 @@ fun CollectionScreen(
     currentUserId: String = CURRENT_USER_ID,
     viewModel: CollectionViewModel = viewModel(),
     bannerMessage: String? = null,
-    onBannerDismissed: () -> Unit = {},
     onBackClick: () -> Unit = {},
     onOpenProfileClick: (ownerId: String) -> Unit = {},
     onObjectClick: (CatalogObject) -> Unit = {},
@@ -63,18 +60,6 @@ fun CollectionScreen(
         viewModel.loadCollection(collectionId, currentUserId)
     }
 
-    var visibleBannerMessage by remember(bannerMessage) {
-        mutableStateOf(bannerMessage)
-    }
-
-    LaunchedEffect(visibleBannerMessage) {
-        if (visibleBannerMessage != null) {
-            delay(3000)
-            visibleBannerMessage = null
-            onBannerDismissed()
-        }
-    }
-
     val uiState by viewModel.uiState.collectAsState()
     val collection = uiState.collection
 
@@ -83,7 +68,7 @@ fun CollectionScreen(
         ownerName = uiState.ownerName,
         query = uiState.query,
         isOwner = uiState.isOwner,
-        bannerMessage = visibleBannerMessage,
+        bannerMessage = bannerMessage,
         errorType = uiState.errorType,
         isDeleteDialogVisible = uiState.isDeleteDialogVisible,
         isDeleteFailed = uiState.isDeleteFailed,
@@ -127,74 +112,89 @@ fun CollectionContent(
     onDeleteDismiss: () -> Unit = {},
     onRetryClick: () -> Unit = {}
 ) {
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xFFFFF9F5))
     ) {
-        CollectionBackRow(
-            label = "Коллекции",
-            onClick = onBackClick,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)
-        )
-
-        if (isOwner && bannerMessage != null && errorType == null) {
-            NotificationBanner(message = bannerMessage, typeError = BannerType.Success)
-        }
-
-        if (errorType != null) {
-            CollectionErrorState(
-                title = collection?.name.orEmpty(),
-                errorType = errorType,
-                onBackClick = onBackClick,
-                onRetryClick = onRetryClick
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color(0xFFFFF9F5))
+        ) {
+            CollectionBackRow(
+                label = "Коллекции",
+                onClick = onBackClick,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)
             )
-        } else if (collection != null) {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    horizontal = 20.dp,
-                    vertical = 8.dp
-                )
-            ) {
-                item {
-                    CollectionHeader(
-                        name = collection.name,
-                        description = collection.description,
-                        ownerName = ownerName,
-                        objectsCount = collection.objects.size,
-                        visibility = if (isOwner) collection.visibility else null,
-                        onOpenProfileClick = if (isOwner) null else onOpenProfileClick
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
-                    CollectionSearchField(
-                        query = query,
-                        onQueryChange = onQueryChange
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                }
 
-                collectionObjectsContent(
-                    objects = collection.objects,
-                    query = query,
-                    onObjectClick = onObjectClick
+            if (errorType != null) {
+                CollectionErrorState(
+                    title = collection?.name.orEmpty(),
+                    errorType = errorType,
+                    onBackClick = onBackClick,
+                    onRetryClick = onRetryClick
                 )
-
-                if (isOwner) {
+            } else if (collection != null) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        horizontal = 20.dp,
+                        vertical = 8.dp
+                    )
+                ) {
                     item {
-                        Spacer(modifier = Modifier.height(4.dp))
-                        AddObjectButton(onClick = onAddObjectClick)
-                        Spacer(modifier = Modifier.height(16.dp))
-                        CollectionActionsCard(
-                            onEditClick = onEditClick,
-                            onAccessSettingsClick = onAccessSettingsClick,
-                            onDeleteClick = onDeleteClick
+                        CollectionHeader(
+                            name = collection.name,
+                            description = collection.description,
+                            ownerName = ownerName,
+                            objectsCount = collection.objects.size,
+                            visibility = if (isOwner) collection.visibility else null,
+                            onOpenProfileClick = if (isOwner) null else onOpenProfileClick
                         )
-                        Spacer(modifier = Modifier.height(24.dp))
+
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        CollectionSearchField(
+                            query = query,
+                            onQueryChange = onQueryChange
+                        )
+
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
+
+                    collectionObjectsContent(
+                        objects = collection.objects,
+                        query = query,
+                        onObjectClick = onObjectClick
+                    )
+
+                    if (isOwner) {
+                        item {
+                            Spacer(modifier = Modifier.height(4.dp))
+
+                            AddObjectButton(onClick = onAddObjectClick)
+
+                            Spacer(modifier = Modifier.height(16.dp))
+
+                            CollectionActionsCard(
+                                onEditClick = onEditClick,
+                                onAccessSettingsClick = onAccessSettingsClick,
+                                onDeleteClick = onDeleteClick
+                            )
+
+                            Spacer(modifier = Modifier.height(24.dp))
+                        }
                     }
                 }
             }
         }
+
+        FloatingNotificationBannerHost(
+            modifier = Modifier.align(Alignment.TopCenter),
+            message = if (isOwner && errorType == null) bannerMessage else null,
+            typeError = BannerType.Success
+        )
     }
 
     if (isOwner && isDeleteDialogVisible && collection != null) {

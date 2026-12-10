@@ -707,9 +707,6 @@ fun AppNavGraph(
                             collectionId = collectionId,
                             currentUserId = currentUser?.id ?: CURRENT_USER_ID,
                             bannerMessage = collectionBannerMessage,
-                            onBannerDismissed = {
-                                collectionBannerMessage = null
-                            },
                             onBackClick = {
                                 navController.popBackStack()
                             },
@@ -813,9 +810,6 @@ fun AppNavGraph(
                         CollectionsScreen(
                             userId = activeProfileUserId,
                             bannerMessage = collectionsBannerMessage,
-                            onBannerDismissed = {
-                                collectionsBannerMessage = null
-                            },
                             onBackClick = {
                                 navController.popBackStack()
                             },

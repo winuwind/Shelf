@@ -1,3 +1,4 @@
+
 package ru.shelf.client.android.ui.screens.collections
 
 import androidx.compose.foundation.BorderStroke
@@ -32,10 +33,9 @@ import ru.shelf.client.android.data.User
 import ru.shelf.client.android.data.mockUserAnna
 import ru.shelf.client.android.data.mockUserMe
 import ru.shelf.client.android.ui.components.BannerType
-import ru.shelf.client.android.ui.components.NotificationBanner
+import ru.shelf.client.android.ui.components.FloatingNotificationBannerHost
 import ru.shelf.client.android.ui.theme.ShelfTheme
 import ru.shelf.client.android.ui.viewModels.CollectionsViewModel
-import kotlinx.coroutines.delay
 
 enum class CollectionsErrorType(val message: String) {
     LOAD_COLLECTIONS_FAILED("Не удалось загрузить коллекции. Попробуйте позже"),
@@ -49,7 +49,6 @@ fun CollectionsScreen(
     user: User? = null,
     bannerMessage: String? = null,
     viewModel: CollectionsViewModel = viewModel(),
-    onBannerDismissed: () -> Unit = {},
     onBackClick: () -> Unit = {},
     onCreateCollectionClick: () -> Unit = {},
     onCollectionClick: (Collection) -> Unit = {}
@@ -82,19 +81,10 @@ fun CollectionsScreen(
 
     val currentBannerMessage = bannerMessage ?: uiState.bannerNotification
 
-    var visibleBannerMessage by remember {
-        mutableStateOf<String?>(null)
-    }
-
-    LaunchedEffect(currentBannerMessage) {
-        visibleBannerMessage = currentBannerMessage
-
-        if (currentBannerMessage != null) {
-            delay(3000)
-            visibleBannerMessage = null
-            viewModel.dismissBanner()
-            onBannerDismissed()
-        }
+    // Храним сообщение, которое сейчас передаём хосту.
+    // Сам таймер и анимацию выполняет FloatingNotificationBannerHost.
+    var visibleBannerMessage by remember(currentBannerMessage) {
+        mutableStateOf(currentBannerMessage)
     }
 
     CollectionsScreen(
@@ -105,7 +95,14 @@ fun CollectionsScreen(
         onBackClick = onBackClick,
         onCreateCollectionClick = onCreateCollectionClick,
         onCollectionClick = onCollectionClick,
-        onRetryErrorClick = viewModel::retryError
+        onRetryErrorClick = viewModel::retryError,
+        onBannerDismiss = {
+            visibleBannerMessage = null
+
+            if (uiState.bannerNotification != null) {
+                viewModel.dismissBanner()
+            }
+        }
     )
 }
 
@@ -118,98 +115,110 @@ fun CollectionsScreen(
     onBackClick: () -> Unit = {},
     onCreateCollectionClick: () -> Unit = {},
     onCollectionClick: (Collection) -> Unit = {},
-    onRetryErrorClick: () -> Unit = {}
+    onRetryErrorClick: () -> Unit = {},
+    onBannerDismiss: () -> Unit = {}
 ) {
     val isMe = user.id == currentUserId || user.isCurrentUser
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xFFFFF9F5))
     ) {
-        CollectionsTopBar(
-            title = "Коллекции",
-            count = user.collectionsCount,
-            onBackClick = onBackClick
-        )
-
-        if (bannerMessage != null && errorState == null) {
-            NotificationBanner(
-                message = bannerMessage,
-                typeError = BannerType.Success
+        Column(
+            modifier = Modifier.fillMaxSize()
+        ) {
+            CollectionsTopBar(
+                title = "Коллекции",
+                count = user.collectionsCount,
+                onBackClick = onBackClick
             )
-        }
 
-        if (errorState != null) {
-            CollectionsErrorCard(
-                errorMessage = errorState.message,
-                onRetryClick = onRetryErrorClick
-            )
-        }
-
-        if (isMe) {
-            Text(
-                text = "Ваши коллекции",
-                fontSize = 13.sp,
-                color = Color(0xFF84736B),
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
-            )
-        }
-
-        when {
-            !isMe && user.isCollectionsPrivate -> {
-                EmptyCollectionsView(
-                    title = "Нет доступных коллекций",
-                    showCreateButton = false
+            if (errorState != null) {
+                CollectionsErrorCard(
+                    errorMessage = errorState.message,
+                    onRetryClick = onRetryErrorClick
                 )
             }
-            user.collectionsPreview.isEmpty() -> {
-                EmptyCollectionsView(
-                    title = if (isMe) "У вас пока нет коллекций" else "Нет доступных коллекций",
-                    showCreateButton = isMe,
-                    onCreateClick = onCreateCollectionClick
+
+            if (isMe) {
+                Text(
+                    text = "Ваши коллекции",
+                    fontSize = 13.sp,
+                    color = Color(0xFF84736B),
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
                 )
             }
-            else -> {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)
-                ) {
-                    items(user.collectionsPreview) { collection ->
-                        CollectionRowItem(
-                            collection = collection,
-                            isMe = isMe,
-                            onClick = { onCollectionClick(collection) }
+
+            when {
+                !isMe && user.isCollectionsPrivate -> {
+                    EmptyCollectionsView(
+                        title = "Нет доступных коллекций",
+                        showCreateButton = false
+                    )
+                }
+
+                user.collectionsPreview.isEmpty() -> {
+                    EmptyCollectionsView(
+                        title = if (isMe) {
+                            "У вас пока нет коллекций"
+                        } else {
+                            "Нет доступных коллекций"
+                        },
+                        showCreateButton = isMe,
+                        onCreateClick = onCreateCollectionClick
+                    )
+                }
+
+                else -> {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            horizontal = 20.dp,
+                            vertical = 8.dp
                         )
-                    }
+                    ) {
+                        items(user.collectionsPreview) { collection ->
+                            CollectionRowItem(
+                                collection = collection,
+                                isMe = isMe,
+                                onClick = { onCollectionClick(collection) }
+                            )
+                        }
 
-                    if (isMe) {
-                        item {
-                            Spacer(modifier = Modifier.height(16.dp))
-                            Box(
-                                modifier = Modifier.fillMaxWidth(),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Button(
-                                    onClick = onCreateCollectionClick,
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFE8DA)),
-                                    shape = RoundedCornerShape(20.dp),
-                                    elevation = ButtonDefaults.buttonElevation(0.dp),
-                                    modifier = Modifier.height(44.dp)
+                        if (isMe) {
+                            item {
+                                Spacer(modifier = Modifier.height(16.dp))
+
+                                Box(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(
-                                        painter = painterResource(id = R.drawable.plus),
-                                        contentDescription = null,
-                                        tint = Color(0xFFD4623A),
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = "Создать коллекцию",
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = Color(0xFFD4623A)
-                                    )
+                                    Button(
+                                        onClick = onCreateCollectionClick,
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = Color(0xFFFFE8DA)
+                                        ),
+                                        shape = RoundedCornerShape(20.dp),
+                                        elevation = ButtonDefaults.buttonElevation(0.dp),
+                                        modifier = Modifier.height(44.dp)
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(id = R.drawable.plus),
+                                            contentDescription = null,
+                                            tint = Color(0xFFD4623A),
+                                            modifier = Modifier.size(16.dp)
+                                        )
+
+                                        Spacer(modifier = Modifier.width(8.dp))
+
+                                        Text(
+                                            text = "Создать коллекцию",
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = Color(0xFFD4623A)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -217,6 +226,14 @@ fun CollectionsScreen(
                 }
             }
         }
+
+        // Баннер рисуется поверх Column и не занимает место в разметке.
+        FloatingNotificationBannerHost(
+            modifier = Modifier.align(Alignment.TopCenter),
+            message = if (errorState == null) bannerMessage else null,
+            typeError = BannerType.Success,
+            onDismiss = onBannerDismiss
+        )
     }
 }
 
@@ -249,6 +266,7 @@ fun CollectionsTopBar(
                     tint = Color.Unspecified
                 )
             }
+
             Text(
                 text = title,
                 fontSize = 18.sp,
@@ -290,13 +308,16 @@ fun CollectionsErrorCard(
                 color = Color(0xFFA54E32),
                 lineHeight = 22.sp
             )
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End
             ) {
                 Button(
                     onClick = onRetryClick,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFE8DA)),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFFFE8DA)
+                    ),
                     shape = RoundedCornerShape(12.dp),
                     elevation = ButtonDefaults.buttonElevation(0.dp),
                     modifier = Modifier.height(36.dp)
@@ -349,6 +370,7 @@ fun CollectionRowItem(
                         CollectionVisibility.PRIVATE -> "Только я"
                         CollectionVisibility.FRIENDS_ONLY -> "Только друзья"
                     }
+
                     Text(
                         text = visibilityText,
                         fontSize = 10.sp,
@@ -373,6 +395,7 @@ fun CollectionRowItem(
             modifier = Modifier.size(18.dp)
         )
     }
+
     HorizontalDivider(color = Color(0xFFEEDFD6), thickness = 1.dp)
 }
 
@@ -399,9 +422,12 @@ fun EmptyCollectionsView(
 
         if (showCreateButton) {
             Spacer(modifier = Modifier.height(24.dp))
+
             Button(
                 onClick = onCreateClick,
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFE8DA)),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFFFFE8DA)
+                ),
                 shape = RoundedCornerShape(20.dp),
                 elevation = ButtonDefaults.buttonElevation(0.dp),
                 modifier = Modifier.height(44.dp)
@@ -412,7 +438,9 @@ fun EmptyCollectionsView(
                     tint = Color(0xFFD4623A),
                     modifier = Modifier.size(16.dp)
                 )
+
                 Spacer(modifier = Modifier.width(8.dp))
+
                 Text(
                     text = "Создать коллекцию",
                     fontSize = 14.sp,
@@ -436,7 +464,12 @@ fun Preview_Collections_MyList() {
 @Composable
 fun Preview_Collections_EmptyMe() {
     ShelfTheme {
-        CollectionsScreen(user = mockUserMe.copy(collectionsPreview = emptyList(), collectionsCount = 0))
+        CollectionsScreen(
+            user = mockUserMe.copy(
+                collectionsPreview = emptyList(),
+                collectionsCount = 0
+            )
+        )
     }
 }
 
@@ -444,7 +477,9 @@ fun Preview_Collections_EmptyMe() {
 @Composable
 fun Preview_Collections_OtherUser() {
     ShelfTheme {
-        CollectionsScreen(user = mockUserAnna.copy(isCollectionsPrivate = false))
+        CollectionsScreen(
+            user = mockUserAnna.copy(isCollectionsPrivate = false)
+        )
     }
 }
 
@@ -452,7 +487,13 @@ fun Preview_Collections_OtherUser() {
 @Composable
 fun Preview_Collections_EmptyOtherUser() {
     ShelfTheme {
-        CollectionsScreen(user = mockUserAnna.copy(isCollectionsPrivate = false, collectionsPreview = emptyList(), collectionsCount = 0))
+        CollectionsScreen(
+            user = mockUserAnna.copy(
+                isCollectionsPrivate = false,
+                collectionsPreview = emptyList(),
+                collectionsCount = 0
+            )
+        )
     }
 }
 

@@ -75,27 +75,6 @@ class CollectionsViewModel : ViewModel() {
         }
     }
 
-    fun deleteCollection(collection: Collection) {
-        val isDeleted = CollectionsRepository.deleteCollection(collection.id)
-
-        if (isDeleted) {
-            refreshCollections()
-
-            _uiState.update {
-                it.copy(
-                    bannerNotification = "Коллекция «${collection.name}» удалена",
-                    errorState = null
-                )
-            }
-        } else {
-            _uiState.update {
-                it.copy(
-                    errorState = CollectionsErrorType.DELETE_COLLECTION_FAILED
-                )
-            }
-        }
-    }
-
     fun dismissBanner() {
         _uiState.update {
             it.copy(bannerNotification = null)
