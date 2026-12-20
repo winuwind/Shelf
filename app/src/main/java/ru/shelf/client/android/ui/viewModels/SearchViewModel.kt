@@ -13,6 +13,7 @@ import ru.shelf.client.android.data.Friend
 import ru.shelf.client.android.data.User
 import ru.shelf.client.android.data.mockUserAnna
 import ru.shelf.client.android.data.mockUserMaksimOutgoing
+import ru.shelf.client.android.network.NetworkClient
 
 val mockSearchUsers = listOf(
     mockUserAnna,
@@ -98,17 +99,46 @@ class SearchViewModel : ViewModel() {
             return
         }
 
-        val filteredUsers = mockSearchUsers.filter {
-            it.name.contains(query, ignoreCase = true) || it.bio.contains(query, ignoreCase = true)
-        }
+        viewModelScope.launch {
+            val filteredCommunities = CommunitiesRepository.getSearchCommunities(query)
 
-        val filteredCommunities = CommunitiesRepository.getSearchCommunities(query)
+            try {
+                val response = NetworkClient.userServiceApi.searchUsers(query = query, limit = 20)
+                if (response.isSuccessful && response.body() != null) {
+                    val remoteUsers = response.body()!!.items.map { card ->
+                        User(
+                            id = card.id,
+                            name = card.username,
+                            avatarUrl = card.avatarUrl,
+                            bio = "Пользователь «Полка»"
+                        )
+                    }
+                    _uiState.update {
+                        it.copy(
+                            usersResult = remoteUsers.ifEmpty {
+                                mockSearchUsers.filter { user ->
+                                    user.name.contains(query, ignoreCase = true) || user.bio.contains(query, ignoreCase = true)
+                                }
+                            },
+                            communitiesResult = filteredCommunities
+                        )
+                    }
+                    return@launch
+                }
+            } catch (e: Exception) {
+                // Fallback to local filtering
+            }
 
-        _uiState.update {
-            it.copy(
-                usersResult = filteredUsers,
-                communitiesResult = filteredCommunities
-            )
+            val filteredUsers = mockSearchUsers.filter {
+                it.name.contains(query, ignoreCase = true) || it.bio.contains(query, ignoreCase = true)
+            }
+
+            _uiState.update {
+                it.copy(
+                    usersResult = filteredUsers,
+                    communitiesResult = filteredCommunities
+                )
+            }
         }
     }
 }

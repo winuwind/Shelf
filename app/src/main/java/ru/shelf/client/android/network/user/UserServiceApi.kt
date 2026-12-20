@@ -20,23 +20,6 @@ data class LoginRequestDto(
     @SerializedName("password") val password: String
 )
 
-data class LoginResponseDto(
-    @SerializedName("access_token") val accessToken: String,
-    @SerializedName("refresh_token") val refreshToken: String,
-    @SerializedName("expires_in") val expiresIn: Long,
-    @SerializedName("user") val user: OwnProfileDto
-)
-
-data class RefreshRequestDto(
-    @SerializedName("refresh_token") val refreshToken: String
-)
-
-data class RefreshResponseDto(
-    @SerializedName("access_token") val accessToken: String,
-    @SerializedName("refresh_token") val refreshToken: String,
-    @SerializedName("expires_in") val expiresIn: Long
-)
-
 data class PrivacyDto(
     @SerializedName("profile_visibility") val profileVisibility: String = "public",
     @SerializedName("description_visibility") val descriptionVisibility: String = "public",
@@ -52,7 +35,25 @@ data class OwnProfileDto(
     @SerializedName("banner_url") val bannerUrl: String? = null,
     @SerializedName("description") val description: String? = null,
     @SerializedName("friends_count") val friendsCount: Int = 0,
-    @SerializedName("privacy") val privacy: PrivacyDto = PrivacyDto()
+    @SerializedName("privacy") val privacy: PrivacyDto = PrivacyDto(),
+    @SerializedName("role") val role: String = "user" // "user" | "platform_moderator"
+)
+
+data class LoginResponseDto(
+    @SerializedName("access_token") val accessToken: String,
+    @SerializedName("refresh_token") val refreshToken: String,
+    @SerializedName("expires_in") val expiresIn: Long,
+    @SerializedName("user") val user: OwnProfileDto
+)
+
+data class RefreshRequestDto(
+    @SerializedName("refresh_token") val refreshToken: String
+)
+
+data class RefreshResponseDto(
+    @SerializedName("access_token") val accessToken: String,
+    @SerializedName("refresh_token") val refreshToken: String,
+    @SerializedName("expires_in") val expiresIn: Long
 )
 
 data class PublicProfileCardDto(
@@ -99,7 +100,7 @@ data class AcceptedRequestDto(
 )
 
 data class IntrospectRequestDto(
-    @SerializedName("access_token") val accessToken: String
+    @SerializedName("access_token") val accessToken: String? = null
 )
 
 data class IntrospectResponseDto(
@@ -109,7 +110,7 @@ data class IntrospectResponseDto(
 
 data class PermissionCheckRequestDto(
     @SerializedName("access_token") val accessToken: String,
-    @SerializedName("permission") val permission: String
+    @SerializedName("permission") val permission: String = "catalog_submissions.review"
 )
 
 data class PermissionCheckResponseDto(
@@ -164,7 +165,8 @@ data class ReadyResponseDto(
 
 data class ErrorDetailDto(
     @SerializedName("code") val code: String,
-    @SerializedName("message") val message: String
+    @SerializedName("message") val message: String,
+    @SerializedName("fields") val fields: Map<String, String>? = null
 )
 
 data class ErrorEnvelopeDto(

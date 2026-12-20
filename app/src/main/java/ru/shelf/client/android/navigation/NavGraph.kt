@@ -28,6 +28,8 @@ import ru.shelf.client.android.data.ApplicationStatus
 import ru.shelf.client.android.data.Collection
 import ru.shelf.client.android.data.mockApplicationPiranesi
 import ru.shelf.client.android.data.mockApplicationsList
+import androidx.compose.runtime.collectAsState
+import ru.shelf.client.android.data.UserSessionManager
 import ru.shelf.client.android.data.mockUserMe
 import ru.shelf.client.android.data.CURRENT_USER_ID
 import ru.shelf.client.android.ui.screens.account.ChangePasswordScreen
@@ -85,8 +87,15 @@ fun AppNavGraph(
 ) {
     val navController = rememberNavController()
 
-    var isAuthorized by remember { mutableStateOf(initialIsAuthorized) }
-    var currentUser by remember { mutableStateOf<User?>(if (initialIsAuthorized) mockUserMe else null) }
+    LaunchedEffect(initialIsAuthorized) {
+        UserSessionManager.initSession(initialIsAuthorized)
+    }
+
+    val sessionCurrentUser by UserSessionManager.currentUserState.collectAsState()
+    val sessionIsAuthorized by UserSessionManager.isAuthorizedState.collectAsState()
+
+    val isAuthorized = sessionIsAuthorized
+    val currentUser = sessionCurrentUser
     var activeProfileUserId by remember { mutableStateOf<String>(CURRENT_USER_ID) }
 
     var pendingTargetRoute by remember { mutableStateOf<String?>(null) }
@@ -376,8 +385,7 @@ fun AppNavGraph(
                                 navController.navigate(Routes.AdminModeration.route)
                             },
                             onLogoutClick = {
-                                isAuthorized = false
-                                currentUser = null
+                                UserSessionManager.logout()
                                 navController.navigate(Routes.SignIn.route) {
                                     popUpTo(0) { inclusive = true }
                                 }
@@ -411,8 +419,7 @@ fun AppNavGraph(
                                 navController.navigate(Routes.AdminModeration.route)
                             },
                             onLogoutClick = {
-                                isAuthorized = false
-                                currentUser = null
+                                UserSessionManager.logout()
                                 navController.navigate(Routes.SignIn.route) {
                                     popUpTo(0) { inclusive = true }
                                 }
@@ -944,11 +951,10 @@ fun AppNavGraph(
                 }
 
                 composable(Routes.SignIn.route) {
-                    if(!isAuthorized){
+                    if (!isAuthorized) {
                         SignInScreen(
-                            onSignInSuccess = {
-                                isAuthorized = true
-                                if (currentUser?.isAdmin == true) {
+                            onSignInSuccess = { isModerator ->
+                                if (isModerator) {
                                     navController.navigate(Routes.AdminProfile.route) {
                                         popUpTo(Routes.SignIn.route) { inclusive = true }
                                         launchSingleTop = true
@@ -1114,9 +1120,7 @@ fun AppNavGraph(
                                 navController.popBackStack()
                             },
                             onExit = {
-                                isAuthorized = false
-                                currentUser = null
-
+                                UserSessionManager.logout()
                                 navController.navigate(Routes.SignIn.route) {
                                     popUpTo(0) {
                                         inclusive = true

@@ -12,8 +12,10 @@ data class SubmissionDto(
     @SerializedName("category_id") val categoryId: String? = null,
     @SerializedName("proposed_category_name") val proposedCategoryName: String? = null,
     @SerializedName("image_url") val imageUrl: String? = null,
-    @SerializedName("status") val status: String,
-    @SerializedName("created_at") val createdAt: String
+    @SerializedName("status") val status: String, // "pending" | "approved" | "rejected"
+    @SerializedName("created_at") val createdAt: String,
+    @SerializedName("result_object_id") val resultObjectId: String? = null,
+    @SerializedName("rejection_reason") val rejectionReason: String? = null
 )
 
 data class QueueDto(
@@ -75,12 +77,7 @@ data class ModerationErrorDto(
 )
 
 interface ModerationServiceApi {
-    /**
-     * Очередь заявок каталога для модерации.
-     * @param status pending | approved | rejected
-     * @param limit 1..20
-     * @param cursor курсор пагинации
-     */
+
     @GET("moderation/catalog-submissions")
     suspend fun listCatalogSubmissions(
         @Query("status") status: String? = "pending",

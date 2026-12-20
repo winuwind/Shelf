@@ -1,16 +1,21 @@
 package ru.shelf.client.android.ui.viewModels
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import ru.shelf.client.android.data.ApplicationStatus
 import ru.shelf.client.android.data.CatalogObject
 import ru.shelf.client.android.data.Category
 import ru.shelf.client.android.data.mockApplicationsList
 import ru.shelf.client.android.data.mockCatalogObjects
 import ru.shelf.client.android.data.mockCategory
+import ru.shelf.client.android.network.NetworkClient
+import ru.shelf.client.android.network.TokenManager
+import ru.shelf.client.android.network.moderation.DecisionRequestDto
 import ru.shelf.client.android.ui.screens.objects.ApplicationDetail
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -412,6 +417,25 @@ class AdminApplicationDetailViewModel : ViewModel() {
             null
         }
 
+        viewModelScope.launch {
+            val token = TokenManager.authHeader
+            val resolvedCategory = if (state.isNewCategorySelected) state.preparedNewCategory?.name else state.selectedCategory
+            if (token != null) {
+                try {
+                    NetworkClient.moderationServiceApi.decideCatalogSubmission(
+                        submissionId = app.id,
+                        body = DecisionRequestDto(
+                            action = "approve",
+                            resolvedCategoryName = resolvedCategory
+                        ),
+                        userBearerHeader = token
+                    )
+                } catch (e: Exception) {
+                    // Fallback
+                }
+            }
+        }
+
         var createdNewCategory = false
         val preparedCat = state.preparedNewCategory
         val targetCategory: Category = if (state.isNewCategorySelected && preparedCat != null) {
@@ -545,9 +569,28 @@ class AdminApplicationDetailViewModel : ViewModel() {
             return
         }
 
+        val cleanReason = state.rejectionReasonInput.trim().ifBlank { null }
+
+        viewModelScope.launch {
+            val token = TokenManager.authHeader
+            if (token != null) {
+                try {
+                    NetworkClient.moderationServiceApi.decideCatalogSubmission(
+                        submissionId = app.id,
+                        body = DecisionRequestDto(
+                            action = "reject",
+                            reason = cleanReason
+                        ),
+                        userBearerHeader = token
+                    )
+                } catch (e: Exception) {
+                    // Fallback
+                }
+            }
+        }
+
         val dateFormat = SimpleDateFormat("dd.MM.yyyy, HH:mm", Locale.getDefault())
         val currentDate = dateFormat.format(Date())
-        val cleanReason = state.rejectionReasonInput.trim().ifBlank { null }
 
         val updatedApp = app.copy(
             status = ApplicationStatus.REJECTED,

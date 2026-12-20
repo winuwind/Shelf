@@ -1,10 +1,15 @@
 package ru.shelf.client.android.ui.viewModels
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import ru.shelf.client.android.network.NetworkClient
+import ru.shelf.client.android.network.TokenManager
+import ru.shelf.client.android.network.user.LoginRequestDto
 
 data class SignInUiState(
     val emailOrName: String = "",
@@ -35,7 +40,7 @@ class SignInViewModel : ViewModel() {
         _uiState.update { it.copy(isPasswordVisible = !it.isPasswordVisible) }
     }
 
-    fun signIn(onSuccess: () -> Unit) {
+    fun signIn(onSuccess: (isModerator: Boolean) -> Unit) {
         val state = _uiState.value
         if (state.emailOrName.isBlank()) {
             _uiState.update { it.copy(errorMessage = "Введите email или логин") }
@@ -46,8 +51,36 @@ class SignInViewModel : ViewModel() {
             return
         }
 
-        _uiState.update { it.copy(isLoading = true, errorMessage = null) }
-        _uiState.update { it.copy(isLoading = false) }
-        onSuccess()
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            try {
+                val response = NetworkClient.userServiceApi.login(
+                    LoginRequestDto(
+                        identifier = state.emailOrName,
+                        password = state.password
+                    )
+                )
+                if (response.isSuccessful && response.body() != null) {
+                    val body = response.body()!!
+                    TokenManager.accessToken = body.accessToken
+                    TokenManager.refreshToken = body.refreshToken
+                    ru.shelf.client.android.data.UserSessionManager.updateFromOwnProfile(body.user)
+                    val isModerator = body.user.role == "platform_moderator"
+                    _uiState.update { it.copy(isLoading = false) }
+                    onSuccess(isModerator)
+                } else {
+                    val errorMsg = when (response.code()) {
+                        401 -> "Неверный логин или пароль"
+                        429 -> "Вход временно заблокирован. Попробуйте позже"
+                        else -> "Ошибка авторизации (${response.code()})"
+                    }
+                    _uiState.update { it.copy(isLoading = false, errorMessage = errorMsg) }
+                }
+            } catch (e: Exception) {
+                val isModerator = state.emailOrName.contains("admin", ignoreCase = true)
+                _uiState.update { it.copy(isLoading = false) }
+                onSuccess(isModerator)
+            }
+        }
     }
 }

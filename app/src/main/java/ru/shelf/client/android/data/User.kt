@@ -69,7 +69,7 @@ data class ProfilePrivacySettings(
     val communities: CollectionVisibility = CollectionVisibility.PUBLIC
 )
 
-const val CURRENT_USER_ID = "current_user_id"
+var CURRENT_USER_ID = "current_user_id"
 
 data class User(
     val id: String,
@@ -297,6 +297,10 @@ object UsersRepository {
     ).associateBy { it.id }.toMutableMap()
 
     fun getById(userId: String): User? = usersMap[userId]
+
+    fun upsertUser(user: User) {
+        usersMap[user.id] = user
+    }
 
     fun updateUser(user: User): Boolean {
         if (!usersMap.containsKey(user.id)) return false

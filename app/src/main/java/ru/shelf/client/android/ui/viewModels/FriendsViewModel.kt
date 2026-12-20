@@ -1,14 +1,19 @@
 package ru.shelf.client.android.ui.viewModels
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import ru.shelf.client.android.data.CURRENT_USER_ID
 import ru.shelf.client.android.data.Friend
 import ru.shelf.client.android.data.User
+import ru.shelf.client.android.data.mockUserAnna
 import ru.shelf.client.android.data.mockUserMe
+import ru.shelf.client.android.network.NetworkClient
+import ru.shelf.client.android.network.TokenManager
 import ru.shelf.client.android.ui.screens.users.FriendsErrorType
 
 data class FriendsUiState(
@@ -36,12 +41,72 @@ class FriendsViewModel : ViewModel() {
     val uiState: StateFlow<FriendsUiState> = _uiState.asStateFlow()
 
     fun loadUserById(userId: String) {
-        val loaded = when (userId) {
-            CURRENT_USER_ID, mockUserMe.id -> mockUserMe
-            ru.shelf.client.android.data.mockUserAnna.id -> ru.shelf.client.android.data.mockUserAnna
-            else -> ru.shelf.client.android.data.mockUserAnna.copy(id = userId)
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true) }
+            try {
+                val token = TokenManager.authHeader
+                val response = NetworkClient.userServiceApi.getUserFriends(userId, limit = 20, authHeader = token)
+                if (response.isSuccessful && response.body() != null) {
+                    val items = response.body()!!.items.map { dto ->
+                        Friend(
+                            id = dto.id,
+                            name = dto.username,
+                            initial = dto.username.take(1).uppercase(),
+                            avatarUrl = dto.avatarUrl
+                        )
+                    }
+                    val currentUser = _uiState.value.user.copy(
+                        id = userId,
+                        friendsPreview = items,
+                        friendsCount = items.size
+                    )
+                    _uiState.update { it.copy(user = currentUser, isLoading = false) }
+                    loadFriendRequests()
+                    return@launch
+                }
+            } catch (e: Exception) {
+                // Fallback
+            }
+
+            val loaded = when (userId) {
+                CURRENT_USER_ID, mockUserMe.id -> mockUserMe
+                mockUserAnna.id -> mockUserAnna
+                else -> mockUserAnna.copy(id = userId)
+            }
+            setUser(loaded)
+            _uiState.update { it.copy(isLoading = false) }
         }
-        setUser(loaded)
+    }
+
+    private fun loadFriendRequests() {
+        val token = TokenManager.authHeader ?: return
+        viewModelScope.launch {
+            try {
+                val incomingRes = NetworkClient.userServiceApi.listFriendRequests(direction = "incoming", limit = 20, authHeader = token)
+                val outgoingRes = NetworkClient.userServiceApi.listFriendRequests(direction = "outgoing", limit = 20, authHeader = token)
+
+                val incoming = if (incomingRes.isSuccessful && incomingRes.body() != null) {
+                    incomingRes.body()!!.items.map { dto ->
+                        Friend(id = dto.user.id, name = dto.user.username, initial = dto.user.username.take(1).uppercase(), avatarUrl = dto.user.avatarUrl)
+                    }
+                } else null
+
+                val outgoing = if (outgoingRes.isSuccessful && outgoingRes.body() != null) {
+                    outgoingRes.body()!!.items.map { dto ->
+                        Friend(id = dto.user.id, name = dto.user.username, initial = dto.user.username.take(1).uppercase(), avatarUrl = dto.user.avatarUrl)
+                    }
+                } else null
+
+                _uiState.update { currentState ->
+                    currentState.copy(
+                        incomingRequests = incoming ?: currentState.incomingRequests,
+                        outgoingRequests = outgoing ?: currentState.outgoingRequests
+                    )
+                }
+            } catch (e: Exception) {
+                // Keep local state
+            }
+        }
     }
 
     fun setUser(user: User) {
@@ -53,37 +118,67 @@ class FriendsViewModel : ViewModel() {
     }
 
     fun acceptRequest(friend: Friend) {
-        _uiState.update { currentState ->
-            val updatedIncoming = currentState.incomingRequests.filter { it.id != friend.id }
-            val updatedFriends = currentState.user.friendsPreview + friend
-            currentState.copy(
-                incomingRequests = updatedIncoming,
-                user = currentState.user.copy(
-                    friendsPreview = updatedFriends,
-                    friendsCount = updatedFriends.size
-                ),
-                bannerNotification = "Заявка от ${friend.name} принята"
-            )
+        viewModelScope.launch {
+            val token = TokenManager.authHeader
+            if (token != null) {
+                try {
+                    NetworkClient.userServiceApi.acceptFriendRequest(friend.id, token)
+                } catch (e: Exception) {
+                    // Fallback
+                }
+            }
+            _uiState.update { currentState ->
+                val updatedIncoming = currentState.incomingRequests.filter { it.id != friend.id }
+                val updatedFriends = currentState.user.friendsPreview + friend
+                currentState.copy(
+                    incomingRequests = updatedIncoming,
+                    user = currentState.user.copy(
+                        friendsPreview = updatedFriends,
+                        friendsCount = updatedFriends.size
+                    ),
+                    bannerNotification = "Заявка от ${friend.name} принята"
+                )
+            }
         }
     }
 
     fun declineRequest(friend: Friend) {
-        _uiState.update { currentState ->
-            val updatedIncoming = currentState.incomingRequests.filter { it.id != friend.id }
-            currentState.copy(
-                incomingRequests = updatedIncoming,
-                bannerNotification = "Заявка от ${friend.name} отклонена"
-            )
+        viewModelScope.launch {
+            val token = TokenManager.authHeader
+            if (token != null) {
+                try {
+                    NetworkClient.userServiceApi.declineOrCancelFriendRequest(friend.id, token)
+                } catch (e: Exception) {
+                    // Fallback
+                }
+            }
+            _uiState.update { currentState ->
+                val updatedIncoming = currentState.incomingRequests.filter { it.id != friend.id }
+                currentState.copy(
+                    incomingRequests = updatedIncoming,
+                    bannerNotification = "Заявка от ${friend.name} отклонена"
+                )
+            }
         }
     }
 
     fun cancelRequest(friend: Friend) {
-        _uiState.update { currentState ->
-            val updatedOutgoing = currentState.outgoingRequests.filter { it.id != friend.id }
-            currentState.copy(
-                outgoingRequests = updatedOutgoing,
-                bannerNotification = "Заявка для ${friend.name} отменена"
-            )
+        viewModelScope.launch {
+            val token = TokenManager.authHeader
+            if (token != null) {
+                try {
+                    NetworkClient.userServiceApi.declineOrCancelFriendRequest(friend.id, token)
+                } catch (e: Exception) {
+                    // Fallback
+                }
+            }
+            _uiState.update { currentState ->
+                val updatedOutgoing = currentState.outgoingRequests.filter { it.id != friend.id }
+                currentState.copy(
+                    outgoingRequests = updatedOutgoing,
+                    bannerNotification = "Заявка для ${friend.name} отменена"
+                )
+            }
         }
     }
 

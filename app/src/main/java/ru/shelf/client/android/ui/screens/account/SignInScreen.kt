@@ -30,7 +30,7 @@ import ru.shelf.client.android.ui.viewModels.SignInViewModel
 @Composable
 fun SignInScreen(
     viewModel: SignInViewModel = viewModel(),
-    onSignInSuccess: () -> Unit = {},
+    onSignInSuccess: (Boolean) -> Unit = {},
     onNavigateToSignUp: () -> Unit = {},
     onNavigateToRestoreAccess: () -> Unit = {},
     onNavigateToFaq: () -> Unit = {}
