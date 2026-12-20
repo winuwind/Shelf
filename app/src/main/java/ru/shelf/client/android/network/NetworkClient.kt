@@ -1,0 +1,43 @@
+package ru.shelf.client.android.network
+
+import okhttp3.OkHttpClient
+import okhttp3.logging.HttpLoggingInterceptor
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
+import ru.shelf.client.android.network.moderation.ModerationServiceApi
+import ru.shelf.client.android.network.user.UserServiceApi
+import java.util.concurrent.TimeUnit
+
+object NetworkClient {
+
+    private val okHttpClient: OkHttpClient by lazy {
+        val logging = HttpLoggingInterceptor().apply {
+            level = HttpLoggingInterceptor.Level.BODY
+        }
+        OkHttpClient.Builder()
+            .addInterceptor(logging)
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(15, TimeUnit.SECONDS)
+            .writeTimeout(15, TimeUnit.SECONDS)
+            .build()
+    }
+    val userServiceApi: UserServiceApi by lazy {
+        Retrofit.Builder()
+            .baseUrl(ApiConfig.userServiceBaseUrl)
+            .client(okHttpClient)
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
+            .create(UserServiceApi::class.java)
+    }
+
+    val moderationServiceApi: ModerationServiceApi by lazy {
+        Retrofit.Builder()
+            .baseUrl(ApiConfig.moderationServiceBaseUrl)
+            .client(okHttpClient)
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
+            .create(ModerationServiceApi::class.java)
+    }
+}
+
+fun String.asBearerToken(): String = if (startsWith("Bearer ")) this else "Bearer $this"
