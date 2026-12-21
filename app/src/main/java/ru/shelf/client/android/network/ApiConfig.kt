@@ -9,6 +9,7 @@ object ApiConfig {
     private var overrideModerationServiceBaseUrl: String? = null
     private var overrideCatalogServiceBaseUrl: String? = null
     private var overrideCollectionServiceBaseUrl: String? = null
+    private var overrideCommunityServiceBaseUrl: String? = null
     private var overrideInternalServiceSecret: String? = null
 
     var userServiceBaseUrl: String
@@ -35,6 +36,12 @@ object ApiConfig {
             overrideCollectionServiceBaseUrl = value
         }
 
+    var communityServiceBaseUrl: String
+        get() = overrideCommunityServiceBaseUrl ?: "http://10.0.2.2:8080/api/v1/"
+        set(value) {
+            overrideCommunityServiceBaseUrl = value
+        }
+
     var internalServiceSecret: String
         get() = overrideInternalServiceSecret ?: "CATALOG_SERVICE_TOKEN"
         set(value) {
@@ -47,6 +54,7 @@ object ApiConfig {
         overrideModerationServiceBaseUrl = resources.getString(R.string.moderation_service_base_url)
         overrideCatalogServiceBaseUrl = resources.getString(R.string.catalog_service_base_url)
         overrideCollectionServiceBaseUrl = resources.getString(R.string.collection_service_base_url)
+        overrideCommunityServiceBaseUrl = resources.getString(R.string.community_service_base_url)
         overrideInternalServiceSecret = resources.getString(R.string.internal_service_secret)
     }
 }

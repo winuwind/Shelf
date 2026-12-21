@@ -13,6 +13,8 @@ import ru.shelf.client.android.data.Community
 import ru.shelf.client.android.data.User
 import ru.shelf.client.android.data.mockUserAnna
 import ru.shelf.client.android.data.mockUserMe
+import ru.shelf.client.android.network.NetworkClient
+import ru.shelf.client.android.network.TokenManager
 import ru.shelf.client.android.ui.screens.communities.CommunitiesErrorType
 
 data class CommunitiesUiState(
@@ -47,19 +49,55 @@ class CommunitiesViewModel : ViewModel() {
     }
 
     private fun refreshFromRepository() {
-        val base = when (activeUserId) {
-            CURRENT_USER_ID, mockUserMe.id -> mockUserMe
-            mockUserAnna.id -> mockUserAnna
-            else -> mockUserAnna.copy(id = activeUserId)
-        }
-        val communities = CommunitiesRepository.getUserCommunities(activeUserId)
-        _uiState.update {
-            it.copy(
-                user = base.copy(
-                    communitiesPreview = communities,
-                    communitiesCount = communities.size
+        viewModelScope.launch {
+            try {
+                val token = TokenManager.authHeader
+                val response = NetworkClient.communityServiceApi.getUserCommunities(
+                    userId = activeUserId,
+                    limit = 20,
+                    userBearerHeader = token
                 )
-            )
+                if (response.isSuccessful && response.body() != null) {
+                    val remoteItems = response.body()!!.items.map { dto ->
+                        Community(
+                            id = dto.id,
+                            name = dto.name,
+                            imageUrl = dto.imageUrl
+                        )
+                    }
+                    val base = when (activeUserId) {
+                        CURRENT_USER_ID, mockUserMe.id -> mockUserMe
+                        mockUserAnna.id -> mockUserAnna
+                        else -> mockUserAnna.copy(id = activeUserId)
+                    }
+                    _uiState.update {
+                        it.copy(
+                            user = base.copy(
+                                communitiesPreview = remoteItems,
+                                communitiesCount = remoteItems.size
+                            )
+                        )
+                    }
+                    return@launch
+                }
+            } catch (e: Exception) {
+                // Fallback to local repo
+            }
+
+            val base = when (activeUserId) {
+                CURRENT_USER_ID, mockUserMe.id -> mockUserMe
+                mockUserAnna.id -> mockUserAnna
+                else -> mockUserAnna.copy(id = activeUserId)
+            }
+            val communities = CommunitiesRepository.getUserCommunities(activeUserId)
+            _uiState.update {
+                it.copy(
+                    user = base.copy(
+                        communitiesPreview = communities,
+                        communitiesCount = communities.size
+                    )
+                )
+            }
         }
     }
 
@@ -69,16 +107,26 @@ class CommunitiesViewModel : ViewModel() {
     }
 
     fun leaveCommunity(community: Community) {
-        CommunitiesRepository.unsubscribe(community.id)
-        _uiState.update { currentState ->
-            val updatedCommunities = currentState.user.communitiesPreview.filter { it.id != community.id }
-            currentState.copy(
-                user = currentState.user.copy(
-                    communitiesPreview = updatedCommunities,
-                    communitiesCount = updatedCommunities.size
-                ),
-                bannerNotification = "Вы вышли из сообщества ${community.name}"
-            )
+        viewModelScope.launch {
+            try {
+                val token = TokenManager.authHeader
+                if (token != null) {
+                    NetworkClient.communityServiceApi.leaveCommunity(community.id, token)
+                }
+            } catch (e: Exception) {
+                // Fallback
+            }
+            CommunitiesRepository.unsubscribe(community.id)
+            _uiState.update { currentState ->
+                val updatedCommunities = currentState.user.communitiesPreview.filter { it.id != community.id }
+                currentState.copy(
+                    user = currentState.user.copy(
+                        communitiesPreview = updatedCommunities,
+                        communitiesCount = updatedCommunities.size
+                    ),
+                    bannerNotification = "Вы вышли из сообщества ${community.name}"
+                )
+            }
         }
     }
 
