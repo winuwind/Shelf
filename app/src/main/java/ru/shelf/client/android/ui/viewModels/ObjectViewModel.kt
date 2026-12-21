@@ -90,7 +90,7 @@ class ObjectViewModel : ViewModel() {
                             id = dto.categoryId.toString(),
                             name = categoryName,
                             listAvailableStatus = matchedCategoryDto?.capabilities?.allowedStatuses ?: emptyList(),
-                            isProgressAvailable = matchedCategoryDto?.capabilities?.supportsStatus ?: false
+                            isProgressAvailable = false
                         )
 
                         val remoteObj = CatalogObject(
