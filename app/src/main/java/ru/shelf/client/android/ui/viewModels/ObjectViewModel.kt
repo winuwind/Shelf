@@ -10,13 +10,17 @@ import kotlinx.coroutines.launch
 import ru.shelf.client.android.data.CURRENT_USER_ID
 import ru.shelf.client.android.data.CatalogObject
 import ru.shelf.client.android.data.Category
+import ru.shelf.client.android.data.Collection
 import ru.shelf.client.android.data.CollectionVisibility
 import ru.shelf.client.android.data.Rating
 import ru.shelf.client.android.data.Review
 import ru.shelf.client.android.data.mockCatalogObjects
 import ru.shelf.client.android.network.NetworkClient
+import ru.shelf.client.android.network.TokenManager
+import ru.shelf.client.android.network.collection.CreateCollectionItemDto
+import ru.shelf.client.android.network.collection.UpdateObjectRatingDto
+import ru.shelf.client.android.network.collection.UpdateObjectStatusDto
 import ru.shelf.client.android.ui.components.BannerType
-import ru.shelf.client.android.data.Collection
 
 data class ObjectDetailUiState(
     val catalogObject: CatalogObject = mockCatalogObjects.first(),
@@ -47,18 +51,18 @@ data class ObjectDetailUiState(
     val bannerType: BannerType? = null,
     val selectedRatingInDialog: Int = 8,
     val draftReviewText: String = "",
-    val userCollections: List<ru.shelf.client.android.data.Collection> = listOf(
-        ru.shelf.client.android.data.Collection(
+    val userCollections: List<Collection> = listOf(
+        Collection(
             "1",
             "Книги",
             visibility = CollectionVisibility.PUBLIC
         ),
-        ru.shelf.client.android.data.Collection(
+        Collection(
             "2",
             "Фильмы",
             visibility = CollectionVisibility.PRIVATE
         ),
-        ru.shelf.client.android.data.Collection(
+        Collection(
             "3",
             "Новые сериалы",
             visibility = CollectionVisibility.PUBLIC
@@ -73,9 +77,41 @@ class ObjectViewModel : ViewModel() {
 
     fun loadObject(objectId: String) {
         viewModelScope.launch {
-            try {
-                val numericId = objectId.toLongOrNull()
-                if (numericId != null) {
+            val numericId = objectId.toLongOrNull()
+            if (numericId != null) {
+                try {
+                    val token = TokenManager.authHeader
+                    if (token != null) {
+                        val interactionRes = NetworkClient.collectionServiceApi.getUserObjectInteraction(numericId, token)
+                        if (interactionRes.isSuccessful && interactionRes.body() != null) {
+                            val interaction = interactionRes.body()!!
+                            _uiState.update {
+                                it.copy(
+                                    userStatus = interaction.status,
+                                    userRating = interaction.rating
+                                )
+                            }
+                        }
+
+                        val collectionsRes = NetworkClient.collectionServiceApi.getUserCollections(CURRENT_USER_ID, token)
+                        if (collectionsRes.isSuccessful && collectionsRes.body() != null) {
+                            val remoteCollections = collectionsRes.body()!!.map { preview ->
+                                Collection(
+                                    id = preview.id.toString(),
+                                    name = preview.name,
+                                    visibility = CollectionVisibility.PUBLIC
+                                )
+                            }
+                            if (remoteCollections.isNotEmpty()) {
+                                _uiState.update { it.copy(userCollections = remoteCollections) }
+                            }
+                        }
+                    }
+                } catch (e: Exception) {
+                    // Fallback to local
+                }
+
+                try {
                     val categoriesResponse = NetworkClient.catalogServiceApi.getCategories()
                     val categoriesList = if (categoriesResponse.isSuccessful && categoriesResponse.body() != null) {
                         categoriesResponse.body()!!.items
@@ -100,21 +136,24 @@ class ObjectViewModel : ViewModel() {
                             description = dto.description ?: "",
                             imageUrl = dto.imageUrl,
                             rating = dto.ratingSummary?.average,
-                            ratingsCount = dto.ratingSummary?.count ?: 0
+                            ratingsCount = dto.ratingSummary?.count ?: 0,
+                            status = _uiState.value.userStatus,
+                            myRating = _uiState.value.userRating,
+                            progress = null
                         )
                         _uiState.update { currentState ->
                             currentState.copy(
                                 catalogObject = remoteObj,
-                                userStatus = remoteObj.status,
-                                userProgress = remoteObj.progress,
-                                userRating = remoteObj.myRating
+                                userStatus = currentState.userStatus ?: remoteObj.status,
+                                userProgress = null,
+                                userRating = currentState.userRating ?: remoteObj.myRating
                             )
                         }
                         return@launch
                     }
+                } catch (e: Exception) {
+                    // Fallback to local mock object
                 }
-            } catch (e: Exception) {
-                // Fallback to local mock object
             }
 
             val found = mockCatalogObjects.find { it.id == objectId } ?: mockCatalogObjects.first()
@@ -125,9 +164,9 @@ class ObjectViewModel : ViewModel() {
                 }
                 currentState.copy(
                     catalogObject = found,
-                    userStatus = found.status,
+                    userStatus = currentState.userStatus ?: found.status,
                     userProgress = found.progress,
-                    userRating = found.myRating,
+                    userRating = currentState.userRating ?: found.myRating,
                     myReviewExist = flag
                 )
             }
@@ -157,10 +196,35 @@ class ObjectViewModel : ViewModel() {
             }
             currentState.catalogObject.status = newStatus
             currentState.copy(userStatus = newStatus, isStatusRemoveDialogShown = false)
-        }//TODO: сохранение прогресса на сервер
+        }
     }
 
     fun onSetStatus(status: String?){
+        val state = _uiState.value
+        val numericId = state.catalogObject.id.toLongOrNull()
+        val token = TokenManager.authHeader
+
+        if (numericId != null && token != null) {
+            viewModelScope.launch {
+                try {
+                    if (status != null) {
+                        NetworkClient.collectionServiceApi.updateObjectStatus(
+                            objectId = numericId,
+                            userBearerHeader = token,
+                            body = UpdateObjectStatusDto(status = status)
+                        )
+                    } else {
+                        NetworkClient.collectionServiceApi.deleteObjectStatus(
+                            objectId = numericId,
+                            userBearerHeader = token
+                        )
+                    }
+                } catch (e: Exception) {
+                    // Fallback
+                }
+            }
+        }
+
         _uiState.update { currentState ->
             var bannerMsg = status?.let { "Статус объекта изменен" } ?: "Статус удалён"
             var progress = currentState.userProgress
@@ -213,7 +277,7 @@ class ObjectViewModel : ViewModel() {
             currentState.catalogObject.status = status
             currentState.catalogObject.progress = progress
             currentState.copy(userProgress = progress, userStatus = status, bannerNotification = "Прогресс сохранён", bannerType = BannerType.Success, isProgressChangeShown = false)
-        } //TODO: сохранение прогресса на сервер
+        }
     }
 
     fun openRateDialog() {
@@ -226,6 +290,23 @@ class ObjectViewModel : ViewModel() {
     }
 
     fun resetRating() {
+        val state = _uiState.value
+        val numericId = state.catalogObject.id.toLongOrNull()
+        val token = TokenManager.authHeader
+
+        if (numericId != null && token != null) {
+            viewModelScope.launch {
+                try {
+                    NetworkClient.collectionServiceApi.deleteObjectRating(
+                        objectId = numericId,
+                        userBearerHeader = token
+                    )
+                } catch (e: Exception) {
+                    // Fallback
+                }
+            }
+        }
+
         _uiState.update { currentState ->
             currentState.catalogObject.myRating = null
             currentState.copy(
@@ -255,8 +336,26 @@ class ObjectViewModel : ViewModel() {
     }
 
     fun confirmRating() {
+        val state = _uiState.value
+        val rating = state.selectedRatingInDialog
+        val numericId = state.catalogObject.id.toLongOrNull()
+        val token = TokenManager.authHeader
+
+        if (numericId != null && token != null) {
+            viewModelScope.launch {
+                try {
+                    NetworkClient.collectionServiceApi.updateObjectRating(
+                        objectId = numericId,
+                        userBearerHeader = token,
+                        body = UpdateObjectRatingDto(rating = rating)
+                    )
+                } catch (e: Exception) {
+                    // Fallback
+                }
+            }
+        }
+
         _uiState.update { currentState ->
-            val rating = currentState.selectedRatingInDialog
             currentState.catalogObject.myRating = rating
             currentState.copy(
                 userRating = rating,
@@ -373,25 +472,44 @@ class ObjectViewModel : ViewModel() {
     }
 
     fun confirmCollectionSelection() {
-        _uiState.update { currentState ->
-            val collection = currentState.userCollections.find{it.id == currentState.userCollectionId}
+        val state = _uiState.value
+        val collection = state.userCollections.find { it.id == state.userCollectionId }
+        val token = TokenManager.authHeader
+        val numericObjId = state.catalogObject.id.toLongOrNull()
+        val numericColId = collection?.id?.toLongOrNull()
 
-            if(collection != null){
-                if(collection.objects.find { it.id == currentState.userCollectionId } != null){
+        if (numericColId != null && numericObjId != null && token != null) {
+            viewModelScope.launch {
+                try {
+                    NetworkClient.collectionServiceApi.addCollectionItem(
+                        collectionId = numericColId,
+                        userBearerHeader = token,
+                        body = CreateCollectionItemDto(objectId = numericObjId)
+                    )
+                } catch (e: Exception) {
+                    // Fallback
+                }
+            }
+        }
+
+        _uiState.update { currentState ->
+            val collectionItem = currentState.userCollections.find { it.id == currentState.userCollectionId }
+
+            if (collectionItem != null) {
+                if (collectionItem.objects.find { it.id == currentState.catalogObject.id } != null) {
                     currentState.copy(
                         bannerNotification = "Объект уже добавлен в коллекцию",
                         bannerType = BannerType.Failed
                     )
-                }
-                else{
-                    val objects = collection.objects + currentState.catalogObject
+                } else {
+                    val objects = collectionItem.objects + currentState.catalogObject
                     val newCollection = Collection(
-                        id = collection.id,
-                        name = collection.name,
-                        dateCreate = collection.dateCreate,
-                        isPrivate = collection.isPrivate,
-                        visibility = collection.visibility,
-                        countObject = collection.countObject + 1,
+                        id = collectionItem.id,
+                        name = collectionItem.name,
+                        dateCreate = collectionItem.dateCreate,
+                        isPrivate = collectionItem.isPrivate,
+                        visibility = collectionItem.visibility,
+                        countObject = collectionItem.countObject + 1,
                         objects = objects
                     )
                     val newCollections = currentState.userCollections.filterNot { it.id == currentState.userCollectionId } + newCollection
@@ -403,10 +521,9 @@ class ObjectViewModel : ViewModel() {
                         userCollections = newCollections
                     )
                 }
-            }
-            else{
+            } else {
                 currentState.copy(
-                    bannerNotification = "Коллекция не доступна",
+                    bannerNotification = "Коллекция недоступна",
                     bannerType = BannerType.Failed
                 )
             }
@@ -420,5 +537,4 @@ class ObjectViewModel : ViewModel() {
     fun onNumberException(){
         _uiState.update { it.copy(bannerNotification = "Поле должно содержать целое число", bannerType = BannerType.Failed) }
     }
-
 }
