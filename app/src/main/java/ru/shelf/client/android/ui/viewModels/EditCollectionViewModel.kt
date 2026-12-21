@@ -1,11 +1,15 @@
 package ru.shelf.client.android.ui.viewModels
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import ru.shelf.client.android.data.CollectionsRepository
+import ru.shelf.client.android.network.NetworkClient
+import ru.shelf.client.android.network.TokenManager
 import ru.shelf.client.android.ui.screens.collections.validateCollectionDescription
 import ru.shelf.client.android.ui.screens.collections.validateCollectionName
 
@@ -40,33 +44,58 @@ class EditCollectionViewModel : ViewModel() {
     private fun reload() {
         val id = collectionId ?: return
 
-        val collection = try {
-            CollectionsRepository.getById(id)
-        } catch (e: Exception) {
-            null
-        }
-
-        if (collection == null) {
-            isLoaded = false
-
-            _uiState.update {
-                it.copy(
-                    isLoadFailed = true,
-                    isSaveFailed = false
-                )
+        viewModelScope.launch {
+            try {
+                val numericId = id.toLongOrNull()
+                val token = TokenManager.authHeader
+                if (numericId != null) {
+                    val response = NetworkClient.collectionServiceApi.getCollectionDetail(numericId, token)
+                    if (response.isSuccessful && response.body() != null) {
+                        val body = response.body()!!
+                        isLoaded = true
+                        _uiState.update {
+                            it.copy(
+                                name = body.name,
+                                description = "",
+                                nameError = null,
+                                descriptionError = null,
+                                isLoadFailed = false,
+                                isSaveFailed = false
+                            )
+                        }
+                        return@launch
+                    }
+                }
+            } catch (e: Exception) {
+                // Fallback
             }
-        } else {
-            isLoaded = true
 
-            _uiState.update {
-                it.copy(
-                    name = collection.name,
-                    description = collection.description,
-                    nameError = null,
-                    descriptionError = null,
-                    isLoadFailed = false,
-                    isSaveFailed = false
-                )
+            val collection = try {
+                CollectionsRepository.getById(id)
+            } catch (e: Exception) {
+                null
+            }
+
+            if (collection == null) {
+                isLoaded = false
+                _uiState.update {
+                    it.copy(
+                        isLoadFailed = true,
+                        isSaveFailed = false
+                    )
+                }
+            } else {
+                isLoaded = true
+                _uiState.update {
+                    it.copy(
+                        name = collection.name,
+                        description = collection.description,
+                        nameError = null,
+                        descriptionError = null,
+                        isLoadFailed = false,
+                        isSaveFailed = false
+                    )
+                }
             }
         }
     }
@@ -108,25 +137,43 @@ class EditCollectionViewModel : ViewModel() {
 
         if (nameError != null || descriptionError != null) return
 
-        val isUpdated = try {
-            CollectionsRepository.updateCollection(
-                collectionId = id,
-                name = state.name.trim(),
-                description = state.description.trim()
-            )
-        } catch (e: Exception) {
-            false
-        }
-
-        if (isUpdated) {
-            _uiState.update {
-                it.copy(isSaveFailed = false)
+        viewModelScope.launch {
+            try {
+                val numericId = id.toLongOrNull()
+                val token = TokenManager.authHeader
+                if (numericId != null && token != null) {
+                    val response = NetworkClient.collectionServiceApi.updateCollection(
+                        collectionId = numericId,
+                        userBearerHeader = token,
+                        name = state.name.trim(),
+                        description = state.description.trim()
+                    )
+                    if (response.isSuccessful) {
+                        CollectionsRepository.updateCollection(id, state.name.trim(), state.description.trim())
+                        _uiState.update { it.copy(isSaveFailed = false) }
+                        onSaved()
+                        return@launch
+                    }
+                }
+            } catch (e: Exception) {
+                // Fallback
             }
 
-            onSaved()
-        } else {
-            _uiState.update {
-                it.copy(isSaveFailed = true)
+            val isUpdated = try {
+                CollectionsRepository.updateCollection(
+                    collectionId = id,
+                    name = state.name.trim(),
+                    description = state.description.trim()
+                )
+            } catch (e: Exception) {
+                false
+            }
+
+            if (isUpdated) {
+                _uiState.update { it.copy(isSaveFailed = false) }
+                onSaved()
+            } else {
+                _uiState.update { it.copy(isSaveFailed = true) }
             }
         }
     }

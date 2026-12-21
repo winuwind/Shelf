@@ -1,4 +1,3 @@
-
 package ru.shelf.client.android.ui.viewModels
 
 import androidx.lifecycle.ViewModel
@@ -10,6 +9,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import ru.shelf.client.android.data.CollectionVisibility
 import ru.shelf.client.android.data.CollectionsRepository
+import ru.shelf.client.android.network.NetworkClient
+import ru.shelf.client.android.network.TokenManager
+import ru.shelf.client.android.network.collection.CreateCollectionDto
 import ru.shelf.client.android.ui.screens.collections.COLLECTION_VISIBILITY_ERROR
 import ru.shelf.client.android.ui.screens.collections.validateCollectionDescription
 import ru.shelf.client.android.ui.screens.collections.validateCollectionName
@@ -75,6 +77,28 @@ class CreateCollectionViewModel : ViewModel() {
         _uiState.update { it.copy(isLoading = true) }
 
         viewModelScope.launch {
+            try {
+                val token = TokenManager.authHeader
+                if (token != null) {
+                    val response = NetworkClient.collectionServiceApi.createCollection(
+                        userBearerHeader = token,
+                        body = CreateCollectionDto(
+                            name = state.name.trim(),
+                            description = state.description.trim().ifBlank { null },
+                            visibility = visibility.name.lowercase()
+                        )
+                    )
+                    if (response.isSuccessful && response.body() != null) {
+                        val createdDto = response.body()!!
+                        _uiState.update { it.copy(isLoading = false) }
+                        onCreated(createdDto.id.toString())
+                        return@launch
+                    }
+                }
+            } catch (e: Exception) {
+                // Fallback
+            }
+
             try {
                 val collection = CollectionsRepository.createCollection(
                     name = state.name.trim(),

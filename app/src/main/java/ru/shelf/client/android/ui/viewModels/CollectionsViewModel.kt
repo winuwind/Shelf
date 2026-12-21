@@ -1,10 +1,12 @@
 package ru.shelf.client.android.ui.viewModels
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import ru.shelf.client.android.data.CURRENT_USER_ID
 import ru.shelf.client.android.data.Collection
 import ru.shelf.client.android.data.CollectionsRepository
@@ -12,6 +14,8 @@ import ru.shelf.client.android.data.User
 import ru.shelf.client.android.data.UsersRepository
 import ru.shelf.client.android.data.mockUserAnna
 import ru.shelf.client.android.data.mockUserMe
+import ru.shelf.client.android.network.NetworkClient
+import ru.shelf.client.android.network.TokenManager
 import ru.shelf.client.android.ui.screens.collections.CollectionsErrorType
 
 data class CollectionsUiState(
@@ -51,26 +55,54 @@ class CollectionsViewModel : ViewModel() {
     fun refreshCollections() {
         val userId = loadedUserId ?: return
 
-        try {
-            val collections = CollectionsRepository.getByOwner(
-                ownerId = userId,
-                viewerUserId = _uiState.value.currentUserId
-            )
-
-            _uiState.update { state ->
-                state.copy(
-                    user = state.user.copy(
-                        collectionsPreview = collections,
-                        collectionsCount = collections.size
-                    ),
-                    errorState = null
-                )
+        viewModelScope.launch {
+            try {
+                val token = TokenManager.authHeader
+                if (token != null) {
+                    val response = NetworkClient.collectionServiceApi.getUserCollections(userId, token)
+                    if (response.isSuccessful && response.body() != null) {
+                        val previews = response.body()!!
+                        val collections = previews.map { preview ->
+                            Collection(
+                                id = preview.id.toString(),
+                                name = preview.name,
+                                ownerId = userId
+                            )
+                        }
+                        _uiState.update { state ->
+                            state.copy(
+                                user = state.user.copy(
+                                    collectionsPreview = collections,
+                                    collectionsCount = collections.size
+                                ),
+                                errorState = null
+                            )
+                        }
+                        return@launch
+                    }
+                }
+            } catch (e: Exception) {
+                // Fallback
             }
-        } catch (e: Exception) {
-            _uiState.update {
-                it.copy(
-                    errorState = CollectionsErrorType.LOAD_COLLECTIONS_FAILED
+
+            try {
+                val collections = CollectionsRepository.getByOwner(
+                    ownerId = userId,
+                    viewerUserId = _uiState.value.currentUserId
                 )
+                _uiState.update { state ->
+                    state.copy(
+                        user = state.user.copy(
+                            collectionsPreview = collections,
+                            collectionsCount = collections.size
+                        ),
+                        errorState = null
+                    )
+                }
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(errorState = CollectionsErrorType.LOAD_COLLECTIONS_FAILED)
+                }
             }
         }
     }
