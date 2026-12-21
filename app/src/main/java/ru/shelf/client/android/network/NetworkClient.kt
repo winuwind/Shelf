@@ -5,6 +5,7 @@ import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import ru.shelf.client.android.network.catalog.CatalogServiceApi
+import ru.shelf.client.android.network.collection.CollectionServiceApi
 import ru.shelf.client.android.network.moderation.ModerationServiceApi
 import ru.shelf.client.android.network.user.UserServiceApi
 import java.util.concurrent.TimeUnit
@@ -48,6 +49,15 @@ object NetworkClient {
             .addConverterFactory(GsonConverterFactory.create())
             .build()
             .create(CatalogServiceApi::class.java)
+    }
+
+    val collectionServiceApi: CollectionServiceApi by lazy {
+        Retrofit.Builder()
+            .baseUrl(ApiConfig.collectionServiceBaseUrl)
+            .client(okHttpClient)
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
+            .create(CollectionServiceApi::class.java)
     }
 }
 

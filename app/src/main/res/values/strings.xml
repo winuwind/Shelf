@@ -16,5 +16,6 @@
     <string name="user_service_base_url">http://10.0.2.2:8080/</string>
     <string name="moderation_service_base_url">http://10.0.2.2:8081/</string>
     <string name="catalog_service_base_url">http://10.0.2.2:5000/</string>
+    <string name="collection_service_base_url">http://10.0.2.2:5001/</string>
     <string name="internal_service_secret">CATALOG_SERVICE_TOKEN</string>
 </resources>
