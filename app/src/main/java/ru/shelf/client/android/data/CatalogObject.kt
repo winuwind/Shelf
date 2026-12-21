@@ -5,9 +5,9 @@ import androidx.compose.runtime.mutableStateListOf
 data class Category(
     val id: String,
     val name: String,
-    val listAvailableStatus: List<String>,
-    val isProgressAvailable: Boolean,
-    val unitProgress: String?
+    val listAvailableStatus: List<String> = emptyList(),
+    val isProgressAvailable: Boolean = false,
+    val unitProgress: String? = null
 )
 
 data class CatalogObject(

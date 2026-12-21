@@ -4,6 +4,7 @@ import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
+import ru.shelf.client.android.network.catalog.CatalogServiceApi
 import ru.shelf.client.android.network.moderation.ModerationServiceApi
 import ru.shelf.client.android.network.user.UserServiceApi
 import java.util.concurrent.TimeUnit
@@ -21,6 +22,7 @@ object NetworkClient {
             .writeTimeout(15, TimeUnit.SECONDS)
             .build()
     }
+
     val userServiceApi: UserServiceApi by lazy {
         Retrofit.Builder()
             .baseUrl(ApiConfig.userServiceBaseUrl)
@@ -37,6 +39,15 @@ object NetworkClient {
             .addConverterFactory(GsonConverterFactory.create())
             .build()
             .create(ModerationServiceApi::class.java)
+    }
+
+    val catalogServiceApi: CatalogServiceApi by lazy {
+        Retrofit.Builder()
+            .baseUrl(ApiConfig.catalogServiceBaseUrl)
+            .client(okHttpClient)
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
+            .create(CatalogServiceApi::class.java)
     }
 }
 

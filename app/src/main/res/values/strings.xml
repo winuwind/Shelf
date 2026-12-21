@@ -13,8 +13,8 @@
         <item>Вы можете воспользоваться функцией &lt;a href="restore_access"&gt;«Восстановить»&lt;/a&gt; на экране входа, указав e-mail от вашей учетной записи.</item>
     </string-array>
 
-    <!-- Микросервисная конфигурация (User & Moderation Services) -->
     <string name="user_service_base_url">http://10.0.2.2:8080/</string>
     <string name="moderation_service_base_url">http://10.0.2.2:8081/</string>
+    <string name="catalog_service_base_url">http://10.0.2.2:5000/</string>
     <string name="internal_service_secret">CATALOG_SERVICE_TOKEN</string>
 </resources>

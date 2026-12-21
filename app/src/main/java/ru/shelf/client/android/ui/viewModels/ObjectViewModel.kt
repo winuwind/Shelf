@@ -1,20 +1,22 @@
 package ru.shelf.client.android.ui.viewModels
 
-import androidx.compose.runtime.currentComposer
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import ru.shelf.client.android.data.CURRENT_USER_ID
 import ru.shelf.client.android.data.CatalogObject
-import ru.shelf.client.android.data.Collection
+import ru.shelf.client.android.data.Category
 import ru.shelf.client.android.data.CollectionVisibility
 import ru.shelf.client.android.data.Rating
 import ru.shelf.client.android.data.Review
 import ru.shelf.client.android.data.mockCatalogObjects
+import ru.shelf.client.android.network.NetworkClient
 import ru.shelf.client.android.ui.components.BannerType
-
+import ru.shelf.client.android.data.Collection
 
 data class ObjectDetailUiState(
     val catalogObject: CatalogObject = mockCatalogObjects.first(),
@@ -70,19 +72,65 @@ class ObjectViewModel : ViewModel() {
     val uiState: StateFlow<ObjectDetailUiState> = _uiState.asStateFlow()
 
     fun loadObject(objectId: String) {
-        val found = mockCatalogObjects.find { it.id == objectId } ?: mockCatalogObjects.first() //TODO: получение userRating, reviews, ratings,
-        _uiState.update { currentState ->
-            var flag = false
-            currentState.reviews.forEach { review ->
-                flag = flag || review.id == CURRENT_USER_ID
+        viewModelScope.launch {
+            try {
+                val numericId = objectId.toLongOrNull()
+                if (numericId != null) {
+                    val categoriesResponse = NetworkClient.catalogServiceApi.getCategories()
+                    val categoriesList = if (categoriesResponse.isSuccessful && categoriesResponse.body() != null) {
+                        categoriesResponse.body()!!.items
+                    } else emptyList()
+
+                    val response = NetworkClient.catalogServiceApi.getCatalogObjectDetail(numericId)
+                    if (response.isSuccessful && response.body() != null) {
+                        val dto = response.body()!!
+                        val matchedCategoryDto = categoriesList.find { it.id == dto.categoryId }
+                        val categoryName = matchedCategoryDto?.name ?: "Раздел ${dto.categoryId}"
+                        val categoryObj = Category(
+                            id = dto.categoryId.toString(),
+                            name = categoryName,
+                            listAvailableStatus = matchedCategoryDto?.capabilities?.allowedStatuses ?: emptyList(),
+                            isProgressAvailable = matchedCategoryDto?.capabilities?.supportsStatus ?: false
+                        )
+
+                        val remoteObj = CatalogObject(
+                            id = dto.id.toString(),
+                            category = categoryObj,
+                            title = dto.title,
+                            description = dto.description ?: "",
+                            imageUrl = dto.imageUrl,
+                            rating = dto.ratingSummary?.average,
+                            ratingsCount = dto.ratingSummary?.count ?: 0
+                        )
+                        _uiState.update { currentState ->
+                            currentState.copy(
+                                catalogObject = remoteObj,
+                                userStatus = remoteObj.status,
+                                userProgress = remoteObj.progress,
+                                userRating = remoteObj.myRating
+                            )
+                        }
+                        return@launch
+                    }
+                }
+            } catch (e: Exception) {
+                // Fallback to local mock object
             }
-            currentState.copy(
-                catalogObject = found,
-                userStatus = found.status,
-                userProgress = found.progress,
-                userRating = found.myRating,
-                myReviewExist = flag
-            )
+
+            val found = mockCatalogObjects.find { it.id == objectId } ?: mockCatalogObjects.first()
+            _uiState.update { currentState ->
+                var flag = false
+                currentState.reviews.forEach { review ->
+                    flag = flag || review.id == CURRENT_USER_ID
+                }
+                currentState.copy(
+                    catalogObject = found,
+                    userStatus = found.status,
+                    userProgress = found.progress,
+                    userRating = found.myRating,
+                    myReviewExist = flag
+                )
+            }
         }
     }
 
@@ -96,7 +144,6 @@ class ObjectViewModel : ViewModel() {
 
     fun onUpdateUserStatusDismiss(){
         _uiState.update { currentState ->
-
             currentState.copy(isStatusChangeShown = false, userStatus = currentState.catalogObject.status)
         }
     }
