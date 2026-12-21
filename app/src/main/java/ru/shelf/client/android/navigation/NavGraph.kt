@@ -333,7 +333,8 @@ fun AppNavGraph(
                     ru.shelf.client.android.ui.screens.objects.ObjectDetailScreen(
                         objectId = objectId,
                         isAuthorized = isAuthorized,
-                        onBackClick = { navController.popBackStack() }
+                        onBackClick = { navController.popBackStack() },
+                        onCreateCollectionClick = { navController.navigate(Routes.CreateCollection.route) }
                     )
                 }
 
