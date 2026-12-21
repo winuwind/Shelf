@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -54,7 +55,8 @@ fun AdminModerationScreen(
         onCloseFilterClick = { viewModel.closeFilterDialog() },
         onSelectFilterStatus = { viewModel.setFilterStatus(it) },
         onApplicationClick = onApplicationClick,
-        onRetryClick = { viewModel.retryLoading() }
+        onRetryClick = { viewModel.retryLoading() },
+        onLoadMore = { viewModel.loadMoreApplications() }
     )
 }
 
@@ -69,7 +71,8 @@ fun AdminModerationContent(
     onCloseFilterClick: () -> Unit,
     onSelectFilterStatus: (ApplicationStatus?) -> Unit,
     onApplicationClick: (String) -> Unit,
-    onRetryClick: () -> Unit
+    onRetryClick: () -> Unit,
+    onLoadMore: () -> Unit = {}
 ) {
     Box(
         modifier = Modifier
@@ -275,7 +278,20 @@ fun AdminModerationContent(
             }
 
             else -> {
+                val listState = rememberLazyListState()
+                val shouldLoadMore = remember {
+                    derivedStateOf {
+                        val totalItems = listState.layoutInfo.totalItemsCount
+                        val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+                        totalItems > 0 && lastVisible >= totalItems - 3
+                    }
+                }
+                LaunchedEffect(shouldLoadMore.value) {
+                    if (shouldLoadMore.value) onLoadMore()
+                }
+
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {

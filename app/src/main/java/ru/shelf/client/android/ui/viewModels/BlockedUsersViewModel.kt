@@ -14,6 +14,8 @@ import ru.shelf.client.android.network.TokenManager
 
 data class BlockedUsersUiState(
     val users: List<UserListItem> = emptyList(),
+    val nextCursor: String? = null,
+    val isLoadingMore: Boolean = false,
     val isLoadFailed: Boolean = false,
     val unblockFailedUser: UserListItem? = null
 )
@@ -34,7 +36,8 @@ class BlockedUsersViewModel : ViewModel() {
                 if (token != null) {
                     val response = NetworkClient.userServiceApi.getBlockedUsers(limit = 20, authHeader = token)
                     if (response.isSuccessful && response.body() != null) {
-                        val items = response.body()!!.items.map { dto ->
+                        val body = response.body()!!
+                        val items = body.items.map { dto ->
                             UserListItem(
                                 id = dto.id,
                                 name = dto.username,
@@ -45,6 +48,7 @@ class BlockedUsersViewModel : ViewModel() {
                         _uiState.update {
                             it.copy(
                                 users = items,
+                                nextCursor = body.nextCursor,
                                 isLoadFailed = false,
                                 unblockFailedUser = null
                             )
@@ -70,6 +74,43 @@ class BlockedUsersViewModel : ViewModel() {
                     it.copy(isLoadFailed = true)
                 }
             }
+        }
+    }
+
+    fun loadMoreBlockedUsers() {
+        val cursor = _uiState.value.nextCursor ?: return
+        if (_uiState.value.isLoadingMore) return
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingMore = true) }
+            try {
+                val token = TokenManager.authHeader
+                if (token != null) {
+                    val response = NetworkClient.userServiceApi.getBlockedUsers(limit = 20, cursor = cursor, authHeader = token)
+                    if (response.isSuccessful && response.body() != null) {
+                        val body = response.body()!!
+                        val newItems = body.items.map { dto ->
+                            UserListItem(
+                                id = dto.id,
+                                name = dto.username,
+                                initial = dto.username.take(1).uppercase(),
+                                avatarUrl = dto.avatarUrl
+                            )
+                        }
+                        _uiState.update {
+                            it.copy(
+                                users = it.users + newItems,
+                                nextCursor = body.nextCursor,
+                                isLoadingMore = false
+                            )
+                        }
+                        return@launch
+                    }
+                }
+            } catch (e: Exception) {
+                // Ignore
+            }
+            _uiState.update { it.copy(isLoadingMore = false) }
         }
     }
 

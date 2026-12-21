@@ -42,6 +42,8 @@ data class SearchUiState(
     val searchQuery: String = "",
     val usersResult: List<User> = emptyList(),
     val communitiesResult: List<Community> = emptyList(),
+    val usersNextCursor: String? = null,
+    val isLoadingMore: Boolean = false,
     val isLoading: Boolean = false,
     val isError: Boolean = false
 ) {
@@ -86,6 +88,42 @@ class SearchViewModel : ViewModel() {
         performSearch()
     }
 
+    fun loadMoreUsers() {
+        val currentState = _uiState.value
+        val cursor = currentState.usersNextCursor ?: return
+        if (currentState.isLoadingMore || currentState.selectedTab != SearchTab.USERS) return
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingMore = true) }
+            try {
+                val query = currentState.searchQuery.trim()
+                val response = NetworkClient.userServiceApi.searchUsers(query = query, limit = 20, cursor = cursor)
+                if (response.isSuccessful && response.body() != null) {
+                    val body = response.body()!!
+                    val newItems = body.items.map { card ->
+                        User(
+                            id = card.id,
+                            name = card.username,
+                            avatarUrl = card.avatarUrl,
+                            bio = "Пользователь «Полка»"
+                        )
+                    }
+                    _uiState.update {
+                        it.copy(
+                            usersResult = it.usersResult + newItems,
+                            usersNextCursor = body.nextCursor,
+                            isLoadingMore = false
+                        )
+                    }
+                    return@launch
+                }
+            } catch (e: Exception) {
+                // Ignore
+            }
+            _uiState.update { it.copy(isLoadingMore = false) }
+        }
+    }
+
     private fun performSearch() {
         val query = _uiState.value.searchQuery.trim()
 
@@ -93,7 +131,8 @@ class SearchViewModel : ViewModel() {
             _uiState.update {
                 it.copy(
                     usersResult = emptyList(),
-                    communitiesResult = emptyList()
+                    communitiesResult = emptyList(),
+                    usersNextCursor = null
                 )
             }
             return
@@ -105,7 +144,8 @@ class SearchViewModel : ViewModel() {
             try {
                 val response = NetworkClient.userServiceApi.searchUsers(query = query, limit = 20)
                 if (response.isSuccessful && response.body() != null) {
-                    val remoteUsers = response.body()!!.items.map { card ->
+                    val body = response.body()!!
+                    val remoteUsers = body.items.map { card ->
                         User(
                             id = card.id,
                             name = card.username,
@@ -120,7 +160,8 @@ class SearchViewModel : ViewModel() {
                                     user.name.contains(query, ignoreCase = true) || user.bio.contains(query, ignoreCase = true)
                                 }
                             },
-                            communitiesResult = filteredCommunities
+                            communitiesResult = filteredCommunities,
+                            usersNextCursor = body.nextCursor
                         )
                     }
                     return@launch
@@ -136,7 +177,8 @@ class SearchViewModel : ViewModel() {
             _uiState.update {
                 it.copy(
                     usersResult = filteredUsers,
-                    communitiesResult = filteredCommunities
+                    communitiesResult = filteredCommunities,
+                    usersNextCursor = null
                 )
             }
         }

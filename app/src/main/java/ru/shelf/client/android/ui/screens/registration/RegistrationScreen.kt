@@ -52,7 +52,7 @@ fun RegistrationScreen(
         onConfirmPasswordChange = { viewModel.onConfirmPasswordChange(it) },
         onPasswordVisibilityToggle = { viewModel.togglePasswordVisibility() },
         onConfirmPasswordVisibilityToggle = { viewModel.toggleConfirmPasswordVisibility() },
-        onRegisterClick = { viewModel.register(onRegisterSuccess, onRegisterError) },
+        onRegisterClick = { viewModel.register(onNavigateToSignIn, onRegisterError) },
         onNavigateToSignIn = onNavigateToSignIn
     )
 }

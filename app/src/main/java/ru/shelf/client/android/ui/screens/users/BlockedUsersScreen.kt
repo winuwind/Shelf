@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -47,7 +48,8 @@ fun BlockedUsersScreen(
         onUserClick = onUserClick,
         onUnblockClick = viewModel::unblock,
         onRetryUnblockClick = viewModel::retryUnblock,
-        onRetryLoadClick = viewModel::retryLoad
+        onRetryLoadClick = viewModel::retryLoad,
+        onLoadMore = viewModel::loadMoreBlockedUsers
     )
 }
 
@@ -60,7 +62,8 @@ fun BlockedUsersContent(
     onUserClick: (UserListItem) -> Unit = {},
     onUnblockClick: (UserListItem) -> Unit = {},
     onRetryUnblockClick: () -> Unit = {},
-    onRetryLoadClick: () -> Unit = {}
+    onRetryLoadClick: () -> Unit = {},
+    onLoadMore: () -> Unit = {}
 ) {
     Column(
         modifier = Modifier
@@ -84,7 +87,8 @@ fun BlockedUsersContent(
                 unblockFailedUser = unblockFailedUser,
                 onUserClick = onUserClick,
                 onUnblockClick = onUnblockClick,
-                onRetryUnblockClick = onRetryUnblockClick
+                onRetryUnblockClick = onRetryUnblockClick,
+                onLoadMore = onLoadMore
             )
         }
     }
@@ -96,9 +100,24 @@ private fun BlockedUsersList(
     unblockFailedUser: UserListItem?,
     onUserClick: (UserListItem) -> Unit,
     onUnblockClick: (UserListItem) -> Unit,
-    onRetryUnblockClick: () -> Unit
+    onRetryUnblockClick: () -> Unit,
+    onLoadMore: () -> Unit = {}
 ) {
+    val listState = rememberLazyListState()
+    val shouldLoadMore = remember {
+        derivedStateOf {
+            val totalItems = listState.layoutInfo.totalItemsCount
+            val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            totalItems > 0 && lastVisible >= totalItems - 3
+        }
+    }
+
+    LaunchedEffect(shouldLoadMore.value) {
+        if (shouldLoadMore.value) onLoadMore()
+    }
+
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
             horizontal = 20.dp,

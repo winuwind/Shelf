@@ -17,7 +17,9 @@ data class AdminModerationUiState(
     val filterStatus: ApplicationStatus? = ApplicationStatus.MODERATION,
     val isFilterDialogVisible: Boolean = false,
     val isLoadingError: Boolean = false,
-    val applications: List<ApplicationDetail> = emptyList()
+    val applications: List<ApplicationDetail> = emptyList(),
+    val nextCursor: String? = null,
+    val isLoadingMore: Boolean = false
 )
 
 class AdminModerationViewModel : ViewModel() {
@@ -46,7 +48,8 @@ class AdminModerationViewModel : ViewModel() {
                         userBearerHeader = token
                     )
                     if (response.isSuccessful && response.body() != null) {
-                        val remoteList = response.body()!!.items.map { dto ->
+                        val body = response.body()!!
+                        val remoteList = body.items.map { dto ->
                             ApplicationDetail(
                                 id = dto.id,
                                 title = dto.title,
@@ -62,7 +65,11 @@ class AdminModerationViewModel : ViewModel() {
                             )
                         }
                         _uiState.update {
-                            it.copy(applications = remoteList, isLoadingError = false)
+                            it.copy(
+                                applications = remoteList,
+                                nextCursor = body.nextCursor,
+                                isLoadingError = false
+                            )
                         }
                         return@launch
                     }
@@ -80,9 +87,67 @@ class AdminModerationViewModel : ViewModel() {
             _uiState.update {
                 it.copy(
                     applications = filtered,
+                    nextCursor = null,
                     isLoadingError = false
                 )
             }
+        }
+    }
+
+    fun loadMoreApplications() {
+        val currentState = _uiState.value
+        val cursor = currentState.nextCursor ?: return
+        if (currentState.isLoadingMore) return
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingMore = true) }
+            val statusParam = when (currentState.filterStatus) {
+                ApplicationStatus.MODERATION -> "pending"
+                ApplicationStatus.APPROVED -> "approved"
+                ApplicationStatus.REJECTED -> "rejected"
+                null -> null
+            }
+
+            try {
+                val token = TokenManager.authHeader
+                if (token != null) {
+                    val response = NetworkClient.moderationServiceApi.listCatalogSubmissions(
+                        status = statusParam,
+                        limit = 20,
+                        cursor = cursor,
+                        userBearerHeader = token
+                    )
+                    if (response.isSuccessful && response.body() != null) {
+                        val body = response.body()!!
+                        val remoteList = body.items.map { dto ->
+                            ApplicationDetail(
+                                id = dto.id,
+                                title = dto.title,
+                                sendDate = dto.createdAt,
+                                proposedCategory = dto.proposedCategoryName ?: "Книги",
+                                description = dto.description ?: "",
+                                status = when (dto.status) {
+                                    "approved" -> ApplicationStatus.APPROVED
+                                    "rejected" -> ApplicationStatus.REJECTED
+                                    else -> ApplicationStatus.MODERATION
+                                },
+                                fileName = dto.imageUrl
+                            )
+                        }
+                        _uiState.update {
+                            it.copy(
+                                applications = it.applications + remoteList,
+                                nextCursor = body.nextCursor,
+                                isLoadingMore = false
+                            )
+                        }
+                        return@launch
+                    }
+                }
+            } catch (e: Exception) {
+                // Fallback
+            }
+            _uiState.update { it.copy(isLoadingMore = false) }
         }
     }
 

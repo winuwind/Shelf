@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -70,7 +71,10 @@ fun FriendsScreen(
         onAcceptRequestClick = { viewModel.acceptRequest(it) },
         onDeclineRequestClick = { viewModel.declineRequest(it) },
         onCancelRequestClick = { viewModel.cancelRequest(it) },
-        onRetryErrorClick = { viewModel.retryError() }
+        onRetryErrorClick = { viewModel.retryError() },
+        onLoadMoreFriends = { viewModel.loadMoreFriends() },
+        onLoadMoreIncoming = { viewModel.loadMoreIncomingRequests() },
+        onLoadMoreOutgoing = { viewModel.loadMoreOutgoingRequests() }
     )
 }
 
@@ -97,7 +101,10 @@ fun FriendsScreen(
     onAcceptRequestClick: (Friend) -> Unit = {},
     onDeclineRequestClick: (Friend) -> Unit = {},
     onCancelRequestClick: (Friend) -> Unit = {},
-    onRetryErrorClick: () -> Unit = {}
+    onRetryErrorClick: () -> Unit = {},
+    onLoadMoreFriends: () -> Unit = {},
+    onLoadMoreIncoming: () -> Unit = {},
+    onLoadMoreOutgoing: () -> Unit = {}
 ) {
     val isMe = user.id == currentUserId || user.isCurrentUser
     var selectedTab by remember { mutableIntStateOf(initialTab) }
@@ -134,7 +141,8 @@ fun FriendsScreen(
             when (selectedTab) {
                 0 -> MyFriendsTabContent(
                     friends = user.friendsPreview,
-                    onUserClick = onUserClick
+                    onUserClick = onUserClick,
+                    onLoadMore = onLoadMoreFriends
                 )
                 1 -> IncomingRequestsTabContent(
                     requests = incomingRequests,
@@ -144,14 +152,16 @@ fun FriendsScreen(
                     onDecline = { friend ->
                         onDeclineRequestClick(friend)
                     },
-                    onUserClick = onUserClick
+                    onUserClick = onUserClick,
+                    onLoadMore = onLoadMoreIncoming
                 )
                 2 -> OutgoingRequestsTabContent(
                     requests = outgoingRequests,
                     onCancel = { friend ->
                         onCancelRequestClick(friend)
                     },
-                    onUserClick = onUserClick
+                    onUserClick = onUserClick,
+                    onLoadMore = onLoadMoreOutgoing
                 )
             }
         } else {
@@ -347,7 +357,8 @@ fun FriendsTabs(
 @Composable
 fun MyFriendsTabContent(
     friends: List<Friend>,
-    onUserClick: (Friend) -> Unit
+    onUserClick: (Friend) -> Unit,
+    onLoadMore: () -> Unit = {}
 ) {
     if (friends.isEmpty()) {
         EmptyFriendsView(
@@ -356,7 +367,20 @@ fun MyFriendsTabContent(
             subtitle = "Добавляйте людей в друзья, чтобы делиться коллекциями."
         )
     } else {
+        val listState = rememberLazyListState()
+        val shouldLoadMore = remember {
+            derivedStateOf {
+                val totalItems = listState.layoutInfo.totalItemsCount
+                val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+                totalItems > 0 && lastVisible >= totalItems - 3
+            }
+        }
+        LaunchedEffect(shouldLoadMore.value) {
+            if (shouldLoadMore.value) onLoadMore()
+        }
+
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)
         ) {
@@ -392,7 +416,8 @@ fun IncomingRequestsTabContent(
     requests: List<Friend>,
     onAccept: (Friend) -> Unit,
     onDecline: (Friend) -> Unit,
-    onUserClick: (Friend) -> Unit
+    onUserClick: (Friend) -> Unit,
+    onLoadMore: () -> Unit = {}
 ) {
     if (requests.isEmpty()) {
         EmptyFriendsView(
@@ -401,7 +426,20 @@ fun IncomingRequestsTabContent(
             subtitle = "Когда кто-то захочет добавить вас в друзья, заявка появится здесь."
         )
     } else {
+        val listState = rememberLazyListState()
+        val shouldLoadMore = remember {
+            derivedStateOf {
+                val totalItems = listState.layoutInfo.totalItemsCount
+                val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+                totalItems > 0 && lastVisible >= totalItems - 3
+            }
+        }
+        LaunchedEffect(shouldLoadMore.value) {
+            if (shouldLoadMore.value) onLoadMore()
+        }
+
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)
         ) {
@@ -441,7 +479,8 @@ fun IncomingRequestsTabContent(
 fun OutgoingRequestsTabContent(
     requests: List<Friend>,
     onCancel: (Friend) -> Unit,
-    onUserClick: (Friend) -> Unit
+    onUserClick: (Friend) -> Unit,
+    onLoadMore: () -> Unit = {}
 ) {
     if (requests.isEmpty()) {
         EmptyFriendsView(
@@ -450,7 +489,20 @@ fun OutgoingRequestsTabContent(
             subtitle = "Здесь будут ваши заявки в друзья, на которые ещё не ответили."
         )
     } else {
+        val listState = rememberLazyListState()
+        val shouldLoadMore = remember {
+            derivedStateOf {
+                val totalItems = listState.layoutInfo.totalItemsCount
+                val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+                totalItems > 0 && lastVisible >= totalItems - 3
+            }
+        }
+        LaunchedEffect(shouldLoadMore.value) {
+            if (shouldLoadMore.value) onLoadMore()
+        }
+
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)
         ) {

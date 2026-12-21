@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -47,6 +48,7 @@ fun SearchScreen(
         onTabSelect = { viewModel.onTabSelect(it) },
         onClearQuery = { viewModel.clearSearchQuery() },
         onRetry = { viewModel.retrySearch() },
+        onLoadMoreUsers = { viewModel.loadMoreUsers() },
         onNavigateToUser = onNavigateToUser,
         onNavigateToCommunity = onNavigateToCommunity,
         onNavigateToCatalog = onNavigateToCatalog
@@ -60,6 +62,7 @@ fun SearchContent(
     onTabSelect: (SearchTab) -> Unit,
     onClearQuery: () -> Unit,
     onRetry: () -> Unit,
+    onLoadMoreUsers: () -> Unit = {},
     onNavigateToUser: (String) -> Unit,
     onNavigateToCommunity: (String) -> Unit,
     onNavigateToCatalog: () -> Unit = {}
@@ -188,7 +191,20 @@ fun SearchContent(
                 SearchEmptyResultsView(selectedTab = uiState.selectedTab)
             }
             uiState.selectedTab == SearchTab.USERS -> {
+                val listState = rememberLazyListState()
+                val shouldLoadMore = remember {
+                    derivedStateOf {
+                        val totalItems = listState.layoutInfo.totalItemsCount
+                        val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+                        totalItems > 0 && lastVisible >= totalItems - 3
+                    }
+                }
+                LaunchedEffect(shouldLoadMore.value) {
+                    if (shouldLoadMore.value) onLoadMoreUsers()
+                }
+
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
