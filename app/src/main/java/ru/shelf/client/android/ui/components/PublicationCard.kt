@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.compose.AsyncImage
 import coil.compose.SubcomposeAsyncImage
 import ru.shelf.client.android.R
 import ru.shelf.client.android.data.PublicationItem
@@ -628,9 +629,11 @@ private fun AuthorAvatar(
 ) {
     if (isAnonymous) {
         Box(modifier = Modifier.size(28.dp)) {
-            Image(
-                painter = painterResource(id = R.drawable.standard_avatar),
-                contentDescription = null,
+            AsyncImage(
+                model = authorAvatarUrl,
+                contentDescription = authorName,
+                placeholder = painterResource(id = R.drawable.standard_avatar),
+                error = painterResource(id = R.drawable.standard_avatar),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize().clip(CircleShape)
             )

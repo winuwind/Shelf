@@ -12,9 +12,9 @@ import ru.shelf.client.android.network.TokenManager
 import ru.shelf.client.android.network.user.LoginRequestDto
 
 data class SignInUiState(
-    val emailOrName: String = "",
-    val password: String = "",
-    val rememberMe: Boolean = true,
+    val emailOrName: String = TokenManager.savedIdentifier ?: "",
+    val password: String = TokenManager.savedPassword ?: "",
+    val rememberMe: Boolean = TokenManager.rememberMe || TokenManager.savedIdentifier != null,
     val isPasswordVisible: Boolean = false,
     val isLoading: Boolean = false,
     val errorMessage: String? = null
@@ -64,6 +64,13 @@ class SignInViewModel : ViewModel() {
                     val body = response.body()!!
                     TokenManager.accessToken = body.accessToken
                     TokenManager.refreshToken = body.refreshToken
+
+                    if (state.rememberMe) {
+                        TokenManager.saveCredentials(state.emailOrName, state.password)
+                    } else {
+                        TokenManager.clearCredentials()
+                    }
+
                     ru.shelf.client.android.data.UserSessionManager.updateFromOwnProfile(body.user)
                     val isModerator = body.user.role == "platform_moderator"
                     _uiState.update { it.copy(isLoading = false) }
@@ -77,9 +84,8 @@ class SignInViewModel : ViewModel() {
                     _uiState.update { it.copy(isLoading = false, errorMessage = errorMsg) }
                 }
             } catch (e: Exception) {
-                val isModerator = state.emailOrName.contains("admin", ignoreCase = true)
-                _uiState.update { it.copy(isLoading = false) }
-                onSuccess(isModerator)
+                _uiState.update { it.copy(isLoading = false, errorMessage = e.message) }
+
             }
         }
     }

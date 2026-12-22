@@ -20,7 +20,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import coil.compose.AsyncImage
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -468,11 +470,15 @@ private fun AdminApplicationInfoCard(
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.standard_object_cover),
+                        AsyncImage(
+                            model = application.fileName,
                             contentDescription = application.fileName,
-                            tint = Color.Unspecified,
-                            modifier = Modifier.size(width = 70.dp, height = 92.dp)
+                            placeholder = painterResource(id = R.drawable.standard_object_cover),
+                            error = painterResource(id = R.drawable.standard_object_cover),
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(width = 70.dp, height = 92.dp)
+                                .clip(RoundedCornerShape(8.dp))
                         )
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
@@ -765,11 +771,15 @@ private fun CatalogMatchCard(catalogObject: CatalogObject) {
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(
-            painter = painterResource(id = R.drawable.standard_object_cover),
+        AsyncImage(
+            model = catalogObject.imageUrl,
             contentDescription = catalogObject.title,
-            tint = Color.Unspecified,
-            modifier = Modifier.size(width = 58.dp, height = 80.dp)
+            placeholder = painterResource(id = R.drawable.standard_object_cover),
+            error = painterResource(id = R.drawable.standard_object_cover),
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .size(width = 58.dp, height = 80.dp)
+                .clip(RoundedCornerShape(8.dp))
         )
 
         Column(

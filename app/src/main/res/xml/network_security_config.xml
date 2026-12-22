@@ -5,5 +5,7 @@
         <domain includeSubdomains="false">localhost</domain>
         <domain includeSubdomains="false">127.0.0.1</domain>
         <domain includeSubdomains="false">84.237.50.145</domain>
+        <domain includeSubdomains="false">84.237.50.146</domain>
+        <domain includeSubdomains="false">10.117.189.144</domain>
     </domain-config>
 </network-security-config>

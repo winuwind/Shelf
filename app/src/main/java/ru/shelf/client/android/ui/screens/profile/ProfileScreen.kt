@@ -23,6 +23,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.seconds
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -383,9 +384,11 @@ fun ProfileHeader(user: User, isMe: Boolean) {
                 .clip(RoundedCornerShape(18.dp))
                 .background(Color(0xFFE5D5CD))
         ) {
-            Image(
-                painter = painterResource(id = R.drawable.standard_banner), //TODO: Получить баннер
+            AsyncImage(
+                model = user.coverUrl,
                 contentDescription = "Обложка",
+                placeholder = painterResource(id = R.drawable.standard_banner),
+                error = painterResource(id = R.drawable.standard_banner),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
             )
@@ -399,9 +402,11 @@ fun ProfileHeader(user: User, isMe: Boolean) {
                 .background(ScreenBgColor)
                 .padding(4.dp)
         ) {
-            Image(
-                painter = painterResource(id = R.drawable.standard_avatar), //TODO: Получение аватара по URL
+            AsyncImage(
+                model = user.avatarUrl,
                 contentDescription = "Аватар",
+                placeholder = painterResource(id = R.drawable.standard_avatar),
+                error = painterResource(id = R.drawable.standard_avatar),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxSize()
@@ -942,10 +947,13 @@ fun CommunitiesSection(user: User, onOpenCommunitiesClick: () -> Unit = {}) {
                             .clip(RoundedCornerShape(10.dp)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.community_not_found_and_standard_avatar), //TODO: Получение баннера сообщества
-                            contentDescription = null,
-                            tint = Color.Unspecified
+                        AsyncImage(
+                            model = community.imageUrl,
+                            contentDescription = community.name,
+                            placeholder = painterResource(id = R.drawable.community_not_found_and_standard_avatar),
+                            error = painterResource(id = R.drawable.community_not_found_and_standard_avatar),
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
                         )
                     }
                     Spacer(modifier = Modifier.width(12.dp))

@@ -27,6 +27,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.compose.AsyncImage
 import ru.shelf.client.android.R
 import ru.shelf.client.android.data.CatalogObject
 import ru.shelf.client.android.ui.theme.ShelfTheme
@@ -286,9 +287,11 @@ fun CatalogObjectCard(
                     .background(Color(0xFFFFE8DA)),
                 contentAlignment = Alignment.Center
             ) {
-                Image(
-                    painter = painterResource(id = R.drawable.standard_object_cover), //TODO: загрузка по url
-                    contentDescription = null,
+                AsyncImage(
+                    model = catalogObject.imageUrl,
+                    contentDescription = catalogObject.title,
+                    placeholder = painterResource(id = R.drawable.standard_object_cover),
+                    error = painterResource(id = R.drawable.standard_object_cover),
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )

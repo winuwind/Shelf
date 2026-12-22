@@ -20,6 +20,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
@@ -27,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
+import coil.compose.AsyncImage
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -295,10 +297,12 @@ fun ObjectDetailContent(
                             .height(200.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            painter = painterResource(R.drawable.standard_object_cover),
-                            contentDescription = null,
-                            tint = Color.Unspecified,
+                        AsyncImage(
+                            model = catalogObject.imageUrl,
+                            contentDescription = catalogObject.title,
+                            placeholder = painterResource(id = R.drawable.standard_object_cover),
+                            error = painterResource(id = R.drawable.standard_object_cover),
+                            contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize()
                         )
                     }
@@ -1649,12 +1653,15 @@ fun ReviewCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(
-                        painter = painterResource(R.drawable.standard_avatar), //TODO: Загрузка картинки
-                        contentDescription = null,
-                        tint = Color.Unspecified,
+                    AsyncImage(
+                        model = null,
+                        contentDescription = review.authorName,
+                        placeholder = painterResource(id = R.drawable.standard_avatar),
+                        error = painterResource(id = R.drawable.standard_avatar),
+                        contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .size(34.dp)
+                            .clip(CircleShape)
                     )
 
                     Column(

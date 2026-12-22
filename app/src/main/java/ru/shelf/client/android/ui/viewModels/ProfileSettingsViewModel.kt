@@ -1,14 +1,18 @@
 package ru.shelf.client.android.ui.viewModels
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import ru.shelf.client.android.data.CURRENT_USER_ID
 import ru.shelf.client.android.data.CollectionVisibility
 import ru.shelf.client.android.data.ProfilePrivacySettings
 import ru.shelf.client.android.data.UsersRepository
+import ru.shelf.client.android.network.NetworkClient
+import ru.shelf.client.android.network.TokenManager
 
 data class ProfileSettingsUiState(
     val displayName: String = "",
@@ -46,51 +50,85 @@ class ProfileSettingsViewModel : ViewModel() {
     }
 
     private fun loadProfileSettings() {
-        val user = UsersRepository.getById(CURRENT_USER_ID)
+        viewModelScope.launch {
+            try {
+                val token = TokenManager.authHeader
+                if (token != null) {
+                    val response = NetworkClient.userServiceApi.getOwnProfile(token)
+                    if (response.isSuccessful && response.body() != null) {
+                        val own = response.body()!!
+                        _uiState.update {
+                            it.copy(
+                                displayName = own.username,
+                                about = own.description ?: "",
+                                profilePrivacy = own.privacy.profileVisibility.run {
+                                    when(this) {
+                                        "friends" -> "Только друзья"
+                                        "private" -> "Только я"
+                                        else -> "Все"
+                                    }
+                                },
+                                descriptionPrivacy = own.privacy.descriptionVisibility.run {
+                                    when(this) {
+                                        "friends" -> "Только друзья"
+                                        "private" -> "Только я"
+                                        else -> "Все"
+                                    }
+                                },
+                                friendsPrivacy = own.privacy.friendsVisibility.run {
+                                    when(this) {
+                                        "friends" -> "Только друзья"
+                                        "private" -> "Только я"
+                                        else -> "Все"
+                                    }
+                                },
+                                communitiesPrivacy = own.privacy.communitiesVisibility.run {
+                                    when(this) {
+                                        "friends" -> "Только друзья"
+                                        "private" -> "Только я"
+                                        else -> "Все"
+                                    }
+                                },
+                                errorMessage = null
+                            )
+                        }
+                        return@launch
+                    }
+                }
+            } catch (e: Exception) {
+                // Fallback
+            }
 
-        if (user == null) {
-            _uiState.update {
-                it.copy(
-                    errorMessage = "Не удалось загрузить настройки профиля"
+            val user = UsersRepository.getById(CURRENT_USER_ID)
+            if (user == null) {
+                _uiState.update {
+                    it.copy(
+                        errorMessage = "Не удалось загрузить настройки профиля"
+                    )
+                }
+                return@launch
+            }
+
+            val privacy = privacySettings.getOrPut(user.id) {
+                ProfilePrivacySettings(
+                    profile = if (user.isPrivate) CollectionVisibility.FRIENDS_ONLY else CollectionVisibility.PUBLIC,
+                    description = if (user.isBioPrivate) CollectionVisibility.FRIENDS_ONLY else CollectionVisibility.PUBLIC,
+                    friends = if (user.isFriendsPrivate) CollectionVisibility.FRIENDS_ONLY else CollectionVisibility.PUBLIC,
+                    communities = if (user.isCommunitiesPrivate) CollectionVisibility.FRIENDS_ONLY else CollectionVisibility.PUBLIC
                 )
             }
-            return
-        }
 
-        val privacy = privacySettings.getOrPut(user.id) {
-            ProfilePrivacySettings(
-                profile = if (user.isPrivate)
-                    CollectionVisibility.FRIENDS_ONLY
-                else
-                    CollectionVisibility.PUBLIC,
-
-                description = if (user.isBioPrivate)
-                    CollectionVisibility.FRIENDS_ONLY
-                else
-                    CollectionVisibility.PUBLIC,
-
-                friends = if (user.isFriendsPrivate)
-                    CollectionVisibility.FRIENDS_ONLY
-                else
-                    CollectionVisibility.PUBLIC,
-
-                communities = if (user.isCommunitiesPrivate)
-                    CollectionVisibility.FRIENDS_ONLY
-                else
-                    CollectionVisibility.PUBLIC
-            )
-        }
-
-        _uiState.update {
-            it.copy(
-                displayName = user.name,
-                about = user.bio,
-                profilePrivacy = privacy.profile.toDisplayName(),
-                descriptionPrivacy = privacy.description.toDisplayName(),
-                friendsPrivacy = privacy.friends.toDisplayName(),
-                communitiesPrivacy = privacy.communities.toDisplayName(),
-                errorMessage = null
-            )
+            _uiState.update {
+                it.copy(
+                    displayName = user.name,
+                    about = user.bio,
+                    profilePrivacy = privacy.profile.toDisplayName(),
+                    descriptionPrivacy = privacy.description.toDisplayName(),
+                    friendsPrivacy = privacy.friends.toDisplayName(),
+                    communitiesPrivacy = privacy.communities.toDisplayName(),
+                    errorMessage = null
+                )
+            }
         }
     }
 
@@ -153,7 +191,6 @@ class ProfileSettingsViewModel : ViewModel() {
         val updatedUser = currentUser.copy(
             name = state.displayName.trim(),
             bio = state.about.trim(),
-
             isPrivate = privacy.profile != CollectionVisibility.PUBLIC,
             isBioPrivate = privacy.description != CollectionVisibility.PUBLIC,
             isFriendsPrivate = privacy.friends != CollectionVisibility.PUBLIC,
@@ -164,11 +201,9 @@ class ProfileSettingsViewModel : ViewModel() {
 
         if (isSaved) {
             privacySettings[currentUser.id] = privacy
-
             _uiState.update {
                 it.copy(errorMessage = null)
             }
-
             onSuccess()
         } else {
             _uiState.update {

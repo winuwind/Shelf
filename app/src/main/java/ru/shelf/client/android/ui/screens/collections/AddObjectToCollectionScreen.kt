@@ -22,6 +22,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import ru.shelf.client.android.R
 import ru.shelf.client.android.data.CatalogObject
 import ru.shelf.client.android.data.CollectionsRepository
@@ -282,7 +283,7 @@ private fun SelectableObjectCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            ObjectCover(width = 46.dp, height = 64.dp, corner = 6.dp)
+            ObjectCover(imageUrl = catalogObject.imageUrl, width = 46.dp, height = 64.dp, corner = 6.dp)
 
             Column(
                 modifier = Modifier.weight(1f),
@@ -383,6 +384,7 @@ private fun CompactObjectRow(
 
 @Composable
 private fun ObjectCover(
+    imageUrl: String? = null,
     width: Dp,
     height: Dp,
     corner: Dp
@@ -394,9 +396,11 @@ private fun ObjectCover(
             .background(Color(0xFFFFE8DA)),
         contentAlignment = Alignment.Center
     ) {
-        Image(
-            painter = painterResource(id = R.drawable.standard_object_cover), //TODO: загрузка по url
+        AsyncImage(
+            model = imageUrl,
             contentDescription = null,
+            placeholder = painterResource(id = R.drawable.standard_object_cover),
+            error = painterResource(id = R.drawable.standard_object_cover),
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize()
         )

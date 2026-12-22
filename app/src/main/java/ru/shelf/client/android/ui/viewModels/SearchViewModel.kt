@@ -139,7 +139,23 @@ class SearchViewModel : ViewModel() {
         }
 
         viewModelScope.launch {
-            val filteredCommunities = CommunitiesRepository.getSearchCommunities(query)
+            try {
+                val commResponse = NetworkClient.communityServiceApi.getCommunities(query = query, limit = 20)
+                if (commResponse.isSuccessful && commResponse.body() != null) {
+                    val remoteCommunities = commResponse.body()!!.items.map { dto ->
+                        Community(
+                            id = dto.id,
+                            name = dto.name,
+                            imageUrl = dto.imageUrl
+                        )
+                    }
+                    if (remoteCommunities.isNotEmpty()) {
+                        _uiState.update { it.copy(communitiesResult = remoteCommunities) }
+                    }
+                }
+            } catch (e: Exception) {
+                // Fallback
+            }
 
             try {
                 val response = NetworkClient.userServiceApi.searchUsers(query = query, limit = 20)
@@ -160,7 +176,6 @@ class SearchViewModel : ViewModel() {
                                     user.name.contains(query, ignoreCase = true) || user.bio.contains(query, ignoreCase = true)
                                 }
                             },
-                            communitiesResult = filteredCommunities,
                             usersNextCursor = body.nextCursor
                         )
                     }
@@ -173,6 +188,7 @@ class SearchViewModel : ViewModel() {
             val filteredUsers = mockSearchUsers.filter {
                 it.name.contains(query, ignoreCase = true) || it.bio.contains(query, ignoreCase = true)
             }
+            val filteredCommunities = CommunitiesRepository.getSearchCommunities(query)
 
             _uiState.update {
                 it.copy(
