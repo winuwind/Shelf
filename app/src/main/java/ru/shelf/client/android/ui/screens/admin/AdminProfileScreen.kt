@@ -23,12 +23,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ru.shelf.client.android.R
 import ru.shelf.client.android.data.User
-import ru.shelf.client.android.data.mockUserAdmin
 import ru.shelf.client.android.ui.theme.ShelfTheme
 
 @Composable
 fun AdminProfileScreen(
-    user: User = mockUserAdmin,
+    user: User,
     onOpenModerationClick: () -> Unit = {},
     onLogoutClick: () -> Unit = {}
 ) {
@@ -166,6 +165,6 @@ fun AdminProfileScreen(
 @Composable
 fun Preview_AdminProfileScreen() {
     ShelfTheme {
-        AdminProfileScreen()
+        AdminProfileScreen(user = User(id = "", name = "jckd", email = "khgud", bio = "kjg"))
     }
 }

@@ -26,6 +26,8 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import coil.compose.AsyncImage
+import ru.shelf.client.android.ui.components.BannerType
+import ru.shelf.client.android.ui.components.FloatingNotificationBannerHost
 
 @Composable
 fun ProfileSettingsScreen(
@@ -46,216 +48,218 @@ fun ProfileSettingsScreen(
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color(0xFFFFF9F5))
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp)
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(top = 12.dp, bottom = 20.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(Color(0xFFFFE8DA))
-                    .clickable(onClick = onBackClick),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    painterResource(R.drawable.back_arrow_to_certain_screen),
-                    null,
-                    tint = Color.Unspecified
-                )
-            }
-
-            Spacer(modifier = Modifier.width(12.dp))
-
-            Text(
-                text = "Профиль",
-                fontSize = 19.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFF352A26)
-            )
-        }
-
-        Text(
-            text = "Баннер",
-            color = Color(0xFF352A26),
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Bold
-        )
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(100.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(Color(0xFFF4D5C5)),
-            contentAlignment = Alignment.BottomEnd
-        ) {
-            if (bannerUri != null) {
-                AsyncImage(
-                    model = bannerUri,
-                    contentDescription = "Баннер профиля",
-                    modifier = Modifier.matchParentSize(),
-                    contentScale = androidx.compose.ui.layout.ContentScale.Crop
-                )
-            }
-
-            Icon(
-                painter = painterResource(R.drawable.settings_edit_banner),
-                contentDescription = "Изменить баннер",
-                tint = Color.Unspecified,
-                modifier = Modifier
-                    .padding(10.dp)
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .clickable {
-                        bannerPicker.launch("image/*")
-                    }
-            )
-        }
-
-        Text(
-            text = "Информация о вас",
-            color = Color(0xFF352A26),
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(top = 14.dp)
-        )
-
-        OutlinedTextField(
-            value = uiState.displayName,
-            onValueChange = viewModel::onDisplayNameChange,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 6.dp),
-            placeholder = {
-                Text(text = "Имя пользователя")
-            },
-            shape = RoundedCornerShape(12.dp),
-            colors = profileFieldColors()
-        )
-
-        OutlinedTextField(
-            value = uiState.about,
-            onValueChange = viewModel::onAboutChange,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp),
-            placeholder = {
-                Text(text = "Расскажите о себе")
-            },
-            minLines = 2,
-            shape = RoundedCornerShape(12.dp),
-            colors = profileFieldColors()
-        )
-
-        Spacer(modifier = Modifier.height(14.dp))
-
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(Color.White)
-                .padding(horizontal = 14.dp, vertical = 12.dp)
+                .fillMaxSize()
+                .background(Color(0xFFFFF9F5))
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
         ) {
-            Text(
-                text = "Приватность",
-                color = Color(0xFFB64D27),
-                fontWeight = FontWeight.Bold,
-                fontSize = 13.sp
-            )
-
-            PrivacyChoice(
-                label = "Профиль целиком",
-                value = uiState.profilePrivacy,
-                onChange = viewModel::onProfilePrivacyChange
-            )
-
-            HorizontalDivider(color = Color(0xFFF0E6DF))
-
-            PrivacyChoice(
-                label = "Описание пользователя",
-                value = uiState.descriptionPrivacy,
-                onChange = viewModel::onDescriptionPrivacyChange
-            )
-
-            HorizontalDivider(color = Color(0xFFF0E6DF))
-
-            PrivacyChoice(
-                label = "Друзья",
-                value = uiState.friendsPrivacy,
-                onChange = viewModel::onFriendsPrivacyChange
-            )
-
-            HorizontalDivider(color = Color(0xFFF0E6DF))
-
-            PrivacyChoice(
-                label = "Сообщества",
-                value = uiState.communitiesPrivacy,
-                onChange = viewModel::onCommunitiesPrivacyChange
-            )
-        }
-
-        if (uiState.errorMessage != null) {
-            Text(
-                text = uiState.errorMessage.orEmpty(),
-                color = Color(0xFFDC2626),
-                fontSize = 13.sp,
-                modifier = Modifier.padding(top = 10.dp)
-            )
-        }
-
-        Button(
-            onClick = {
-                viewModel.saveProfile {
-                    onSaveClick()
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(top = 12.dp, bottom = 20.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFFFFE8DA))
+                        .clickable(onClick = onBackClick),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painterResource(R.drawable.back_arrow_to_certain_screen),
+                        null,
+                        tint = Color.Unspecified
+                    )
                 }
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 14.dp)
-                .height(48.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Color(0xFFB64D27)
-            ),
-            shape = RoundedCornerShape(10.dp)
-        ) {
-            Text(
-                text = "Сохранить",
-                color = Color.White,
-                fontWeight = FontWeight.SemiBold
-            )
-        }
 
-        Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.width(12.dp))
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 28.dp, bottom = 20.dp)
-                .clickable { onExit() },
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.exit),
-                contentDescription = "Выход",
-                tint = Color.Unspecified,
-                modifier = Modifier.size(20.dp)
-            )
-
-            Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = "Профиль",
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF352A26)
+                )
+            }
 
             Text(
-                text = "Выход",
-                color = Color(0xFFDC2626),
+                text = "Баннер",
+                color = Color(0xFF352A26),
                 fontSize = 15.sp,
-                fontWeight = FontWeight.Medium
+                fontWeight = FontWeight.Bold
+            )
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(100.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0xFFF4D5C5)),
+                contentAlignment = Alignment.BottomEnd
+            ) {
+                if (bannerUri != null) {
+                    AsyncImage(
+                        model = bannerUri,
+                        contentDescription = "Баннер профиля",
+                        modifier = Modifier.matchParentSize(),
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                    )
+                }
+
+                Icon(
+                    painter = painterResource(R.drawable.settings_edit_banner),
+                    contentDescription = "Изменить баннер",
+                    tint = Color.Unspecified,
+                    modifier = Modifier
+                        .padding(10.dp)
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .clickable {
+                            bannerPicker.launch("image/*")
+                        }
+                )
+            }
+
+            Text(
+                text = "Информация о вас",
+                color = Color(0xFF352A26),
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(top = 14.dp)
+            )
+
+            OutlinedTextField(
+                value = uiState.displayName,
+                onValueChange = viewModel::onDisplayNameChange,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp),
+                placeholder = {
+                    Text(text = "Имя пользователя")
+                },
+                shape = RoundedCornerShape(12.dp),
+                colors = profileFieldColors()
+            )
+
+            OutlinedTextField(
+                value = uiState.about,
+                onValueChange = viewModel::onAboutChange,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+                placeholder = {
+                    Text(text = "Расскажите о себе")
+                },
+                minLines = 2,
+                shape = RoundedCornerShape(12.dp),
+                colors = profileFieldColors()
+            )
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color.White)
+                    .padding(horizontal = 14.dp, vertical = 12.dp)
+            ) {
+                Text(
+                    text = "Приватность",
+                    color = Color(0xFFB64D27),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp
+                )
+
+                PrivacyChoice(
+                    label = "Профиль целиком",
+                    value = uiState.profilePrivacy,
+                    onChange = viewModel::onProfilePrivacyChange
+                )
+
+                HorizontalDivider(color = Color(0xFFF0E6DF))
+
+                PrivacyChoice(
+                    label = "Описание пользователя",
+                    value = uiState.descriptionPrivacy,
+                    onChange = viewModel::onDescriptionPrivacyChange
+                )
+
+                HorizontalDivider(color = Color(0xFFF0E6DF))
+
+                PrivacyChoice(
+                    label = "Друзья",
+                    value = uiState.friendsPrivacy,
+                    onChange = viewModel::onFriendsPrivacyChange
+                )
+
+                HorizontalDivider(color = Color(0xFFF0E6DF))
+
+                PrivacyChoice(
+                    label = "Сообщества",
+                    value = uiState.communitiesPrivacy,
+                    onChange = viewModel::onCommunitiesPrivacyChange
+                )
+            }
+
+            Button(
+                onClick = {
+                    viewModel.saveProfile {
+                        onSaveClick()
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 14.dp)
+                    .height(48.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFFB64D27)
+                ),
+                shape = RoundedCornerShape(10.dp)
+            ) {
+                Text(
+                    text = "Сохранить",
+                    color = Color.White,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 28.dp, bottom = 20.dp)
+                    .clickable { onExit() },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.exit),
+                    contentDescription = "Выход",
+                    tint = Color.Unspecified,
+                    modifier = Modifier.size(20.dp)
+                )
+
+                Spacer(modifier = Modifier.width(10.dp))
+
+                Text(
+                    text = "Выход",
+                    color = Color(0xFFDC2626),
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+        }
+        if (uiState.errorMessage != null) {
+            FloatingNotificationBannerHost(
+                message = uiState.errorMessage,
+                typeError = BannerType.Failed
             )
         }
     }

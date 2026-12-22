@@ -25,17 +25,7 @@ fun CategorySelectionScreen(
     onBackClick: () -> Unit = {},
     onCategorySelected: (String) -> Unit = {}
 ) {
-    val categories = listOf(
-        "Книги",
-        "Манга",
-        "Мультфильмы",
-        "Фильмы",
-        "Аниме",
-        "Видеоигры",
-        "Фигурки",
-        "Сериалы",
-        "Другой раздел"
-    )
+    val categories = emptyList<String>() //TODO: нужна вьюмодель и получение данных от сервиса
 
     Column(
         modifier = Modifier

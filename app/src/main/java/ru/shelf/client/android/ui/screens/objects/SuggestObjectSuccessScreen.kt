@@ -24,7 +24,7 @@ import ru.shelf.client.android.R
 import ru.shelf.client.android.data.ApplicationStatus
 
 @Composable
-fun SuggestObjectSuccessScreen(
+fun SuggestObjectSuccessScreen( //TODO: добавить вьюмодель
     application: ApplicationDetail,
     onBackClick: () -> Unit = {},
     onMyApplicationsClick: () -> Unit = {}

@@ -25,8 +25,6 @@ import ru.shelf.client.android.R
 import ru.shelf.client.android.data.CURRENT_USER_ID
 import ru.shelf.client.android.data.Community
 import ru.shelf.client.android.data.User
-import ru.shelf.client.android.data.mockUserAnna
-import ru.shelf.client.android.data.mockUserMe
 import ru.shelf.client.android.ui.components.BannerType
 import ru.shelf.client.android.ui.components.CommunityAvatarImage
 import ru.shelf.client.android.ui.components.FloatingNotificationBannerHost
@@ -71,7 +69,7 @@ fun CommunitiesScreen(
 
 @Composable
 fun CommunitiesScreen(
-    user: User = mockUserMe,
+    user: User,
     currentUserId: String = CURRENT_USER_ID,
     errorState: CommunitiesErrorType? = null,
     bannerNotification: String? = null,
@@ -321,68 +319,6 @@ fun EmptyCommunitiesView(
             color = Color(0xFF84736B),
             textAlign = TextAlign.Center,
             lineHeight = 24.sp
-        )
-    }
-}
-
-@Preview(name = "1. Список сообществ (Свой)", showBackground = true, device = "id:pixel_5")
-@Composable
-fun Preview_Communities_MyList() {
-    ShelfTheme {
-        CommunitiesScreen(user = mockUserMe)
-    }
-}
-
-@Preview(name = "2. Список сообществ (Другой пользователь)", showBackground = true, device = "id:pixel_5")
-@Composable
-fun Preview_Communities_OtherList() {
-    ShelfTheme {
-        CommunitiesScreen(user = mockUserAnna)
-    }
-}
-
-@Preview(name = "3. Пустой список сообществ (Свой)", showBackground = true, device = "id:pixel_5")
-@Composable
-fun Preview_Communities_EmptyMy() {
-    ShelfTheme {
-        CommunitiesScreen(user = mockUserMe.copy(communitiesPreview = emptyList()))
-    }
-}
-
-@Preview(name = "4. Пустой список сообществ (Другой пользователь)", showBackground = true, device = "id:pixel_5")
-@Composable
-fun Preview_Communities_EmptyOther() {
-    ShelfTheme {
-        CommunitiesScreen(user = mockUserAnna.copy(communitiesPreview = emptyList(), isCommunitiesPrivate = false))
-    }
-}
-
-@Preview(name = "5. Скрытые сообщества другого пользователя", showBackground = true, device = "id:pixel_5")
-@Composable
-fun Preview_Communities_Private() {
-    ShelfTheme {
-        CommunitiesScreen(user = mockUserAnna.copy(isCommunitiesPrivate = true))
-    }
-}
-
-@Preview(name = "6. Ошибка загрузки сообществ", showBackground = true, device = "id:pixel_5")
-@Composable
-fun Preview_Communities_Error() {
-    ShelfTheme {
-        CommunitiesScreen(
-            user = mockUserMe,
-            errorState = CommunitiesErrorType.LOAD_COMMUNITIES_FAILED
-        )
-    }
-}
-
-@Preview(name = "7. Баннер уведомления", showBackground = true, device = "id:pixel_5")
-@Composable
-fun Preview_Communities_Banner() {
-    ShelfTheme {
-        CommunitiesScreen(
-            user = mockUserMe,
-            bannerNotification = "Не удалось открыть сообщество. Попробуйте позже"
         )
     }
 }

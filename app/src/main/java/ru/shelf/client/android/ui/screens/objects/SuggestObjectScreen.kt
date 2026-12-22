@@ -43,7 +43,7 @@ import ru.shelf.client.android.R
 import java.util.Locale
 
 @Composable
-fun SuggestObjectScreen(
+fun SuggestObjectScreen( //TODO: нет viewmodel
     initialCategory: String = "",
     onBackClick: () -> Unit = {},
     onSubmitClick: (title: String, category: String, desc: String, hasImage: Boolean) -> Unit = { _, _, _, _ -> },

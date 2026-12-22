@@ -13,7 +13,6 @@ import ru.shelf.client.android.data.CommunityAccessType
 import ru.shelf.client.android.data.CommunityValidation
 import ru.shelf.client.android.data.ProposalOption
 import ru.shelf.client.android.data.WhoCanPublishOption
-import ru.shelf.client.android.data.mockCategory
 import ru.shelf.client.android.ui.components.BannerType
 
 data class CreateCommunityUiState(
@@ -24,7 +23,7 @@ data class CreateCommunityUiState(
     val proposalOption: ProposalOption? = ProposalOption.ENABLED,
     val anonymousOption: AnonymousOption? = AnonymousOption.DISALLOWED,
     val selectedCategories: List<String> = emptyList(),
-    val availableCategories: List<String> = mockCategory.map { it.name },
+    val availableCategories: List<String> = emptyList(),
     val rulesText: String = "",
     val avatarUri: String? = null,
     val bannerUri: String? = null,

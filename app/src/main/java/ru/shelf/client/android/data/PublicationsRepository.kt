@@ -9,11 +9,7 @@ import kotlinx.coroutines.flow.update
 
 object PublicationsRepository : PublicationDataSource by InMemoryPublicationRepository(
     initial = PublicationSnapshot(
-        initialPublications.map { publication ->
-            val comments = initialPublicationComments[publication.id].orEmpty()
-            publication.copy(comments = comments, commentsCount = comments.size)
-        },
-        initialPublicationReactions
+
     ),
     communities = { CommunitiesRepository.communities.value }
 )

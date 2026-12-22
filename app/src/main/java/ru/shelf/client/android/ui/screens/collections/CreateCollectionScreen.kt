@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.motionEventSpy
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -24,6 +25,8 @@ import ru.shelf.client.android.R
 import ru.shelf.client.android.data.CollectionVisibility
 import ru.shelf.client.android.ui.theme.ShelfTheme
 import androidx.lifecycle.viewmodel.compose.viewModel
+import ru.shelf.client.android.ui.components.BannerType
+import ru.shelf.client.android.ui.components.FloatingNotificationBannerHost
 import ru.shelf.client.android.ui.viewModels.CreateCollectionViewModel
 
 const val COLLECTION_NAME_MAX_LENGTH = 100
@@ -187,61 +190,63 @@ fun CollectionFormField(
     fieldModifier: Modifier = Modifier,
     maxLines: Int = 4
 ) {
-    Column(modifier = modifier.fillMaxWidth()) {
-        Text(
-            text = if (isRequired) "$label *" else label,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Medium,
-            color = Color(0xFF352A26)
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        OutlinedTextField(
-            value = value,
-            onValueChange = onValueChange,
-            modifier = fieldModifier.fillMaxWidth(),
-            placeholder = {
-                Text(placeholder, color = Color(0xFF84736B), fontSize = 14.sp)
-            },
-            textStyle = TextStyle(
-                fontSize = 14.sp,
-                lineHeight = 22.sp,
-                color = Color(0xFF352A26)
-            ),
-            isError = error != null,
-            maxLines = maxLines,
-            shape = RoundedCornerShape(14.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = Color.White,
-                unfocusedContainerColor = Color.White,
-                errorContainerColor = Color.White,
-                focusedBorderColor = Color(0xFFEEDFD6),
-                unfocusedBorderColor = Color(0xFFEEDFD6),
-                errorBorderColor = Color(0xFFB44736),
-                focusedTextColor = Color(0xFF352A26),
-                unfocusedTextColor = Color(0xFF352A26),
-                errorTextColor = Color(0xFF352A26),
-                cursorColor = Color(0xFFA54E32),
-                errorCursorColor = Color(0xFFA54E32)
-            )
-        )
-
-        Spacer(modifier = Modifier.height(4.dp))
-
-        Text(
-            text = "${value.length} / $maxLength",
-            fontSize = 11.sp,
-            color = if (value.length > maxLength) Color(0xFFB44736) else Color(0xFF84736B),
-            modifier = Modifier.align(Alignment.End)
-        )
-
-        if (error != null) {
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        Column(modifier = modifier.fillMaxWidth()) {
             Text(
-                text = error,
+                text = if (isRequired) "$label *" else label,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                color = Color(0xFF352A26)
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            OutlinedTextField(
+                value = value,
+                onValueChange = onValueChange,
+                modifier = fieldModifier.fillMaxWidth(),
+                placeholder = {
+                    Text(placeholder, color = Color(0xFF84736B), fontSize = 14.sp)
+                },
+                textStyle = TextStyle(
+                    fontSize = 14.sp,
+                    lineHeight = 22.sp,
+                    color = Color(0xFF352A26)
+                ),
+                isError = error != null,
+                maxLines = maxLines,
+                shape = RoundedCornerShape(14.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = Color.White,
+                    unfocusedContainerColor = Color.White,
+                    errorContainerColor = Color.White,
+                    focusedBorderColor = Color(0xFFEEDFD6),
+                    unfocusedBorderColor = Color(0xFFEEDFD6),
+                    errorBorderColor = Color(0xFFB44736),
+                    focusedTextColor = Color(0xFF352A26),
+                    unfocusedTextColor = Color(0xFF352A26),
+                    errorTextColor = Color(0xFF352A26),
+                    cursorColor = Color(0xFFA54E32),
+                    errorCursorColor = Color(0xFFA54E32)
+                )
+            )
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            Text(
+                text = "${value.length} / $maxLength",
                 fontSize = 11.sp,
-                color = Color(0xFFB44736),
-                modifier = Modifier.padding(top = 2.dp)
+                color = if (value.length > maxLength) Color(0xFFB44736) else Color(0xFF84736B),
+                modifier = Modifier.align(Alignment.End)
+            )
+        }
+        if (error != null) {
+            FloatingNotificationBannerHost(
+                message = error,
+                typeError = BannerType.Failed
             )
         }
     }
@@ -258,53 +263,56 @@ fun CollectionVisibilitySelector(
         Triple(CollectionVisibility.FRIENDS_ONLY, "Только друзья", "Владелец и друзья"),
         Triple(CollectionVisibility.PUBLIC, "Все", "Все, включая гостей")
     )
-
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter
     ) {
-        options.forEach { (visibility, title, subtitle) ->
-            val isSelected = visibility == selected
-            val borderColor = when {
-                error != null -> Color(0xFFB44736)
-                isSelected -> Color(0xFFDE6B3B)
-                else -> Color(0xFFEEDFD6)
-            }
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(if (isSelected) Color(0xFFFFF1E8) else Color.White)
-                    .border(1.dp, borderColor, RoundedCornerShape(14.dp))
-                    .clickable { onSelect(visibility) }
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                CollectionRadio(isSelected = isSelected, hasError = error != null)
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            options.forEach { (visibility, title, subtitle) ->
+                val isSelected = visibility == selected
+                val borderColor = when {
+                    error != null -> Color(0xFFB44736)
+                    isSelected -> Color(0xFFDE6B3B)
+                    else -> Color(0xFFEEDFD6)
+                }
 
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = title,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFF352A26)
-                    )
-                    Text(
-                        text = subtitle,
-                        fontSize = 12.sp,
-                        color = Color(0xFF84736B)
-                    )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(if (isSelected) Color(0xFFFFF1E8) else Color.White)
+                        .border(1.dp, borderColor, RoundedCornerShape(14.dp))
+                        .clickable { onSelect(visibility) }
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    CollectionRadio(isSelected = isSelected, hasError = error != null)
+
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = title,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFF352A26)
+                        )
+                        Text(
+                            text = subtitle,
+                            fontSize = 12.sp,
+                            color = Color(0xFF84736B)
+                        )
+                    }
                 }
             }
         }
-
         if (error != null) {
-            Text(
-                text = error,
-                fontSize = 11.sp,
-                color = Color(0xFFB44736)
+            FloatingNotificationBannerHost(
+                message = error,
+                typeError = BannerType.Failed
             )
         }
     }

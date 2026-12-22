@@ -24,7 +24,6 @@ import ru.shelf.client.android.data.ProposalDecision
 import ru.shelf.client.android.data.PublicationsRepository
 import ru.shelf.client.android.data.isOwnedBy
 import ru.shelf.client.android.data.WhoCanPublishOption
-import ru.shelf.client.android.data.mockCategory
 import ru.shelf.client.android.ui.components.BannerType
 
 enum class ManagementSection(val title: String) {
@@ -50,7 +49,7 @@ data class CommunityManagementUiState(
     val proposalOption: ProposalOption = ProposalOption.ENABLED,
     val anonymousOption: AnonymousOption = AnonymousOption.DISALLOWED,
     val selectedCategories: List<String> = emptyList(),
-    val availableCategories: List<String> = mockCategory.map { it.name },
+    val availableCategories: List<String> = emptyList(),
     val rulesInput: String = "",
     val avatarUrl: String? = null,
     val bannerUrl: String? = null,

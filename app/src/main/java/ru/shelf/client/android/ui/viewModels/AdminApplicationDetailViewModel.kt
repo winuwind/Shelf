@@ -10,9 +10,6 @@ import kotlinx.coroutines.launch
 import ru.shelf.client.android.data.ApplicationStatus
 import ru.shelf.client.android.data.CatalogObject
 import ru.shelf.client.android.data.Category
-import ru.shelf.client.android.data.mockApplicationsList
-import ru.shelf.client.android.data.mockCatalogObjects
-import ru.shelf.client.android.data.mockCategory
 import ru.shelf.client.android.network.NetworkClient
 import ru.shelf.client.android.network.TokenManager
 import ru.shelf.client.android.network.moderation.DecisionRequestDto
@@ -40,7 +37,7 @@ data class AdminApplicationDetailUiState(
     val application: ApplicationDetail? = null,
     val isNotFound: Boolean = false,
     val subScreen: AdminDetailSubScreen = AdminDetailSubScreen.DETAIL,
-    val availableCategories: List<Category> = mockCategory.toList(),
+    val availableCategories: List<Category> = emptyList(),
     val selectedCategory: String = "",
     val isNewCategorySelected: Boolean = false,
     val preparedNewCategory: PreparedCategory? = null,

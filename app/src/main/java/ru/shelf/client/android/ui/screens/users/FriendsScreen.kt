@@ -26,8 +26,6 @@ import ru.shelf.client.android.R
 import ru.shelf.client.android.data.CURRENT_USER_ID
 import ru.shelf.client.android.data.Friend
 import ru.shelf.client.android.data.User
-import ru.shelf.client.android.data.mockUserAnna
-import ru.shelf.client.android.data.mockUserMe
 import ru.shelf.client.android.ui.components.BannerErrorType
 import ru.shelf.client.android.ui.components.BannerType
 import ru.shelf.client.android.ui.components.FloatingNotificationBannerHost
@@ -80,7 +78,7 @@ fun FriendsScreen(
 
 @Composable
 fun FriendsScreen(
-    user: User = mockUserMe,
+    user: User,
     currentUserId: String = CURRENT_USER_ID,
     initialTab: Int = 0,
     incomingRequests: List<Friend> = listOf(
@@ -808,117 +806,5 @@ fun EmptyFriendsView(
                 lineHeight = 20.sp
             )
         }
-    }
-}
-
-@Preview(name = "1. Свои друзья - вкладка Мои", showBackground = true, device = "id:pixel_5")
-@Composable
-fun Preview_Friends_MyFriends() {
-    ShelfTheme {
-        FriendsScreen(
-            user = mockUserMe,
-            initialTab = 0
-        )
-    }
-}
-
-@Preview(name = "2. Свои друзья - Входящие заявки", showBackground = true, device = "id:pixel_5")
-@Composable
-fun Preview_Friends_Incoming() {
-    ShelfTheme {
-        FriendsScreen(
-            user = mockUserMe,
-            initialTab = 1
-        )
-    }
-}
-
-@Preview(name = "3. Свои друзья - Исходящие заявки", showBackground = true, device = "id:pixel_5")
-@Composable
-fun Preview_Friends_Outgoing() {
-    ShelfTheme {
-        FriendsScreen(
-            user = mockUserMe,
-            initialTab = 2
-        )
-    }
-}
-
-@Preview(name = "4. Пустой список своих друзей", showBackground = true, device = "id:pixel_5")
-@Composable
-fun Preview_Friends_EmptyMyFriends() {
-    ShelfTheme {
-        FriendsScreen(
-            user = mockUserMe.copy(friendsPreview = emptyList()),
-            initialTab = 0
-        )
-    }
-}
-
-@Preview(name = "5. Нет входящих заявок", showBackground = true, device = "id:pixel_5")
-@Composable
-fun Preview_Friends_EmptyIncoming() {
-    ShelfTheme {
-        FriendsScreen(
-            user = mockUserMe,
-            initialTab = 1,
-            incomingRequests = emptyList()
-        )
-    }
-}
-
-@Preview(name = "6. Нет исходящих заявок", showBackground = true, device = "id:pixel_5")
-@Composable
-fun Preview_Friends_EmptyOutgoing() {
-    ShelfTheme {
-        FriendsScreen(
-            user = mockUserMe,
-            initialTab = 2,
-            outgoingRequests = emptyList()
-        )
-    }
-}
-
-@Preview(name = "7. Ошибка загрузки (плашка)", showBackground = true, device = "id:pixel_5")
-@Composable
-fun Preview_Friends_ErrorBanner() {
-    ShelfTheme {
-        FriendsScreen(
-            user = mockUserMe,
-            initialTab = 1,
-            errorState = FriendsErrorType.LOAD_INCOMING_FAILED
-        )
-    }
-}
-
-@Preview(name = "8. Всплывающая плашка ошибки на 5 сек", showBackground = true, device = "id:pixel_5")
-@Composable
-fun Preview_Friends_FloatingErrorBanner() {
-    ShelfTheme {
-        FriendsScreen(
-            user = mockUserMe,
-            initialTab = 1,
-            bannerNotification = BannerErrorType.DECLINE_REQUEST_FAILED.message
-        )
-    }
-}
-
-@Preview(name = "9. Друзья другого пользователя", showBackground = true, device = "id:pixel_5")
-@Composable
-fun Preview_Friends_OtherUser() {
-    ShelfTheme {
-        FriendsScreen(
-            user = mockUserAnna.copy(isFriendsPrivate = false)
-        )
-    }
-}
-
-@Preview(name = "10. Друзья другого пользователя скрыты (Private)", showBackground = true, device = "id:pixel_5")
-@Composable
-fun Preview_Friends_OtherUserPrivate() {
-    ShelfTheme {
-        FriendsScreen(
-            user = mockUserAnna.copy(isFriendsPrivate = true)
-        )
     }
 }

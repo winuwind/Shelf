@@ -12,11 +12,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         UserSessionManager.initFromStorage(applicationContext)
-        val initialAuth = UserSessionManager.isAuthorizedState.value
         enableEdgeToEdge()
         setContent {
             ShelfTheme {
-                AppNavGraph(initialIsAuthorized = initialAuth)
+                AppNavGraph()
             }
         }
     }

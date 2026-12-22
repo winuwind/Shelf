@@ -30,6 +30,8 @@ import ru.shelf.client.android.ui.theme.ShelfTheme
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import ru.shelf.client.android.ui.components.BannerType
+import ru.shelf.client.android.ui.components.FloatingNotificationBannerHost
 import ru.shelf.client.android.ui.viewModels.SettingsChangeEmailViewModel
 
 @Composable
@@ -68,100 +70,111 @@ private fun ChangeEmailContent(
     onSaveClick: () -> Unit,
     onCancelClick: () -> Unit = onBackClick
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color(0xFFFFF9F5))
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp)
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter
     ) {
-        Row(
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 12.dp, bottom = 24.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .fillMaxSize()
+                .background(Color(0xFFFFF9F5))
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp)
         ) {
-            Box(
+            Row(
                 modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(Color(0xFFFFE8DA))
-                    .clickable(onClick = onBackClick),
-                contentAlignment = Alignment.Center
+                    .fillMaxWidth()
+                    .padding(top = 12.dp, bottom = 24.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    painter = painterResource(id = R.drawable.back_arrow_to_certain_screen),
-                    contentDescription = "Назад",
-                    tint = Color.Unspecified
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFFFFE8DA))
+                        .clickable(onClick = onBackClick),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.back_arrow_to_certain_screen),
+                        contentDescription = "Назад",
+                        tint = Color.Unspecified
+                    )
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(
+                    text = "Изменение адреса электронной почты",
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF352A26),
+                    modifier = Modifier.weight(1f)
                 )
             }
-            Spacer(modifier = Modifier.width(12.dp))
-            Text(
-                text = "Изменение адреса электронной почты",
-                fontSize = 19.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFF352A26),
-                modifier = Modifier.weight(1f)
+
+            EmailFormField(
+                label = "Новый адрес электронной почты",
+                value = newEmail,
+                onValueChange = onNewEmailChange,
+                placeholder = "Введите новый адрес",
+                keyboardType = KeyboardType.Email
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            EmailFormField(
+                label = "Текущий пароль",
+                value = currentPassword,
+                onValueChange = onCurrentPasswordChange,
+                placeholder = "Введите текущий пароль",
+                isPassword = true,
+                imeAction = ImeAction.Done
+            )
+
+            Spacer(modifier = Modifier.height(28.dp))
+
+            Button(
+                onClick = onSaveClick,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFA6541F)),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text(
+                    text = "Сохранить",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            OutlinedButton(
+                onClick = onCancelClick,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+                colors = ButtonDefaults.outlinedButtonColors(containerColor = Color(0xFFFFF8F4)),
+                border = BorderStroke(1.dp, Color(0xFFF5C4A8)),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text(
+                    text = "Отмена",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFFA6541F)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+        }
+        if(errorMessage != null){
+            FloatingNotificationBannerHost(
+                message = errorMessage,
+                typeError = BannerType.Failed
             )
         }
-
-        EmailFormField(
-            label = "Новый адрес электронной почты",
-            value = newEmail,
-            onValueChange = onNewEmailChange,
-            placeholder = "Введите новый адрес",
-            keyboardType = KeyboardType.Email
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        EmailFormField(
-            label = "Текущий пароль",
-            value = currentPassword,
-            onValueChange = onCurrentPasswordChange,
-            placeholder = "Введите текущий пароль",
-            isPassword = true,
-            imeAction = ImeAction.Done
-        )
-
-        Spacer(modifier = Modifier.height(28.dp))
-
-        Button(
-            onClick = onSaveClick,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(52.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFA6541F)),
-            shape = RoundedCornerShape(12.dp)
-        ) {
-            Text(
-                text = "Сохранить",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = Color.White
-            )
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        OutlinedButton(
-            onClick = onCancelClick,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(52.dp),
-            colors = ButtonDefaults.outlinedButtonColors(containerColor = Color(0xFFFFF8F4)),
-            border = BorderStroke(1.dp, Color(0xFFF5C4A8)),
-            shape = RoundedCornerShape(12.dp)
-        ) {
-            Text(
-                text = "Отмена",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = Color(0xFFA6541F)
-            )
-        }
-
-        Spacer(modifier = Modifier.height(24.dp))
     }
 }
 

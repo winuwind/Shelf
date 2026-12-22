@@ -27,7 +27,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import ru.shelf.client.android.R
 import ru.shelf.client.android.data.Community
 import ru.shelf.client.android.data.User
-import ru.shelf.client.android.data.mockUserAnna
 import ru.shelf.client.android.ui.theme.ShelfTheme
 import ru.shelf.client.android.ui.viewModels.SearchTab
 import ru.shelf.client.android.ui.viewModels.SearchUiState
@@ -504,7 +503,7 @@ fun Preview_SearchScreen_WithResults() {
         SearchContent(
             uiState = SearchUiState(
                 searchQuery = "Anna",
-                usersResult = listOf(mockUserAnna)
+                usersResult = listOf()
             ),
             onSearchQueryChange = {},
             onTabSelect = {},

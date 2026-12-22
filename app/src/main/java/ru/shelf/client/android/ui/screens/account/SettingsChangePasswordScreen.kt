@@ -26,6 +26,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ru.shelf.client.android.R
+import ru.shelf.client.android.ui.components.BannerType
+import ru.shelf.client.android.ui.components.FloatingNotificationBannerHost
 import ru.shelf.client.android.ui.theme.ShelfTheme
 import ru.shelf.client.android.ui.viewModels.SettingsChangePasswordUiState
 import ru.shelf.client.android.ui.viewModels.SettingsChangePasswordViewModel
@@ -62,119 +64,122 @@ private fun SettingsChangePasswordContent(
     onConfirmNewPasswordChange: (String) -> Unit,
     onSaveClick: () -> Unit
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color(0xFFFFF9F5))
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp)
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter
     ) {
-        Row(
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 12.dp, bottom = 24.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .fillMaxSize()
+                .background(Color(0xFFFFF9F5))
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp)
         ) {
-            Box(
+            Row(
                 modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(Color(0xFFFFE8DA))
-                    .clickable(onClick = onBackClick),
-                contentAlignment = Alignment.Center
+                    .fillMaxWidth()
+                    .padding(top = 12.dp, bottom = 24.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    painter = painterResource(
-                        id = R.drawable.back_arrow_to_certain_screen
-                    ),
-                    contentDescription = "Назад",
-                    tint = Color.Unspecified
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFFFFE8DA))
+                        .clickable(onClick = onBackClick),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = painterResource(
+                            id = R.drawable.back_arrow_to_certain_screen
+                        ),
+                        contentDescription = "Назад",
+                        tint = Color.Unspecified
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(12.dp))
+
+                Text(
+                    text = "Изменение пароля",
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF352A26),
+                    modifier = Modifier.weight(1f)
                 )
             }
 
-            Spacer(modifier = Modifier.width(12.dp))
-
-            Text(
-                text = "Изменение пароля",
-                fontSize = 19.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFF352A26),
-                modifier = Modifier.weight(1f)
+            PasswordFormField(
+                label = "Текущий пароль",
+                value = uiState.currentPassword,
+                onValueChange = onCurrentPasswordChange,
+                placeholder = "Введите текущий пароль",
+                isPassword = true
             )
-        }
 
-        PasswordFormField(
-            label = "Текущий пароль",
-            value = uiState.currentPassword,
-            onValueChange = onCurrentPasswordChange,
-            placeholder = "Введите текущий пароль",
-            isPassword = true
-        )
+            Spacer(modifier = Modifier.height(16.dp))
 
-        Spacer(modifier = Modifier.height(16.dp))
-
-        PasswordFormField(
-            label = "Новый пароль",
-            value = uiState.newPassword,
-            onValueChange = onNewPasswordChange,
-            placeholder = "Введите новый пароль",
-            isPassword = true
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        PasswordFormField(
-            label = "Подтверждение нового пароля",
-            value = uiState.confirmNewPassword,
-            onValueChange = onConfirmNewPasswordChange,
-            placeholder = "Повторите новый пароль",
-            isPassword = true,
-            imeAction = ImeAction.Done
-        )
-
-        if (uiState.newPassword.isNotEmpty() &&
-            uiState.confirmNewPassword.isNotEmpty() &&
-            uiState.newPassword != uiState.confirmNewPassword
-        ) {
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = "Пароли не совпадают",
-                color = Color(0xFFB64D27),
-                fontSize = 13.sp
+            PasswordFormField(
+                label = "Новый пароль",
+                value = uiState.newPassword,
+                onValueChange = onNewPasswordChange,
+                placeholder = "Введите новый пароль",
+                isPassword = true
             )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            PasswordFormField(
+                label = "Подтверждение нового пароля",
+                value = uiState.confirmNewPassword,
+                onValueChange = onConfirmNewPasswordChange,
+                placeholder = "Повторите новый пароль",
+                isPassword = true,
+                imeAction = ImeAction.Done
+            )
+
+            if (uiState.newPassword.isNotEmpty() &&
+                uiState.confirmNewPassword.isNotEmpty() &&
+                uiState.newPassword != uiState.confirmNewPassword
+            ) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "Пароли не совпадают",
+                    color = Color(0xFFB64D27),
+                    fontSize = 13.sp
+                )
+            }
+
+            Spacer(modifier = Modifier.height(28.dp))
+
+            Button(
+                onClick = onSaveClick,
+                enabled = uiState.canSave,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFFA6541F)
+                ),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text(
+                    text = "Изменить пароль",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White
+                )
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
         }
 
         uiState.errorMessage?.let { message ->
-            Spacer(modifier = Modifier.height(12.dp))
-            Text(
-                text = message,
-                color = Color(0xFFB64D27),
-                fontSize = 14.sp
-            )
+            FloatingNotificationBannerHost(
+                message = message,
+                typeError = BannerType.Failed
+                )
         }
-
-        Spacer(modifier = Modifier.height(28.dp))
-
-        Button(
-            onClick = onSaveClick,
-            enabled = uiState.canSave,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(52.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Color(0xFFA6541F)
-            ),
-            shape = RoundedCornerShape(12.dp)
-        ) {
-            Text(
-                text = "Изменить пароль",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = Color.White
-            )
-        }
-
-        Spacer(modifier = Modifier.height(24.dp))
     }
 }
 

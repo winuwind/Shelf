@@ -42,7 +42,6 @@ import ru.shelf.client.android.data.Collection
 import ru.shelf.client.android.data.CollectionVisibility
 import ru.shelf.client.android.data.Rating
 import ru.shelf.client.android.data.Review
-import ru.shelf.client.android.data.mockCatalogObjects
 import ru.shelf.client.android.ui.components.BannerType
 import ru.shelf.client.android.ui.components.FloatingNotificationBannerHost
 import ru.shelf.client.android.ui.theme.ShelfTheme
@@ -246,433 +245,145 @@ fun ObjectDetailContent(
                 .fillMaxSize()
                 .padding(horizontal = 20.dp, vertical = 12.dp)
         ) {
-        Row(
-            modifier = Modifier
-                .clickable { onBackClick() }
-                .padding(vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Icon(
-                painter = painterResource(id = R.drawable.back_arrow_to_certain_screen),
-                contentDescription = "Назад",
-                tint = Color.Unspecified
-            )
-            Text(
-                text = previousScreenName,
-                fontSize = 14.sp,
-                color = Color(0xFFA54E32),
-                fontWeight = FontWeight.Medium
-            )
-        }
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Text(
-            text = "Об объекте",
-            fontSize = 24.sp,
-            fontWeight = FontWeight.Bold,
-            color = Color(0xFF352A26)
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .weight(1f),
-            contentPadding = PaddingValues(vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .width(140.dp)
-                            .height(200.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        AsyncImage(
-                            model = catalogObject.imageUrl,
-                            contentDescription = catalogObject.title,
-                            placeholder = painterResource(id = R.drawable.standard_object_cover),
-                            error = painterResource(id = R.drawable.standard_object_cover),
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.width(16.dp))
-
-                    Column(
-                        modifier = Modifier.weight(1f),
-                    )
-                    {
-                        Text(
-                            text = catalogObject.category.name.uppercase(),
-                            fontSize = 14.sp,
-                            color = Color(0xFFA54E32),
-                            textAlign = TextAlign.Center
-                        )
-                        Text(
-                            text = catalogObject.title,
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF352A26),
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                }
-            }
-
-            item {
+            Row(
+                modifier = Modifier
+                    .clickable { onBackClick() }
+                    .padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    painter = painterResource(id = R.drawable.back_arrow_to_certain_screen),
+                    contentDescription = "Назад",
+                    tint = Color.Unspecified
+                )
                 Text(
-                    text = catalogObject.description,
+                    text = previousScreenName,
                     fontSize = 14.sp,
-                    color = Color(0xFF5A4A42),
-                    lineHeight = 20.sp
+                    color = Color(0xFFA54E32),
+                    fontWeight = FontWeight.Medium
                 )
             }
 
-            item {
-                Surface(
-                    modifier = Modifier
-                        .wrapContentSize(),
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color.White,
-                    border = BorderStroke(1.dp, Color(0xFFEEDFD6))
-                ) {
-                    if (catalogObject.rating != null) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.Start,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.object_rating),
-                                contentDescription = null,
-                                tint = Color.Unspecified
-                            )
+            Spacer(modifier = Modifier.height(8.dp))
 
-                            Column(
-                                modifier = Modifier.padding(start = 8.dp)
-                            ) {
-                                val formattedRating =
-                                    catalogObject.rating.toString().replace('.', ',')
+            Text(
+                text = "Об объекте",
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF352A26)
+            )
 
-                                Text(
-                                    text = "$formattedRating / 10",
-                                    fontSize = 24.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF352A26),
-                                )
-                                Text(
-                                    text = "Полка - ${catalogObject.ratingsCount} действующих оценок",
-                                    fontSize = 12.sp,
-                                    color = Color(0xFF84736B)
-                                )
-                            }
-                        }
-                    } else {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.Start,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.object_rating),
-                                contentDescription = null,
-                                tint = Color.Unspecified
-                            )
+            Spacer(modifier = Modifier.height(16.dp))
 
-                            Column(
-                                modifier = Modifier.padding(start = 8.dp)
-                            ) {
-                                Text(
-                                    text = "Нет оценок",
-                                    fontSize = 24.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF352A26),
-                                )
-                                Text(
-                                    text = "Станьте первым, кто оценит",
-                                    fontSize = 12.sp,
-                                    color = Color(0xFF84736B)
-                                )
-                            }
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(16.dp))
-                }
-            }
-
-            item {
-                if (isAddCollectionShown) {
-                    Spacer(modifier = Modifier.height(13.dp))
-                    Column(
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .weight(1f),
+                contentPadding = PaddingValues(vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                item {
+                    Row(
                         modifier = Modifier
-                            .fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(20.dp),
-                        horizontalAlignment = Alignment.Start
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "В какую коллекцию добавить?",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFF352A26)
-                        )
-
-                        if(myCollections.isNotEmpty()){
-                            Text(
-                                text = "Показаны только ваши коллекции",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Normal,
-                                color = Color(0xFF84736B)
+                        Box(
+                            modifier = Modifier
+                                .width(140.dp)
+                                .height(200.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            AsyncImage(
+                                model = catalogObject.imageUrl,
+                                contentDescription = catalogObject.title,
+                                placeholder = painterResource(id = R.drawable.standard_object_cover),
+                                error = painterResource(id = R.drawable.standard_object_cover),
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
                             )
-
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
-                            )
-                            {
-                                myCollections.forEach { collection ->
-                                    CollectionItem(
-                                        collection = collection,
-                                        isSelected = collection.id == selectedCollectionId,
-                                        onSelect = onToggleCollectionSelection
-                                    )
-                                }
-                            }
-
-                            Button(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(50.dp),
-                                shape = RoundedCornerShape(14.dp),
-                                onClick = onConfirmCollectionSelection,
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color(0xFFDE6B3B)
-                                )
-                            ) {
-                                Text(
-                                    text = "Добавить в выбранную коллекцию",
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = Color.White
-                                )
-                            }
-
-                            Button(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(50.dp),
-                                shape = RoundedCornerShape(14.dp),
-                                onClick = onCreateCollectionClick,
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color(0xFFFFE8DA)
-                                )
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 14.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ){
-                                    Row(
-                                        modifier = Modifier.weight(1f),
-
-                                    ){
-                                        Icon(
-                                            painter = painterResource(R.drawable.plus),
-                                            contentDescription = null,
-                                            tint = Color.Unspecified
-                                        )
-                                        Spacer(modifier = Modifier.weight(1f))
-                                    }
-
-                                    Text(
-                                        "Создать коллекцию",
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = Color(0xFFA54E32)
-                                    )
-
-                                    Spacer(modifier = Modifier.weight(1f))
-                                }
-                            }
-
-                            Button(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(50.dp),
-                                shape = RoundedCornerShape(14.dp),
-                                onClick = onDismissCollectionDialog,
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color(0xFFFFE8DA)
-                                )
-                            ){
-                                Text(
-                                    text = "Отмена",
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = Color(0xFFA54E32)
-                                )
-                            }
                         }
-                        else{
-                            Spacer(modifier = Modifier.height(12.dp))
 
-                            Icon(
-                                painter = painterResource(R.drawable.object_collection_empty),
-                                contentDescription = null,
-                                tint = Color.Unspecified
-                            )
+                        Spacer(modifier = Modifier.width(16.dp))
 
+                        Column(
+                            modifier = Modifier.weight(1f),
+                        )
+                        {
                             Text(
-                                text = "У вас пока нет коллекций",
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.SemiBold,
+                                text = catalogObject.category.name.uppercase(),
+                                fontSize = 14.sp,
+                                color = Color(0xFFA54E32),
+                                textAlign = TextAlign.Center
+                            )
+                            Text(
+                                text = catalogObject.title,
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.Bold,
                                 color = Color(0xFF352A26),
                                 textAlign = TextAlign.Center
                             )
-
-                            Text(
-                                text = "Создайте первую коллекцию, чтобы сохранить этот объект.",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Normal,
-                                color = Color(0xFF84736B),
-                                textAlign = TextAlign.Center
-                            )
-
-                            Button(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(50.dp),
-                                shape = RoundedCornerShape(14.dp),
-                                onClick = onCreateCollectionClick,
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color(0xFFDE6B3B)
-                                )
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 14.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ){
-                                    Row(
-                                        modifier = Modifier.weight(1f),
-
-                                        ){
-                                        Icon(
-                                            painter = painterResource(R.drawable.plus),
-                                            contentDescription = null,
-                                            tint = Color.White
-                                        )
-                                        Spacer(modifier = Modifier.weight(1f))
-                                    }
-
-                                    Text(
-                                        "Создать коллекцию",
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = Color.White
-                                    )
-
-                                    Spacer(modifier = Modifier.weight(1f))
-                                }
-                            }
-
-                            Button(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(50.dp),
-                                shape = RoundedCornerShape(14.dp),
-                                onClick = onDismissCollectionDialog,
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color(0xFFFFE8DA)
-                                )
-                            ){
-                                Text(
-                                    text = "Отмена",
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = Color(0xFFA54E32)
-                                )
-                            }
-                        }
-                    }
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(Color(0xFFDE6B3B)),
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .clickable(onClick = { onAddCollectionClick() })
-                                .padding(vertical = 16.dp, horizontal = 16.dp)
-                                .background(Color.Transparent),
-                            horizontalArrangement = Arrangement.Center,
-
-                            ) {
-                            Box(
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.plus),
-                                    contentDescription = null,
-                                    tint = Color.White
-                                )
-                            }
-
-
-                            Text(
-                                "Добавить в коллекцию",
-                                color = Color.White,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-
-                            Spacer(
-                                modifier = Modifier.weight(1f)
-                            )
                         }
                     }
                 }
-            }
 
-            if (isAuthorized) {
                 item {
-                    Card(
+                    Text(
+                        text = catalogObject.description,
+                        fontSize = 14.sp,
+                        color = Color(0xFF5A4A42),
+                        lineHeight = 20.sp
+                    )
+                }
+
+                item {
+                    Surface(
                         modifier = Modifier
-                            .fillMaxWidth(),
+                            .wrapContentSize(),
                         shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        color = Color.White,
                         border = BorderStroke(1.dp, Color(0xFFEEDFD6))
                     ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(all = 16.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
+                        if (catalogObject.rating != null) {
                             Row(
                                 modifier = Modifier
-                                    .fillMaxWidth(),
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.Start,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.object_rating),
+                                    contentDescription = null,
+                                    tint = Color.Unspecified
+                                )
+
+                                Column(
+                                    modifier = Modifier.padding(start = 8.dp)
+                                ) {
+                                    val formattedRating =
+                                        catalogObject.rating.toString().replace('.', ',')
+
+                                    Text(
+                                        text = "$formattedRating / 10",
+                                        fontSize = 24.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF352A26),
+                                    )
+                                    Text(
+                                        text = "Полка - ${catalogObject.ratingsCount} действующих оценок",
+                                        fontSize = 12.sp,
+                                        color = Color(0xFF84736B)
+                                    )
+                                }
+                            }
+                        } else {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
                                 horizontalArrangement = Arrangement.Start,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -686,47 +397,77 @@ fun ObjectDetailContent(
                                     modifier = Modifier.padding(start = 8.dp)
                                 ) {
                                     Text(
-                                        text = "Моя оценка",
+                                        text = "Нет оценок",
+                                        fontSize = 24.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF352A26),
+                                    )
+                                    Text(
+                                        text = "Станьте первым, кто оценит",
                                         fontSize = 12.sp,
                                         color = Color(0xFF84736B)
                                     )
-                                    var rating = ""
-                                    var colorRating = Color.White
-
-                                    if (userRating != null) {
-                                        rating = "$userRating / 10"
-                                        colorRating = Color(0xFFA54E32)
-                                    } else {
-                                        rating = "Не оценено"
-                                        colorRating = Color(0xFF84736B)
-                                    }
-                                    Text(
-                                        text = rating,
-                                        fontSize = 24.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = colorRating,
-                                    )
                                 }
                             }
+                        }
+                        Spacer(modifier = Modifier.height(16.dp))
+                    }
+                }
 
-                            if (userRating != null) {
+                item {
+                    if (isAddCollectionShown) {
+                        Spacer(modifier = Modifier.height(13.dp))
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(20.dp),
+                            horizontalAlignment = Alignment.Start
+                        ) {
+                            Text(
+                                text = "В какую коллекцию добавить?",
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF352A26)
+                            )
+
+                            if (myCollections.isNotEmpty()) {
+                                Text(
+                                    text = "Показаны только ваши коллекции",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Normal,
+                                    color = Color(0xFF84736B)
+                                )
+
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                )
+                                {
+                                    myCollections.forEach { collection ->
+                                        CollectionItem(
+                                            collection = collection,
+                                            isSelected = collection.id == selectedCollectionId,
+                                            onSelect = onToggleCollectionSelection
+                                        )
+                                    }
+                                }
+
                                 Button(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(50.dp),
                                     shape = RoundedCornerShape(14.dp),
-                                    onClick = onRatingClick,
+                                    onClick = onConfirmCollectionSelection,
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = Color(
-                                            0xFFFFE8DA
-                                        )
+                                        containerColor = Color(0xFFDE6B3B)
                                     )
                                 ) {
                                     Text(
-                                        "Изменить оценку",
-                                        color = Color(0xFFA54E32),
+                                        text = "Добавить в выбранную коллекцию",
                                         fontSize = 14.sp,
-                                        fontWeight = FontWeight.SemiBold
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Color.White
                                     )
                                 }
 
@@ -735,180 +476,339 @@ fun ObjectDetailContent(
                                         .fillMaxWidth()
                                         .height(50.dp),
                                     shape = RoundedCornerShape(14.dp),
-                                    onClick = onRemoveRatingClick,
+                                    onClick = onCreateCollectionClick,
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = Color(
-                                            0xFFFFE8DA
+                                        containerColor = Color(0xFFFFE8DA)
+                                    )
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 14.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.weight(1f),
+
+                                            ) {
+                                            Icon(
+                                                painter = painterResource(R.drawable.plus),
+                                                contentDescription = null,
+                                                tint = Color.Unspecified
+                                            )
+                                            Spacer(modifier = Modifier.weight(1f))
+                                        }
+
+                                        Text(
+                                            "Создать коллекцию",
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = Color(0xFFA54E32)
                                         )
+
+                                        Spacer(modifier = Modifier.weight(1f))
+                                    }
+                                }
+
+                                Button(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(50.dp),
+                                    shape = RoundedCornerShape(14.dp),
+                                    onClick = onDismissCollectionDialog,
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Color(0xFFFFE8DA)
                                     )
                                 ) {
                                     Text(
-                                        "Удалить оценку",
-                                        color = Color(0xFFA54E32),
+                                        text = "Отмена",
                                         fontSize = 14.sp,
-                                        fontWeight = FontWeight.SemiBold
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Color(0xFFA54E32)
                                     )
                                 }
                             } else {
+                                Spacer(modifier = Modifier.height(12.dp))
+
+                                Icon(
+                                    painter = painterResource(R.drawable.object_collection_empty),
+                                    contentDescription = null,
+                                    tint = Color.Unspecified
+                                )
+
+                                Text(
+                                    text = "У вас пока нет коллекций",
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color(0xFF352A26),
+                                    textAlign = TextAlign.Center
+                                )
+
+                                Text(
+                                    text = "Создайте первую коллекцию, чтобы сохранить этот объект.",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Normal,
+                                    color = Color(0xFF84736B),
+                                    textAlign = TextAlign.Center
+                                )
+
                                 Button(
                                     modifier = Modifier
-                                        .fillMaxSize()
+                                        .fillMaxWidth()
                                         .height(50.dp),
                                     shape = RoundedCornerShape(14.dp),
-                                    onClick = onRatingClick,
+                                    onClick = onCreateCollectionClick,
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = Color(
-                                            0xFFFFE8DA
-                                        )
+                                        containerColor = Color(0xFFDE6B3B)
                                     )
                                 ) {
-                                    Text(
-                                        "Оценить объект",
-                                        color = Color(0xFFA54E32),
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 14.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.weight(1f),
+
+                                            ) {
+                                            Icon(
+                                                painter = painterResource(R.drawable.plus),
+                                                contentDescription = null,
+                                                tint = Color.White
+                                            )
+                                            Spacer(modifier = Modifier.weight(1f))
+                                        }
+
+                                        Text(
+                                            "Создать коллекцию",
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = Color.White
+                                        )
+
+                                        Spacer(modifier = Modifier.weight(1f))
+                                    }
                                 }
-                            }
-                        }
-                    }
-                }
-            }
 
-            item {
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    border = BorderStroke(1.dp, Color(0xFFEEDFD6))
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(all = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-
-                    ) {
-                        Text(
-                            "Внешние оценки",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFF352A26)
-                        )
-
-                        LazyRow(
-                            modifier = Modifier,
-                            horizontalArrangement = Arrangement.spacedBy(16.dp)
-                        ) {
-                            items(ratings) { rating ->
-                                RatingCard(rating)
-                            }
-                        }
-                    }
-                }
-            }
-            if (isAuthorized) {
-                if (catalogObject.category.listAvailableStatus.isNotEmpty()) {
-                    if (isUpdateStatusShown) {
-                        item {
-                            Card(
-                                modifier = Modifier
-                                    .fillMaxWidth(),
-                                shape = RoundedCornerShape(16.dp),
-                                colors = CardDefaults.cardColors(containerColor = Color.White),
-                                border = BorderStroke(1.dp, Color(0xFFEEDFD6))
-                            ) {
-                                Column(
+                                Button(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(all = 16.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        .height(50.dp),
+                                    shape = RoundedCornerShape(14.dp),
+                                    onClick = onDismissCollectionDialog,
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Color(0xFFFFE8DA)
+                                    )
                                 ) {
                                     Text(
-                                        "Что-то поменялось? Выберите новый статус:",
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.Normal,
-                                        color = Color(0xFF84736B)
+                                        text = "Отмена",
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Color(0xFFA54E32)
                                     )
-
-                                    Column(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        catalogObject.category.listAvailableStatus.forEach { status ->
-                                            StatusItem(
-                                                status = status,
-                                                isSelected = status == userStatus,
-                                                onSelect = onStatusToggle
-                                            )
-                                        }
-                                    }
-
-                                    Button(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .height(50.dp),
-                                        shape = RoundedCornerShape(14.dp),
-                                        onClick = { onSetStatus(userStatus) },
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = Color(
-                                                0xFFFFE8DA
-                                            )
-                                        )
-                                    ) {
-                                        Text(
-                                            "Сохранить статус",
-                                            color = Color(0xFFA54E32),
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                    }
-
-                                    Button(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .height(50.dp),
-                                        shape = RoundedCornerShape(14.dp),
-                                        onClick = onRemoveStatusDialog,
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = Color(
-                                                0xFFFFE8DA
-                                            )
-                                        )
-                                    ) {
-                                        Text(
-                                            "Убрать статус",
-                                            color = Color(0xFFA54E32),
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                    }
-
-                                    Button(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .height(50.dp),
-                                        shape = RoundedCornerShape(14.dp),
-                                        onClick = onDismissStatusUpdate,
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = Color(
-                                                0xFFFFE8DA
-                                            )
-                                        )
-                                    ) {
-                                        Text(
-                                            "Отмена",
-                                            color = Color(0xFFA54E32),
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                    }
                                 }
                             }
                         }
                     } else {
-                        if (userStatus != null) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(50.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Color(0xFFDE6B3B)),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clickable(onClick = { onAddCollectionClick() })
+                                    .padding(vertical = 16.dp, horizontal = 16.dp)
+                                    .background(Color.Transparent),
+                                horizontalArrangement = Arrangement.Center,
+
+                                ) {
+                                Box(
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.plus),
+                                        contentDescription = null,
+                                        tint = Color.White
+                                    )
+                                }
+
+
+                                Text(
+                                    "Добавить в коллекцию",
+                                    color = Color.White,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+
+                                Spacer(
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (isAuthorized) {
+                    item {
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color.White),
+                            border = BorderStroke(1.dp, Color(0xFFEEDFD6))
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(all = 16.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.Start,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.object_rating),
+                                        contentDescription = null,
+                                        tint = Color.Unspecified
+                                    )
+
+                                    Column(
+                                        modifier = Modifier.padding(start = 8.dp)
+                                    ) {
+                                        Text(
+                                            text = "Моя оценка",
+                                            fontSize = 12.sp,
+                                            color = Color(0xFF84736B)
+                                        )
+                                        var rating = ""
+                                        var colorRating = Color.White
+
+                                        if (userRating != null) {
+                                            rating = "$userRating / 10"
+                                            colorRating = Color(0xFFA54E32)
+                                        } else {
+                                            rating = "Не оценено"
+                                            colorRating = Color(0xFF84736B)
+                                        }
+                                        Text(
+                                            text = rating,
+                                            fontSize = 24.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = colorRating,
+                                        )
+                                    }
+                                }
+
+                                if (userRating != null) {
+                                    Button(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(50.dp),
+                                        shape = RoundedCornerShape(14.dp),
+                                        onClick = onRatingClick,
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = Color(
+                                                0xFFFFE8DA
+                                            )
+                                        )
+                                    ) {
+                                        Text(
+                                            "Изменить оценку",
+                                            color = Color(0xFFA54E32),
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+
+                                    Button(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(50.dp),
+                                        shape = RoundedCornerShape(14.dp),
+                                        onClick = onRemoveRatingClick,
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = Color(
+                                                0xFFFFE8DA
+                                            )
+                                        )
+                                    ) {
+                                        Text(
+                                            "Удалить оценку",
+                                            color = Color(0xFFA54E32),
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                } else {
+                                    Button(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .height(50.dp),
+                                        shape = RoundedCornerShape(14.dp),
+                                        onClick = onRatingClick,
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = Color(
+                                                0xFFFFE8DA
+                                            )
+                                        )
+                                    ) {
+                                        Text(
+                                            "Оценить объект",
+                                            color = Color(0xFFA54E32),
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                item {
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        border = BorderStroke(1.dp, Color(0xFFEEDFD6))
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(all = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+
+                        ) {
+                            Text(
+                                "Внешние оценки",
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF352A26)
+                            )
+
+                            LazyRow(
+                                modifier = Modifier,
+                                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                            ) {
+                                items(ratings) { rating ->
+                                    RatingCard(rating)
+                                }
+                            }
+                        }
+                    }
+                }
+                if (isAuthorized) {
+                    if (catalogObject.category.listAvailableStatus.isNotEmpty()) {
+                        if (isUpdateStatusShown) {
                             item {
                                 Card(
                                     modifier = Modifier
@@ -924,25 +824,31 @@ fun ObjectDetailContent(
                                         verticalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
                                         Text(
-                                            "Мой статус",
-                                            fontSize = 13.sp,
+                                            "Что-то поменялось? Выберите новый статус:",
+                                            fontSize = 16.sp,
                                             fontWeight = FontWeight.Normal,
                                             color = Color(0xFF84736B)
                                         )
 
-                                        Text(
-                                            userStatus,
-                                            fontSize = 21.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = Color(0xFFA54E32)
-                                        )
+                                        Column(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            catalogObject.category.listAvailableStatus.forEach { status ->
+                                                StatusItem(
+                                                    status = status,
+                                                    isSelected = status == userStatus,
+                                                    onSelect = onStatusToggle
+                                                )
+                                            }
+                                        }
 
                                         Button(
                                             modifier = Modifier
                                                 .fillMaxSize()
                                                 .height(50.dp),
                                             shape = RoundedCornerShape(14.dp),
-                                            onClick = onStatusUpdate,
+                                            onClick = { onSetStatus(userStatus) },
                                             colors = ButtonDefaults.buttonColors(
                                                 containerColor = Color(
                                                     0xFFFFE8DA
@@ -950,7 +856,7 @@ fun ObjectDetailContent(
                                             )
                                         ) {
                                             Text(
-                                                "Изменить статус",
+                                                "Сохранить статус",
                                                 color = Color(0xFFA54E32),
                                                 fontSize = 14.sp,
                                                 fontWeight = FontWeight.SemiBold
@@ -976,44 +882,13 @@ fun ObjectDetailContent(
                                                 fontWeight = FontWeight.SemiBold
                                             )
                                         }
-                                    }
-                                }
-                            }
-                        } else {
-                            item {
-                                Card(
-                                    modifier = Modifier
-                                        .fillMaxWidth(),
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                                    border = BorderStroke(1.dp, Color(0xFFEEDFD6))
-                                ) {
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(all = 16.dp),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        Text(
-                                            "Мой статус",
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.Normal,
-                                            color = Color(0xFF84736B)
-                                        )
-
-                                        Text(
-                                            "Не установлен",
-                                            fontSize = 21.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = Color(0xFF84736B)
-                                        )
 
                                         Button(
                                             modifier = Modifier
                                                 .fillMaxSize()
                                                 .height(50.dp),
                                             shape = RoundedCornerShape(14.dp),
-                                            onClick = onStatusUpdate,
+                                            onClick = onDismissStatusUpdate,
                                             colors = ButtonDefaults.buttonColors(
                                                 containerColor = Color(
                                                     0xFFFFE8DA
@@ -1021,7 +896,408 @@ fun ObjectDetailContent(
                                             )
                                         ) {
                                             Text(
-                                                "Изменить статус",
+                                                "Отмена",
+                                                color = Color(0xFFA54E32),
+                                                fontSize = 14.sp,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            if (userStatus != null) {
+                                item {
+                                    Card(
+                                        modifier = Modifier
+                                            .fillMaxWidth(),
+                                        shape = RoundedCornerShape(16.dp),
+                                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                                        border = BorderStroke(1.dp, Color(0xFFEEDFD6))
+                                    ) {
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(all = 16.dp),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Text(
+                                                "Мой статус",
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.Normal,
+                                                color = Color(0xFF84736B)
+                                            )
+
+                                            Text(
+                                                userStatus,
+                                                fontSize = 21.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = Color(0xFFA54E32)
+                                            )
+
+                                            Button(
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .height(50.dp),
+                                                shape = RoundedCornerShape(14.dp),
+                                                onClick = onStatusUpdate,
+                                                colors = ButtonDefaults.buttonColors(
+                                                    containerColor = Color(
+                                                        0xFFFFE8DA
+                                                    )
+                                                )
+                                            ) {
+                                                Text(
+                                                    "Изменить статус",
+                                                    color = Color(0xFFA54E32),
+                                                    fontSize = 14.sp,
+                                                    fontWeight = FontWeight.SemiBold
+                                                )
+                                            }
+
+                                            Button(
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .height(50.dp),
+                                                shape = RoundedCornerShape(14.dp),
+                                                onClick = onRemoveStatusDialog,
+                                                colors = ButtonDefaults.buttonColors(
+                                                    containerColor = Color(
+                                                        0xFFFFE8DA
+                                                    )
+                                                )
+                                            ) {
+                                                Text(
+                                                    "Убрать статус",
+                                                    color = Color(0xFFA54E32),
+                                                    fontSize = 14.sp,
+                                                    fontWeight = FontWeight.SemiBold
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            } else {
+                                item {
+                                    Card(
+                                        modifier = Modifier
+                                            .fillMaxWidth(),
+                                        shape = RoundedCornerShape(16.dp),
+                                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                                        border = BorderStroke(1.dp, Color(0xFFEEDFD6))
+                                    ) {
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(all = 16.dp),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Text(
+                                                "Мой статус",
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.Normal,
+                                                color = Color(0xFF84736B)
+                                            )
+
+                                            Text(
+                                                "Не установлен",
+                                                fontSize = 21.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = Color(0xFF84736B)
+                                            )
+
+                                            Button(
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .height(50.dp),
+                                                shape = RoundedCornerShape(14.dp),
+                                                onClick = onStatusUpdate,
+                                                colors = ButtonDefaults.buttonColors(
+                                                    containerColor = Color(
+                                                        0xFFFFE8DA
+                                                    )
+                                                )
+                                            ) {
+                                                Text(
+                                                    "Изменить статус",
+                                                    color = Color(0xFFA54E32),
+                                                    fontSize = 14.sp,
+                                                    fontWeight = FontWeight.SemiBold
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (catalogObject.category.isProgressAvailable) {
+                        item {
+                            Card(
+                                modifier = Modifier
+                                    .fillMaxWidth(),
+                                shape = RoundedCornerShape(16.dp),
+                                colors = CardDefaults.cardColors(containerColor = Color.White),
+                                border = BorderStroke(1.dp, Color(0xFFEEDFD6))
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(all = 16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        "Текущий прогресс",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Normal,
+                                        color = Color(0xFF84736B)
+                                    )
+
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    )
+                                    {
+                                        Text(
+                                            "${userProgress ?: 0} из ${catalogObject.limitProgress} ${catalogObject.category.unitProgress}",
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = Color(0xFF352A26)
+                                        )
+
+                                        Text(
+                                            "${(userProgress ?: 0) * 100 / (catalogObject.limitProgress ?: 100)}%",
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Normal,
+                                            color = Color(0xFF84736B)
+                                        )
+                                    }
+
+                                    LinearProgressIndicator(
+                                        progress = {
+                                            (userProgress
+                                                ?: 0).toFloat() / (catalogObject.limitProgress
+                                                ?: 100).toFloat()
+                                        },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(8.dp)
+                                            .clip(RoundedCornerShape(50)),
+                                        color = Color(0xFFDE6B3B),
+                                        trackColor = Color(0xFFFFE8DA),
+                                        gapSize = 0.dp,
+                                        drawStopIndicator = {}
+                                    )
+
+                                    if (isUpdateProgressShown) {
+                                        Text(
+                                            "Установите прогресс",
+                                            fontSize = 20.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = Color(0xFF352A26)
+                                        )
+                                        var chosen by rememberSaveable { mutableStateOf(false) }
+                                        var progressPercent by rememberSaveable {
+                                            mutableStateOf(
+                                                ((userProgress
+                                                    ?: 0) * 100 / (catalogObject.limitProgress
+                                                    ?: 100))
+                                            )
+                                        }
+                                        var progress by rememberSaveable {
+                                            mutableStateOf(
+                                                userProgress ?: 0
+                                            )
+                                        }
+
+                                        var line by rememberSaveable { mutableStateOf(if (chosen) progressPercent.toString() else progress.toString()) }
+
+
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth(),
+
+                                            ) {
+                                            Button(
+                                                modifier = Modifier
+                                                    .weight(1f),
+                                                shape = RoundedCornerShape(14.dp),
+                                                onClick = {
+                                                    if (chosen) {
+                                                        chosen = false
+                                                        line = progress.toString()
+                                                    }
+                                                },
+                                                colors = ButtonDefaults.buttonColors(
+                                                    containerColor = if (chosen) Color.White else Color(
+                                                        0xFFFFE8DA
+                                                    )
+                                                )
+                                            ) {
+                                                Text(
+                                                    "Единицы",
+                                                    fontSize = 13.sp,
+                                                    fontWeight = FontWeight.Normal,
+                                                    color = Color(0xFFA54E32)
+                                                )
+                                            }
+                                            Button(
+                                                modifier = Modifier
+                                                    .weight(1f),
+                                                shape = RoundedCornerShape(14.dp),
+                                                onClick = {
+                                                    if (!chosen) {
+                                                        line = progressPercent.toString()
+                                                        chosen = true
+                                                    }
+                                                },
+                                                colors = ButtonDefaults.buttonColors(
+                                                    containerColor = if (!chosen) Color.White else Color(
+                                                        0xFFFFE8DA
+                                                    )
+                                                )
+                                            ) {
+                                                Text(
+                                                    "Проценты",
+                                                    fontSize = 13.sp,
+                                                    fontWeight = FontWeight.Normal,
+                                                    color = Color(0xFFA54E32)
+                                                )
+                                            }
+                                        }
+
+                                        Text(
+                                            "Прогресс, ${if (chosen) "%" else catalogObject.category.unitProgress}",
+                                            color = Color(0xFF352A26),
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Medium
+                                        )
+
+
+                                        val inputTextStyle = TextStyle(
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.Normal,
+                                            color = Color(0xFF352A26)
+                                        )
+
+                                        OutlinedTextField(
+                                            value = line,
+                                            onValueChange = {
+                                                try {
+                                                    var x = if (it.isNotEmpty()) it.toInt() else 0
+
+                                                    if (chosen) {
+                                                        progressPercent = x
+                                                        progress = (catalogObject.limitProgress
+                                                            ?: 100) * progressPercent / 100
+                                                    } else {
+                                                        progress = x
+                                                        progressPercent = (progress
+                                                                * 100 / (catalogObject.limitProgress
+                                                            ?: 100))
+                                                    }
+
+                                                    if (progress > (catalogObject.limitProgress
+                                                            ?: 100) || progress < 0 || progressPercent > 100 || progressPercent < 0
+                                                    ) {
+                                                        x = line.toInt()
+                                                        if (chosen) {
+                                                            progressPercent = x
+                                                            progress = (catalogObject.limitProgress
+                                                                ?: 100) * progressPercent / 100
+                                                        } else {
+                                                            progress = x
+                                                            progressPercent = (progress
+                                                                    * 100 / (catalogObject.limitProgress
+                                                                ?: 100))
+                                                        }
+                                                    } else {
+                                                        line = it
+                                                    }
+                                                } catch (_: NumberFormatException) {
+                                                    if (it.isNotEmpty()) {
+                                                        onNumberException()
+                                                    }
+                                                }
+                                            },
+                                            placeholder = {
+                                                Text(
+                                                    "Введите число от 0 до ${if (chosen) 100 else catalogObject.limitProgress ?: 100}",
+                                                    color = Color(0xFF84736B)
+                                                )
+                                            },
+                                            textStyle = inputTextStyle,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(52.dp),
+                                            shape = RoundedCornerShape(12.dp),
+                                            colors = OutlinedTextFieldDefaults.colors(
+                                                focusedBorderColor = Color(0xFFF5C4A8),
+                                                unfocusedBorderColor = Color(0xFFF5C4A8),
+                                                focusedContainerColor = Color.White,
+                                                unfocusedContainerColor = Color.White,
+                                                focusedTextColor = Color(0xFF352A26),
+                                                unfocusedTextColor = Color(0xFF352A26)
+                                            ),
+                                            singleLine = true
+                                        )
+
+                                        Button(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .height(50.dp),
+                                            shape = RoundedCornerShape(14.dp),
+                                            onClick = { onSetProgress(progress) },
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = Color(
+                                                    0xFFDE6B3B
+                                                )
+                                            )
+                                        ) {
+                                            Text(
+                                                "Сохранить прогресс",
+                                                color = Color.White,
+                                                fontSize = 14.sp,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        }
+
+                                        Button(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .height(50.dp),
+                                            shape = RoundedCornerShape(14.dp),
+                                            onClick = onDismissProgressUpdate,
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = Color(
+                                                    0xFFFFE8DA
+                                                )
+                                            )
+                                        ) {
+                                            Text(
+                                                "Отмена",
+                                                color = Color(0xFFA54E32),
+                                                fontSize = 14.sp,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        }
+                                    } else {
+                                        Button(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .height(50.dp),
+                                            shape = RoundedCornerShape(14.dp),
+                                            onClick = onProgressUpdate,
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = Color(
+                                                    0xFFFFE8DA
+                                                )
+                                            )
+                                        ) {
+                                            Text(
+                                                "Изменить прогресс",
                                                 color = Color(0xFFA54E32),
                                                 fontSize = 14.sp,
                                                 fontWeight = FontWeight.SemiBold
@@ -1034,419 +1310,143 @@ fun ObjectDetailContent(
                     }
                 }
 
-                if (catalogObject.category.isProgressAvailable) {
-                    item {
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth(),
-                            shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color.White),
-                            border = BorderStroke(1.dp, Color(0xFFEEDFD6))
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(all = 16.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text(
-                                    "Текущий прогресс",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Normal,
-                                    color = Color(0xFF84736B)
-                                )
-
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                )
-                                {
-                                    Text(
-                                        "${userProgress ?: 0} из ${catalogObject.limitProgress} ${catalogObject.category.unitProgress}",
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = Color(0xFF352A26)
-                                    )
-
-                                    Text(
-                                        "${(userProgress ?: 0) * 100 / (catalogObject.limitProgress ?: 100)}%",
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Normal,
-                                        color = Color(0xFF84736B)
-                                    )
-                                }
-
-                                LinearProgressIndicator(
-                                    progress = {
-                                        (userProgress ?: 0).toFloat() / (catalogObject.limitProgress
-                                            ?: 100).toFloat()
-                                    },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(8.dp)
-                                        .clip(RoundedCornerShape(50)),
-                                    color = Color(0xFFDE6B3B),
-                                    trackColor = Color(0xFFFFE8DA),
-                                    gapSize = 0.dp,
-                                    drawStopIndicator = {}
-                                )
-
-                                if (isUpdateProgressShown) {
-                                    Text(
-                                        "Установите прогресс",
-                                        fontSize = 20.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = Color(0xFF352A26)
-                                    )
-                                    var chosen by rememberSaveable { mutableStateOf(false) }
-                                    var progressPercent by rememberSaveable {
-                                        mutableStateOf(
-                                            ((userProgress
-                                                ?: 0) * 100 / (catalogObject.limitProgress ?: 100))
-                                        )
-                                    }
-                                    var progress by rememberSaveable {
-                                        mutableStateOf(
-                                            userProgress ?: 0
-                                        )
-                                    }
-
-                                    var line by rememberSaveable { mutableStateOf(if (chosen) progressPercent.toString() else progress.toString()) }
-
-
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth(),
-
-                                        ) {
-                                        Button(
-                                            modifier = Modifier
-                                                .weight(1f),
-                                            shape = RoundedCornerShape(14.dp),
-                                            onClick = {
-                                                if (chosen) {
-                                                    chosen = false
-                                                    line = progress.toString()
-                                                }
-                                            },
-                                            colors = ButtonDefaults.buttonColors(
-                                                containerColor = if (chosen) Color.White else Color(
-                                                    0xFFFFE8DA
-                                                )
-                                            )
-                                        ) {
-                                            Text(
-                                                "Единицы",
-                                                fontSize = 13.sp,
-                                                fontWeight = FontWeight.Normal,
-                                                color = Color(0xFFA54E32)
-                                            )
-                                        }
-                                        Button(
-                                            modifier = Modifier
-                                                .weight(1f),
-                                            shape = RoundedCornerShape(14.dp),
-                                            onClick = {
-                                                if (!chosen) {
-                                                    line = progressPercent.toString()
-                                                    chosen = true
-                                                }
-                                            },
-                                            colors = ButtonDefaults.buttonColors(
-                                                containerColor = if (!chosen) Color.White else Color(
-                                                    0xFFFFE8DA
-                                                )
-                                            )
-                                        ) {
-                                            Text(
-                                                "Проценты",
-                                                fontSize = 13.sp,
-                                                fontWeight = FontWeight.Normal,
-                                                color = Color(0xFFA54E32)
-                                            )
-                                        }
-                                    }
-
-                                    Text(
-                                        "Прогресс, ${if (chosen) "%" else catalogObject.category.unitProgress}",
-                                        color = Color(0xFF352A26),
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Medium
-                                    )
-
-
-                                    val inputTextStyle = TextStyle(
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.Normal,
-                                        color = Color(0xFF352A26)
-                                    )
-
-                                    OutlinedTextField(
-                                        value = line,
-                                        onValueChange = {
-                                            try {
-                                                var x = if (it.isNotEmpty()) it.toInt() else 0
-
-                                                if (chosen) {
-                                                    progressPercent = x
-                                                    progress = (catalogObject.limitProgress
-                                                        ?: 100) * progressPercent / 100
-                                                } else {
-                                                    progress = x
-                                                    progressPercent = (progress
-                                                            * 100 / (catalogObject.limitProgress
-                                                        ?: 100))
-                                                }
-
-                                                if (progress > (catalogObject.limitProgress
-                                                        ?: 100) || progress < 0 || progressPercent > 100 || progressPercent < 0
-                                                ) {
-                                                    x = line.toInt()
-                                                    if (chosen) {
-                                                        progressPercent = x
-                                                        progress = (catalogObject.limitProgress
-                                                            ?: 100) * progressPercent / 100
-                                                    } else {
-                                                        progress = x
-                                                        progressPercent = (progress
-                                                                * 100 / (catalogObject.limitProgress
-                                                            ?: 100))
-                                                    }
-                                                } else {
-                                                    line = it
-                                                }
-                                            } catch (_: NumberFormatException) {
-                                                if (it.isNotEmpty()) {
-                                                    onNumberException()
-                                                }
-                                            }
-                                        },
-                                        placeholder = {
-                                            Text(
-                                                "Введите число от 0 до ${if (chosen) 100 else catalogObject.limitProgress ?: 100}",
-                                                color = Color(0xFF84736B)
-                                            )
-                                        },
-                                        textStyle = inputTextStyle,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(52.dp),
-                                        shape = RoundedCornerShape(12.dp),
-                                        colors = OutlinedTextFieldDefaults.colors(
-                                            focusedBorderColor = Color(0xFFF5C4A8),
-                                            unfocusedBorderColor = Color(0xFFF5C4A8),
-                                            focusedContainerColor = Color.White,
-                                            unfocusedContainerColor = Color.White,
-                                            focusedTextColor = Color(0xFF352A26),
-                                            unfocusedTextColor = Color(0xFF352A26)
-                                        ),
-                                        singleLine = true
-                                    )
-
-                                    Button(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .height(50.dp),
-                                        shape = RoundedCornerShape(14.dp),
-                                        onClick = { onSetProgress(progress) },
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = Color(
-                                                0xFFDE6B3B
-                                            )
-                                        )
-                                    ) {
-                                        Text(
-                                            "Сохранить прогресс",
-                                            color = Color.White,
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                    }
-
-                                    Button(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .height(50.dp),
-                                        shape = RoundedCornerShape(14.dp),
-                                        onClick = onDismissProgressUpdate,
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = Color(
-                                                0xFFFFE8DA
-                                            )
-                                        )
-                                    ) {
-                                        Text(
-                                            "Отмена",
-                                            color = Color(0xFFA54E32),
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                    }
-                                } else {
-                                    Button(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .height(50.dp),
-                                        shape = RoundedCornerShape(14.dp),
-                                        onClick = onProgressUpdate,
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = Color(
-                                                0xFFFFE8DA
-                                            )
-                                        )
-                                    ) {
-                                        Text(
-                                            "Изменить прогресс",
-                                            color = Color(0xFFA54E32),
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Отзывы",
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFF352A26)
-                    )
-                    Text(
-                        text = "${catalogObject.reviewsCount}",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Normal,
-                        color = Color(0xFF84736B)
-                    )
-                }
-            }
-
-
-            if (catalogObject.reviewsCount == 0) {
                 item {
-                    Column(
-                        modifier = Modifier,
-                        horizontalAlignment = Alignment.CenterHorizontally
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Spacer(modifier = Modifier.height(32.dp))
-
-                        Icon(
-                            painter = painterResource(R.drawable.object_review_unavailable),
-                            contentDescription = null,
-                            tint = Color.Unspecified
-                        )
-
-                        Spacer(modifier = Modifier.height(16.dp))
-
                         Text(
-                            text = "У этого объекта пока нет отзывов",
+                            text = "Отзывы",
                             fontSize = 20.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = Color(0xFF352A26)
                         )
-
-                        Spacer(modifier = Modifier.height(16.dp))
-
                         Text(
-                            text = "Расскажите о своих впечатлениях первым",
-                            fontSize = 14.sp,
+                            text = "${catalogObject.reviewsCount}",
+                            fontSize = 15.sp,
                             fontWeight = FontWeight.Normal,
                             color = Color(0xFF84736B)
                         )
-
-                        Spacer(modifier = Modifier.height(32.dp))
                     }
                 }
-            }
 
-            if (isAuthorized) {
-                item {
-                    if (isMyReviewExist) {
+
+                if (catalogObject.reviewsCount == 0) {
+                    item {
                         Column(
-                            modifier = Modifier
-                                .fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            modifier = Modifier,
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Button(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .height(50.dp),
-                                shape = RoundedCornerShape(14.dp),
-                                onClick = onEditReviewClick,
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color(
-                                        0xFFFFE8DA
-                                    )
-                                )
-                            ) {
-                                Text(
-                                    "Редактировать отзыв",
-                                    color = Color(0xFFA54E32),
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
+                            Spacer(modifier = Modifier.height(32.dp))
 
-                            Button(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .height(50.dp),
-                                shape = RoundedCornerShape(14.dp),
-                                onClick = onRemoveReviewClick,
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color(
-                                        0xFFFFE8DA
-                                    )
-                                )
-                            ) {
-                                Text(
-                                    "Удалить отзыв",
-                                    color = Color(0xFFA54E32),
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                        }
-                    } else {
-                        Button(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(50.dp),
-                            onClick = onAddReviewClick,
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(
-                                    0xFFDE6B3B
-                                )
+                            Icon(
+                                painter = painterResource(R.drawable.object_review_unavailable),
+                                contentDescription = null,
+                                tint = Color.Unspecified
                             )
-                        ) {
+
+                            Spacer(modifier = Modifier.height(16.dp))
+
                             Text(
-                                text = "Написать отзыв",
-                                fontSize = 14.sp,
+                                text = "У этого объекта пока нет отзывов",
+                                fontSize = 20.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Color.White
+                                color = Color(0xFF352A26)
                             )
+
+                            Spacer(modifier = Modifier.height(16.dp))
+
+                            Text(
+                                text = "Расскажите о своих впечатлениях первым",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Normal,
+                                color = Color(0xFF84736B)
+                            )
+
+                            Spacer(modifier = Modifier.height(32.dp))
                         }
                     }
                 }
-            }
 
-            items(reviews) { review ->
-                ReviewCard(
-                    review = review
-                )
+                if (isAuthorized) {
+                    item {
+                        if (isMyReviewExist) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Button(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .height(50.dp),
+                                    shape = RoundedCornerShape(14.dp),
+                                    onClick = onEditReviewClick,
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Color(
+                                            0xFFFFE8DA
+                                        )
+                                    )
+                                ) {
+                                    Text(
+                                        "Редактировать отзыв",
+                                        color = Color(0xFFA54E32),
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+
+                                Button(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .height(50.dp),
+                                    shape = RoundedCornerShape(14.dp),
+                                    onClick = onRemoveReviewClick,
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Color(
+                                            0xFFFFE8DA
+                                        )
+                                    )
+                                ) {
+                                    Text(
+                                        "Удалить отзыв",
+                                        color = Color(0xFFA54E32),
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
+                        } else {
+                            Button(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(50.dp),
+                                onClick = onAddReviewClick,
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(
+                                        0xFFDE6B3B
+                                    )
+                                )
+                            ) {
+                                Text(
+                                    text = "Написать отзыв",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color.White
+                                )
+                            }
+                        }
+                    }
+                }
+
+                items(reviews) { review ->
+                    ReviewCard(
+                        review = review
+                    )
+                }
             }
-        }
         }
 
         FloatingNotificationBannerHost(
@@ -1488,7 +1488,8 @@ fun CollectionItem(
         ) {
             Row(
                 modifier = Modifier
-                    .fillMaxWidth().height(20.dp),
+                    .fillMaxWidth()
+                    .height(20.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Start
             ) {
@@ -1496,7 +1497,7 @@ fun CollectionItem(
                     modifier = Modifier,
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Start
-                ){
+                ) {
                     RadioButton(
                         selected = isSelected,
                         onClick = { onSelect(collection.id) },
@@ -1512,7 +1513,7 @@ fun CollectionItem(
                     Text(
                         text = collection.name,
                         fontSize = 15.sp,
-                        fontWeight = if(isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                         color = contentColor
                     )
                 }
@@ -1528,10 +1529,9 @@ fun CollectionItem(
             }
 
             var str = "объектов"
-            if(collection.countObject % 10 == 1 && collection.countObject % 100 != 11){
+            if (collection.countObject % 10 == 1 && collection.countObject % 100 != 11) {
                 str = "объект"
-            }
-            else if(collection.countObject % 10 in 2..4 && collection.countObject % 100 !in 12..14){
+            } else if (collection.countObject % 10 in 2..4 && collection.countObject % 100 !in 12..14) {
                 str = "объекта"
             }
 
@@ -1585,7 +1585,7 @@ fun StatusItem(
             Text(
                 text = status,
                 fontSize = 15.sp,
-                fontWeight = if(isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                 color = contentColor
             )
         }

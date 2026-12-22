@@ -41,7 +41,7 @@ data class CommunityFull(
     val rulesText: String = "",
     val avatarUrl: String? = null,
     val bannerUrl: String? = null,
-    val ownerId: String = "other_owner",
+    val ownerId: String = "",
     val isOwner: Boolean = false,
     val isMember: Boolean = false,
     val isJoinPending: Boolean = false,
@@ -161,147 +161,7 @@ fun formatMembersCount(count: Int): String {
 }
 
 object CommunitiesRepository {
-
-    private val defaultMembers = listOf(
-        Friend("m1", "Анна Смирнова", "А", 0xFFE5D5D0),
-        Friend("m2", "Илья Громов", "И", 0xFFD8E5DC),
-        Friend("m3", "София Ким", "С", 0xFFE8DAD0),
-        Friend("m4", "Дмитрий Ковалёв", "Д", 0xFFD8E0E8)
-    )
-
-    private val initialCommunities = listOf(
-        CommunityFull(
-            id = "1",
-            title = "Мир книгоманов",
-            description = "Клуб любителей художественной литературы и редких изданий. Обсуждаем новинки, делимся отзывами и впечатлениями.",
-            isPrivate = false,
-            whoCanPublish = WhoCanPublishOption.OWNER_ONLY,
-            allowProposals = true,
-            allowAnonymous = false,
-            catalogCategories = listOf("Книги", "Манга"),
-            rulesText = "1. Будьте вежливы с участниками сообщества.\n2. Публикуйте только тематический контент.\n3. Спам и прямая реклама запрещены.\n4. Используйте спойлер-предупреждения при обсуждении концовок.",
-            ownerId = "user_anna_123",
-            isOwner = false,
-            isMember = false,
-            isJoinPending = false,
-            membersCount = 1240,
-            members = defaultMembers,
-        ),
-        CommunityFull(
-            id = "2",
-            title = "Фильмы Нолана",
-            description = "Закрытое сообщество ценителей кинематографа Кристофера Нолана: разборы сценариев, саундтреков и визуальных эффектов.",
-            isPrivate = true,
-            whoCanPublish = WhoCanPublishOption.ALL_MEMBERS,
-            allowProposals = true,
-            allowAnonymous = false,
-            catalogCategories = listOf("Фильмы"),
-            rulesText = "1. Уважайте мнение собеседников.\n2. Без несогласованной рекламы.\n3. Оформляйте разборы фильмов аккуратно.",
-            ownerId = "user_maksim_456",
-            isOwner = false,
-            isMember = false,
-            isJoinPending = false,
-            membersCount = 860,
-            members = defaultMembers,
-        ),
-        CommunityFull(
-            id = "3",
-            title = "Клуб любителей манги",
-            description = "Обсуждаем свежие главы, коллекционные издания и культовые серии манги.",
-            isPrivate = false,
-            whoCanPublish = WhoCanPublishOption.OWNER_ONLY,
-            allowProposals = true,
-            allowAnonymous = true,
-            catalogCategories = listOf("Манга", "Аниме"),
-            rulesText = "1. Указывайте номер главы перед спойлерами.\n2. Уважайте вкусы других участников.",
-            ownerId = "user_3",
-            isOwner = false,
-            isMember = true,
-            isJoinPending = false,
-            membersCount = 542,
-            members = defaultMembers,
-        ),
-        CommunityFull(
-            id = "4",
-            title = "Вселенная Ведьмака",
-            description = "Книги Сапковского, игры CDPR, сериал и лор Континента.",
-            isPrivate = true,
-            whoCanPublish = WhoCanPublishOption.ALL_MEMBERS,
-            allowProposals = true,
-            allowAnonymous = false,
-            catalogCategories = listOf("Книги", "Видеоигры", "Сериалы"),
-            rulesText = "1. Уважение к участникам.\n2. Только тематические посты по вселенной.",
-            ownerId = "user_4",
-            isOwner = false,
-            isMember = true,
-            isJoinPending = false,
-            membersCount = 319,
-            members = defaultMembers,
-        ),
-        CommunityFull(
-            id = "owner_1",
-            title = "Моё личное сообщество",
-            description = "Уютное пространство для обсуждения прочитанных книг и просмотренных фильмов.",
-            isPrivate = false,
-            whoCanPublish = WhoCanPublishOption.ALL_MEMBERS,
-            allowProposals = true,
-            allowAnonymous = false,
-            catalogCategories = listOf("Книги", "Фильмы"),
-            rulesText = "1. Доброжелательное общение.\n2. Делитесь честными впечатлениями.",
-            ownerId = CURRENT_USER_ID,
-            isOwner = true,
-            isMember = true,
-            isJoinPending = false,
-            membersCount = 48,
-            members = listOf(Friend(CURRENT_USER_ID, "Вы", "В", 0xFFE5D5D0)) + defaultMembers,
-        ),
-        CommunityFull(
-            id = "owner_2",
-            title = "Закрытый киноклуб",
-            description = "Еженедельные совместные просмотры и обсуждения авторского кино.",
-            isPrivate = true,
-            whoCanPublish = WhoCanPublishOption.OWNER_ONLY,
-            allowProposals = true,
-            allowAnonymous = false,
-            catalogCategories = listOf("Фильмы", "Сериалы"),
-            rulesText = "1. Активное участие в обсуждениях.\n2. Спойлеры только под специальной отметкой.",
-            ownerId = CURRENT_USER_ID,
-            isOwner = true,
-            isMember = true,
-            isJoinPending = false,
-            membersCount = 15,
-            members = listOf(Friend(CURRENT_USER_ID, "Вы", "В", 0xFFE5D5D0)) + defaultMembers.take(2),
-            joinRequests = listOf(
-                Friend("req_1", "Екатерина Морозова", "Е", 0xFFDAE2D6),
-                Friend("req_2", "Артём Васильев", "А", 0xFFE8D6C8)
-            ),
-        ),
-        CommunityFull(
-            id = "test_no_proposals",
-            title = "Сообщество (без предложек)",
-            description = "Сообщество, где предложение публикаций отключено.",
-            isPrivate = false,
-            allowProposals = false,
-            isMember = true,
-        ),
-        CommunityFull(
-            id = "test_not_member",
-            title = "Закрытое сообщество (не участник)",
-            description = "Сообщество, куда могут предлагать публикации только участники.",
-            isPrivate = true,
-            allowProposals = true,
-            isMember = false,
-        ),
-        CommunityFull(
-            id = "test_limit_proposals",
-            title = "Сообщество (лимит 5 предложек)",
-            description = "Сообщество, где у вас уже есть 5 публикаций на проверке.",
-            isPrivate = true,
-            whoCanPublish = WhoCanPublishOption.OWNER_ONLY,
-            allowProposals = true,
-            isMember = true,
-        )
-    )
+    private val initialCommunities = emptyList<CommunityFull>()
 
     private val _communities = MutableStateFlow(initialCommunities)
     val communities: StateFlow<List<CommunityFull>> = _communities.asStateFlow()
@@ -309,20 +169,21 @@ object CommunitiesRepository {
     fun getById(id: String): CommunityFull? = _communities.value.find { it.id == id }
 
     fun getUserCommunities(userId: String): List<Community> {
-        return if (userId == CURRENT_USER_ID || userId == mockUserMe.id) {
-            _communities.value
-                .filter { it.isOwner || it.isMember }
-                .map { Community(id = it.id, name = it.title, imageUrl = it.avatarUrl) }
-        } else {
-            val base = when (userId) {
-                mockUserAnna.id -> mockUserAnna.communitiesPreview
-                else -> mockUserAnna.communitiesPreview
-            }
-            base.map { preview ->
-                val full = getById(preview.id)
-                if (full != null) preview.copy(name = full.title, imageUrl = full.avatarUrl) else preview
-            }
-        }
+//        return if (userId == CURRENT_USER_ID || userId == mockUserMe.id) {
+//            _communities.value
+//                .filter { it.isOwner || it.isMember }
+//                .map { Community(id = it.id, name = it.title, imageUrl = it.avatarUrl) }
+//        } else {
+//            val base = when (userId) {
+//                mockUserAnna.id -> mockUserAnna.communitiesPreview
+//                else -> mockUserAnna.communitiesPreview
+//            }
+//            base.map { preview ->
+//                val full = getById(preview.id)
+//                if (full != null) preview.copy(name = full.title, imageUrl = full.avatarUrl) else preview
+//            }
+//        }
+        return emptyList()//TODO: чтото сделать
     }
 
     fun getSearchCommunities(query: String): List<Community> {
@@ -357,9 +218,8 @@ object CommunitiesRepository {
         if (titleErr != null) {
             return Result.failure(IllegalArgumentException(titleErr))
         }
-        val newId = "comm_${System.currentTimeMillis()}"
         val newCommunity = CommunityFull(
-            id = newId,
+            id = "",
             title = title.trim(),
             description = description.trim(),
             isPrivate = isPrivate,
@@ -367,7 +227,7 @@ object CommunitiesRepository {
             allowProposals = allowProposals,
             allowAnonymous = allowAnonymous,
             catalogCategories = catalogCategories,
-            rulesText = rulesText.trim().ifEmpty { "1. Будьте вежливы с участниками сообщества." },
+            rulesText = rulesText.trim(),
             avatarUrl = avatarUrl,
             bannerUrl = bannerUrl,
             ownerId = CURRENT_USER_ID,
@@ -375,7 +235,7 @@ object CommunitiesRepository {
             isMember = true,
             isJoinPending = false,
             membersCount = 1,
-            members = listOf(Friend(CURRENT_USER_ID, "Вы", "В", 0xFFE5D5D0))
+            members = listOf()
         )
         _communities.update { listOf(newCommunity) + it }
         return Result.success(newCommunity)

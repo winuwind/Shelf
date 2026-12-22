@@ -30,8 +30,6 @@ import ru.shelf.client.android.data.CURRENT_USER_ID
 import ru.shelf.client.android.data.Collection
 import ru.shelf.client.android.data.CollectionVisibility
 import ru.shelf.client.android.data.User
-import ru.shelf.client.android.data.mockUserAnna
-import ru.shelf.client.android.data.mockUserMe
 import ru.shelf.client.android.ui.components.BannerType
 import ru.shelf.client.android.ui.components.FloatingNotificationBannerHost
 import ru.shelf.client.android.ui.theme.ShelfTheme
@@ -108,7 +106,7 @@ fun CollectionsScreen(
 
 @Composable
 fun CollectionsScreen(
-    user: User = mockUserMe,
+    user: User,
     bannerMessage: String? = null,
     currentUserId: String = CURRENT_USER_ID,
     errorState: CollectionsErrorType? = null,
@@ -449,72 +447,5 @@ fun EmptyCollectionsView(
                 )
             }
         }
-    }
-}
-
-@Preview(name = "1. Свои коллекции", showBackground = true, device = "id:pixel_5")
-@Composable
-fun Preview_Collections_MyList() {
-    ShelfTheme {
-        CollectionsScreen(user = mockUserMe)
-    }
-}
-
-@Preview(name = "2. Свой пустой список коллекций", showBackground = true, device = "id:pixel_5")
-@Composable
-fun Preview_Collections_EmptyMe() {
-    ShelfTheme {
-        CollectionsScreen(
-            user = mockUserMe.copy(
-                collectionsPreview = emptyList(),
-                collectionsCount = 0
-            )
-        )
-    }
-}
-
-@Preview(name = "3. Коллекции чужого пользователя", showBackground = true, device = "id:pixel_5")
-@Composable
-fun Preview_Collections_OtherUser() {
-    ShelfTheme {
-        CollectionsScreen(
-            user = mockUserAnna.copy(isCollectionsPrivate = false)
-        )
-    }
-}
-
-@Preview(name = "4. Нет доступных коллекций (чужой)", showBackground = true, device = "id:pixel_5")
-@Composable
-fun Preview_Collections_EmptyOtherUser() {
-    ShelfTheme {
-        CollectionsScreen(
-            user = mockUserAnna.copy(
-                isCollectionsPrivate = false,
-                collectionsPreview = emptyList(),
-                collectionsCount = 0
-            )
-        )
-    }
-}
-
-@Preview(name = "5. Ошибка загрузки коллекций", showBackground = true, device = "id:pixel_5")
-@Composable
-fun Preview_Collections_ErrorLoad() {
-    ShelfTheme {
-        CollectionsScreen(
-            user = mockUserMe,
-            errorState = CollectionsErrorType.LOAD_COLLECTIONS_FAILED
-        )
-    }
-}
-
-@Preview(name = "6. Ошибка удаления коллекции", showBackground = true, device = "id:pixel_5")
-@Composable
-fun Preview_Collections_ErrorDelete() {
-    ShelfTheme {
-        CollectionsScreen(
-            user = mockUserMe,
-            errorState = CollectionsErrorType.DELETE_COLLECTION_FAILED
-        )
     }
 }

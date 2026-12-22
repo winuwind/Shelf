@@ -28,7 +28,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import ru.shelf.client.android.R
 import ru.shelf.client.android.data.UserListItem
-import ru.shelf.client.android.data.mockBlockedUsers
 import ru.shelf.client.android.ui.theme.ShelfTheme
 import ru.shelf.client.android.ui.viewModels.BlockedUsersViewModel
 
@@ -484,18 +483,6 @@ private fun BlockedUsersLoadError(onRetryClick: () -> Unit) {
 }
 
 @Preview(
-    name = "1. Список заблокированных",
-    showBackground = true,
-    device = "id:pixel_5"
-)
-@Composable
-fun Preview_BlockedUsers_List() {
-    ShelfTheme {
-        BlockedUsersContent(users = mockBlockedUsers)
-    }
-}
-
-@Preview(
     name = "2. Список пуст",
     showBackground = true,
     device = "id:pixel_5"
@@ -507,20 +494,6 @@ fun Preview_BlockedUsers_Empty() {
     }
 }
 
-@Preview(
-    name = "3. Ошибка разблокировки",
-    showBackground = true,
-    device = "id:pixel_5"
-)
-@Composable
-fun Preview_BlockedUsers_UnblockError() {
-    ShelfTheme {
-        BlockedUsersContent(
-            users = mockBlockedUsers,
-            unblockFailedUser = mockBlockedUsers.first()
-        )
-    }
-}
 
 @Preview(
     name = "4. Ошибка загрузки",

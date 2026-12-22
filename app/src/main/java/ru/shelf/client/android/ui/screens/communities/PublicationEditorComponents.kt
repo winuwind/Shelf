@@ -23,7 +23,6 @@ import ru.shelf.client.android.R
 import ru.shelf.client.android.ui.components.PublicationImageItem
 import ru.shelf.client.android.data.CatalogObject
 import ru.shelf.client.android.data.Collection
-import ru.shelf.client.android.data.UsersRepository
 
 @Composable
 fun CancelPublicationDialog(
@@ -145,7 +144,7 @@ fun CollectionSelectorCard(
                 ) {
                     collections.forEach { col ->
                         val isSelected = attachedCollections.any { it.id == col.id }
-                        val ownerName = UsersRepository.getById(col.ownerId)?.name ?: "Анна Лебедева"
+                        val ownerName = TODO("Почему не вьюмодель а функция?")
 
                         Row(
                             modifier = Modifier

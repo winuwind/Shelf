@@ -8,11 +8,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import ru.shelf.client.android.data.CatalogObject
-import ru.shelf.client.android.data.CollectionsRepository
-import ru.shelf.client.android.data.UsersRepository
 import ru.shelf.client.android.network.NetworkClient
 import ru.shelf.client.android.network.TokenManager
 import ru.shelf.client.android.network.collection.CreateCollectionItemDto
+import ru.shelf.client.android.data.Collection
 
 data class AddObjectToCollectionUiState(
     val collectionName: String = "",
@@ -41,7 +40,8 @@ class AddObjectToCollectionViewModel : ViewModel() {
         collectionId = id
 
         val collection = try {
-            CollectionsRepository.getById(id)
+            Collection(id = "knc", name = "")
+            //TODO: получить от сервиса данные
         } catch (e: Exception) {
             null
         }
@@ -53,8 +53,7 @@ class AddObjectToCollectionViewModel : ViewModel() {
             return
         }
 
-        val ownerName = UsersRepository.getById(collection.ownerId)?.name
-            ?: "Неизвестный пользователь"
+        val ownerName = "" //TODO: получить от сервиса данные
 
         _uiState.update {
             it.copy(
@@ -81,7 +80,8 @@ class AddObjectToCollectionViewModel : ViewModel() {
 
     private fun search(query: String) {
         val found = try {
-            CollectionsRepository.searchObjects(query)
+            listOf<CatalogObject>()
+            //TODO: взаимодействие
         } catch (e: Exception) {
             _uiState.update {
                 it.copy(isSearchFailed = true)
@@ -138,7 +138,7 @@ class AddObjectToCollectionViewModel : ViewModel() {
                             )
                         }
                     }
-                    CollectionsRepository.addObjects(id, objects)
+//                    CollectionsRepository.addObjects(id, objects) TODO: Взаимодействие
                     _uiState.update {
                         it.copy(
                             selectedIds = emptySet(),
@@ -154,25 +154,25 @@ class AddObjectToCollectionViewModel : ViewModel() {
             }
 
             val isAdded = try {
-                CollectionsRepository.addObjects(id, objects)
+//                CollectionsRepository.addObjects(id, objects)  TODO: Взаимодействие
             } catch (e: Exception) {
                 false
             }
 
-            if (isAdded) {
-                _uiState.update {
-                    it.copy(
-                        selectedIds = emptySet(),
-                        alreadyAddedIds = it.alreadyAddedIds + objects.map { item -> item.id },
-                        isAddFailed = false
-                    )
-                }
-                onAdded()
-            } else {
-                _uiState.update {
-                    it.copy(isAddFailed = true)
-                }
-            }
+//            if (isAdded) {
+//                _uiState.update {
+//                    it.copy(
+//                        selectedIds = emptySet(),
+//                        alreadyAddedIds = it.alreadyAddedIds + objects.map { item -> item.id },
+//                        isAddFailed = false
+//                    )
+//                }
+//                onAdded()
+//            } else {
+//                _uiState.update {
+//                    it.copy(isAddFailed = true)
+//                }
+//            }  TODO: Взаимодействие
         }
     }
 }

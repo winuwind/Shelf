@@ -68,7 +68,6 @@ fun AppBottomNavigationBar(
 ) {
     val activeRoute = when (currentRoute) {
         Routes.SignIn.route,
-        Routes.SignUp.route,
         Routes.Registration.route,
         Routes.RestoreAccess.route,
         Routes.ChangePassword.route,

@@ -29,7 +29,7 @@ interface PublicationDataSource {
 }
 
 data class PublicationSnapshot(
-    val publications: List<PublicationItem>,
+    val publications: List<PublicationItem> = emptyList(),
     private val reactions: Map<Pair<String, String>, PublicationReaction> = emptyMap()
 ) {
     fun reactionFor(publicationId: String, userId: String?): PublicationReaction =

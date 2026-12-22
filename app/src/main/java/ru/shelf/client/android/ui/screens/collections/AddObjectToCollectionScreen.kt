@@ -25,9 +25,6 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import ru.shelf.client.android.R
 import ru.shelf.client.android.data.CatalogObject
-import ru.shelf.client.android.data.CollectionsRepository
-import ru.shelf.client.android.data.mockCatalogObjects
-import ru.shelf.client.android.data.mockUserMe
 import ru.shelf.client.android.ui.theme.ShelfTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -443,111 +440,5 @@ private fun SearchFailedCard(onRetryClick: () -> Unit) {
                 color = Color(0xFFA54E32)
             )
         }
-    }
-}
-
-@Preview(name = "1. Добавить объект: весь каталог", showBackground = true)
-@Composable
-fun Preview_AddObject_Catalog() {
-    ShelfTheme {
-        val collection = CollectionsRepository.getById("col_1")!!
-        var selectedIds by remember { mutableStateOf(setOf<String>()) }
-
-        AddObjectToCollectionContent(
-            collectionName = collection.name,
-            ownerName = mockUserMe.name,
-            catalog = mockCatalogObjects,
-            query = "",
-            selectedIds = selectedIds,
-            alreadyAddedIds = emptySet(),
-            onObjectClick = { objectId ->
-                selectedIds = if (objectId in selectedIds) {
-                    selectedIds - objectId
-                } else {
-                    selectedIds + objectId
-                }
-            }
-        )
-    }
-}
-
-@Preview(name = "2. Добавить объект: выбранные элементы", showBackground = true)
-@Composable
-fun Preview_AddObject_Selected() {
-    ShelfTheme {
-        val collection = CollectionsRepository.getById("col_1")!!
-        AddObjectToCollectionContent(
-            collectionName = collection.name,
-            ownerName = mockUserMe.name,
-            catalog = mockCatalogObjects,
-            query = "",
-            selectedIds = setOf("4", "5", "13"),
-            alreadyAddedIds = setOf("12")
-        )
-    }
-}
-
-@Preview(name = "3. Компактный поиск: результаты", showBackground = true)
-@Composable
-fun Preview_AddObject_CompactResults() {
-    ShelfTheme {
-        val collection = CollectionsRepository.getById("col_1")!!
-        AddObjectToCollectionContent(
-            collectionName = collection.name,
-            ownerName = mockUserMe.name,
-            catalog = mockCatalogObjects,
-            query = "ма",
-            selectedIds = emptySet(),
-            isCompactSearch = true
-        )
-    }
-}
-
-@Preview(name = "4. Компактный поиск: нет совпадений", showBackground = true)
-@Composable
-fun Preview_AddObject_CompactNoResults() {
-    ShelfTheme {
-        val collection = CollectionsRepository.getById("col_1")!!
-        AddObjectToCollectionContent(
-            collectionName = collection.name,
-            ownerName = mockUserMe.name,
-            catalog = mockCatalogObjects,
-            query = "щщ",
-            selectedIds = emptySet(),
-            isCompactSearch = true
-        )
-    }
-}
-
-@Preview(name = "5. Компактный поиск: ошибка", showBackground = true)
-@Composable
-fun Preview_AddObject_CompactError() {
-    ShelfTheme {
-        val collection = CollectionsRepository.getById("col_1")!!
-        AddObjectToCollectionContent(
-            collectionName = collection.name,
-            ownerName = mockUserMe.name,
-            catalog = mockCatalogObjects,
-            query = "ма",
-            selectedIds = emptySet(),
-            isCompactSearch = true,
-            isSearchFailed = true
-        )
-    }
-}
-
-@Preview(name = "6. Компактный поиск: пустой запрос", showBackground = true)
-@Composable
-fun Preview_AddObject_CompactEmptyQuery() {
-    ShelfTheme {
-        val collection = CollectionsRepository.getById("col_1")!!
-        AddObjectToCollectionContent(
-            collectionName = collection.name,
-            ownerName = mockUserMe.name,
-            catalog = mockCatalogObjects,
-            query = "",
-            selectedIds = emptySet(),
-            isCompactSearch = true
-        )
     }
 }

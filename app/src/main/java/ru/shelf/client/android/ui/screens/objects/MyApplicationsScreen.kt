@@ -22,7 +22,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ru.shelf.client.android.R
-import ru.shelf.client.android.data.mockApplicationsList
 import ru.shelf.client.android.ui.screens.objects.ApplicationDetail
 import ru.shelf.client.android.ui.viewModels.MyApplicationsViewModel
 
@@ -34,7 +33,7 @@ fun MyApplicationsScreen(
     onApplicationClick: (ApplicationDetail) -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    val applications = uiState.applications.ifEmpty { mockApplicationsList }
+    val applications = uiState.applications
 
     Column(
         modifier = Modifier

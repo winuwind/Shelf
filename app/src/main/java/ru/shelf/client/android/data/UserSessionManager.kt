@@ -26,7 +26,7 @@ object UserSessionManager {
     private var prefs: SharedPreferences? = null
     private val gson = Gson()
 
-    private val _currentUserState = MutableStateFlow<User?>(mockUserMe)
+    private val _currentUserState = MutableStateFlow<User?>(null)
     val currentUserState: StateFlow<User?> = _currentUserState.asStateFlow()
 
     private val _isAuthorizedState = MutableStateFlow<Boolean>(false)
@@ -51,9 +51,8 @@ object UserSessionManager {
         } else null
 
         if (TokenManager.rememberMe && TokenManager.hasSavedSession) {
-            val userToSet = restoredUser ?: mockUserMe
-            CURRENT_USER_ID = userToSet.id
-            _currentUserState.value = userToSet
+            CURRENT_USER_ID = restoredUser?.id ?: ""
+            _currentUserState.value = restoredUser
             _isAuthorizedState.value = true
 
             validateAndRefreshSession()
@@ -92,12 +91,10 @@ object UserSessionManager {
                         }
                     }
                 } catch (e: Exception) {
-                    // Keep restored session in offline mode
                     return@launch
                 }
             }
 
-            // If token validation/refresh failed, check if "Remember me" credentials exist for auto-login
             val savedId = TokenManager.savedIdentifier
             val savedPass = TokenManager.savedPassword
             if (TokenManager.rememberMe && !savedId.isNullOrBlank() && !savedPass.isNullOrBlank()) {
@@ -114,7 +111,6 @@ object UserSessionManager {
                         return@launch
                     }
                 } catch (e: Exception) {
-                    // Offline fallback
                     return@launch
                 }
             }
@@ -123,17 +119,9 @@ object UserSessionManager {
         }
     }
 
-    fun initSession(initialIsAuthorized: Boolean) {
-        if (!TokenManager.hasSavedSession) {
-            _isAuthorizedState.value = initialIsAuthorized
-            _currentUserState.value = if (initialIsAuthorized) mockUserMe else null
-        }
-    }
-
     fun setSession(user: User?, isAuthorized: Boolean) {
         if (user != null) {
             CURRENT_USER_ID = user.id
-            UsersRepository.upsertUser(user)
         }
         _currentUserState.value = user
         _isAuthorizedState.value = isAuthorized

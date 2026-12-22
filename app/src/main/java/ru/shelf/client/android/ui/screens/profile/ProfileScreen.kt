@@ -32,15 +32,6 @@ import ru.shelf.client.android.data.CURRENT_USER_ID
 import ru.shelf.client.android.data.CollectionVisibility
 import ru.shelf.client.android.data.FriendRequestStatus
 import ru.shelf.client.android.data.User
-import ru.shelf.client.android.data.mockUserAnna
-import ru.shelf.client.android.data.mockUserAnnaBlocked
-import ru.shelf.client.android.data.mockUserAnnaFriend
-import ru.shelf.client.android.data.mockUserAnnaPrivate
-import ru.shelf.client.android.data.mockUserAnnaYouAreBlocked
-import ru.shelf.client.android.data.mockUserDeleted
-import ru.shelf.client.android.data.mockUserMaksimIncoming
-import ru.shelf.client.android.data.mockUserMaksimOutgoing
-import ru.shelf.client.android.data.mockUserMe
 import ru.shelf.client.android.ui.components.BannerType
 import ru.shelf.client.android.ui.theme.ShelfTheme
 import ru.shelf.client.android.ui.viewModels.ProfileViewModel
@@ -66,7 +57,8 @@ fun ProfileScreen(
     onSendMessageClick: () -> Unit = {},
     onOpenFriendsClick: () -> Unit = {},
     onOpenCommunitiesClick: () -> Unit = {},
-    onOpenCollectionsClick: () -> Unit = {}
+    onOpenCollectionsClick: () -> Unit = {},
+    onNavigateToNotFound: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
@@ -74,7 +66,7 @@ fun ProfileScreen(
         if (user != null) {
             viewModel.setUser(user)
         } else {
-            viewModel.loadUserById(userId)
+            viewModel.loadUserById(userId, onNavigateToNotFound)
         }
     }
 
@@ -1103,80 +1095,5 @@ fun SectionHeader(
             contentDescription = null,
             tint = Color.Unspecified
         )
-    }
-}
-
-@Preview(name = "1. Свой профиль", showBackground = true, device = "id:pixel_5")
-@Composable
-fun Preview_Profile_Me() {
-    ShelfTheme {
-        ProfileContent(user = mockUserMe)
-    }
-}
-
-@Preview(name = "2. Чужой профиль (Обычный)", showBackground = true, device = "id:pixel_5")
-@Composable
-fun Preview_Profile_Normal() {
-    ShelfTheme {
-        ProfileContent(user = mockUserAnna)
-    }
-}
-
-@Preview(name = "3. Профиль друга", showBackground = true, device = "id:pixel_5")
-@Composable
-fun Preview_Profile_Friend() {
-    ShelfTheme {
-        ProfileContent(user = mockUserAnnaFriend)
-    }
-}
-
-@Preview(name = "4. Заявка отправлена (Исходящая)", showBackground = true, device = "id:pixel_5")
-@Composable
-fun Preview_Profile_OutgoingRequest() {
-    ShelfTheme {
-        ProfileContent(
-            user = mockUserMaksimOutgoing,
-            bannerNotification = "Заявка в друзья отправлена"
-        )
-    }
-}
-
-@Preview(name = "5. Входящая заявка", showBackground = true, device = "id:pixel_5")
-@Composable
-fun Preview_Profile_IncomingRequest() {
-    ShelfTheme {
-        ProfileContent(user = mockUserMaksimIncoming)
-    }
-}
-
-@Preview(name = "6. Заблокированный мной", showBackground = true, device = "id:pixel_5")
-@Composable
-fun Preview_Profile_BlockedByMe() {
-    ShelfTheme {
-        ProfileContent(user = mockUserAnnaBlocked)
-    }
-}
-
-@Preview(name = "7. Меня заблокировали", showBackground = true, device = "id:pixel_5")
-@Composable
-fun Preview_Profile_YouAreBlocked() {
-    ShelfTheme {
-        ProfileContent(user = mockUserAnnaYouAreBlocked)
-    }
-}
-
-@Preview(name = "8. Приватный профиль", showBackground = true, device = "id:pixel_5")
-@Composable
-fun Preview_Profile_Private() {
-    ShelfTheme {
-        ProfileContent(user = mockUserAnnaPrivate)
-    }
-}
-
-@Preview(name = "9. Удаленный / заблокированный аккаунт", showBackground = true, device = "id:pixel_5")
-@Composable
-fun Preview_Profile_Deleted() {
-    ShelfTheme {
-        ProfileContent(user = mockUserDeleted)
     }
 }

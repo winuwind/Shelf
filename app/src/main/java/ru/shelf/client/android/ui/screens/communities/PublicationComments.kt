@@ -32,7 +32,6 @@ import java.util.Locale
 import ru.shelf.client.android.R
 import ru.shelf.client.android.data.PublicationComment
 import ru.shelf.client.android.data.PublicationReaction
-import ru.shelf.client.android.data.UsersRepository
 import ru.shelf.client.android.ui.components.PublicationConfirmationDialog
 import ru.shelf.client.android.ui.components.ReactionSaveError
 import ru.shelf.client.android.ui.viewModels.PublicationCommentSort
@@ -428,4 +427,4 @@ private fun CommentReaction(icon: Int, label: String, count: Int, selected: Bool
 }
 
 private fun commentAuthorName(id: String): String =
-    UsersRepository.getById(id)?.name ?: "Пользователь"
+    TODO("Почему тут не вьюмодель а функция...")

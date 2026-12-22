@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.sp
 import ru.shelf.client.android.R
 import ru.shelf.client.android.data.ApplicationStatus
 
-data class ApplicationDetail(
+data class ApplicationDetail( //TODO: где вьюмодель, тут нет получения данных с сервиса...
     val id: String,
     val title: String,
     val sendDate: String,
@@ -35,10 +35,10 @@ data class ApplicationDetail(
     val reviewDate: String? = null,
     val objectId: String? = null,
     val rejectionReason: String? = null,
-    val authorName: String = "Анна Соколова",
+    val authorName: String = "",
     val hasNewCategoryProposal: Boolean = false,
     val proposedNewCategoryName: String? = null,
-    val proposedCategoryStatuses: List<String> = listOf("Читаю", "Просмотрено", "Запланировано"),
+    val proposedCategoryStatuses: List<String> = emptyList(),
     val proposedCategoryHasProgress: Boolean = true,
     val proposedCategoryProgressUnit: String? = "стр.",
     val proposedObjectProgressLimit: Int? = 350,
