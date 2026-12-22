@@ -5,10 +5,12 @@ sealed class Routes(val route: String) {
     object Catalog : Routes("catalog")
     object Search : Routes("search")
     object Messages : Routes("messages")
-    object Profile : Routes("profile")
+    object Profile : Routes("profile/{profileId}") {
+        fun createRoute(profileId: String) = "profile/$profileId"
+    }
+    object ProfileNotFound : Routes("profileNotFound")
 
     object SignIn : Routes("sign_in")
-    object SignUp : Routes("sign_up")
 
     object Registration : Routes("registration")
     object EmailSentSuccess : Routes("email_sent_success")
@@ -19,10 +21,16 @@ sealed class Routes(val route: String) {
     object RestoreAccess : Routes("restore_access")
     object ChangePassword : Routes("change_password")
     object Faq : Routes("faq")
-    object Friends : Routes("friends")
-    object Communities : Routes("communities")
+    object Friends : Routes("friends/{profileId}") {
+        fun createRoute(profileId: String) = "friends/$profileId"
+    }
+    object Communities : Routes("communities/{profileId}") {
+        fun createRoute(profileId: String) = "communities/$profileId"
+    }
     object CreateCommunity : Routes("create_community")
-    object Collections : Routes("collections")
+    object Collections : Routes("collections/{profileId}") {
+        fun createRoute(profileId: String) = "collections/$profileId"
+    }
     object SuggestObject : Routes("suggest_object")
     object CategorySelection : Routes("category_selection")
     object MyApplications : Routes("my_applications")

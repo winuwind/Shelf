@@ -1,5 +1,6 @@
 package ru.shelf.client.android.navigation
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,11 +27,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import ru.shelf.client.android.data.ApplicationStatus
 import ru.shelf.client.android.data.Collection
-import ru.shelf.client.android.data.mockApplicationPiranesi
-import ru.shelf.client.android.data.mockApplicationsList
 import androidx.compose.runtime.collectAsState
 import ru.shelf.client.android.data.UserSessionManager
-import ru.shelf.client.android.data.mockUserMe
 import ru.shelf.client.android.data.CURRENT_USER_ID
 import ru.shelf.client.android.ui.screens.account.ChangePasswordScreen
 import ru.shelf.client.android.ui.screens.account.RestoreAccessScreen
@@ -47,8 +45,6 @@ import java.util.Date
 import java.util.Locale
 import ru.shelf.client.android.ui.screens.objects.CategorySelectionScreen
 import ru.shelf.client.android.ui.screens.profile.ProfileScreen
-import ru.shelf.client.android.data.User
-import ru.shelf.client.android.data.mockUserAdmin
 import ru.shelf.client.android.ui.screens.communities.CommunityDetailScreen
 import ru.shelf.client.android.ui.screens.communities.CommunityManagementScreen
 import ru.shelf.client.android.ui.screens.communities.CreateCommunityScreen
@@ -77,6 +73,8 @@ import ru.shelf.client.android.ui.screens.collections.CollectionsScreen
 import ru.shelf.client.android.ui.screens.collections.CreateCollectionScreen
 import ru.shelf.client.android.ui.screens.collections.EditAccessToCollectionScreen
 import ru.shelf.client.android.ui.screens.collections.EditCollectionScreen
+import ru.shelf.client.android.ui.screens.communities.CommunitiesScreen
+import ru.shelf.client.android.ui.screens.profile.ProfileNotFoundScreen
 import ru.shelf.client.android.ui.screens.profile.ProfileSettingsScreen
 import ru.shelf.client.android.ui.screens.users.BlockedUsersScreen
 import ru.shelf.client.android.ui.viewModels.CommunityDetailViewModel
@@ -87,20 +85,14 @@ fun AppNavGraph(
 ) {
     val navController = rememberNavController()
 
-    LaunchedEffect(initialIsAuthorized) {
-        UserSessionManager.initSession(initialIsAuthorized)
-    }
-
     val sessionCurrentUser by UserSessionManager.currentUserState.collectAsState()
     val sessionIsAuthorized by UserSessionManager.isAuthorizedState.collectAsState()
 
     val isAuthorized = sessionIsAuthorized
     val currentUser = sessionCurrentUser
-    var activeProfileUserId by remember { mutableStateOf<String>(CURRENT_USER_ID) }
 
     var pendingTargetRoute by remember { mutableStateOf<String?>(null) }
     var lastSelectedTabRoute by remember { mutableStateOf(Routes.Feed.route) }
-   // var lastSelectedTabRoute by remember { mutableStateOf(Routes.Catalog.route) }
 
     var collectionBannerMessage by remember {
         mutableStateOf<String?>(null)
@@ -117,7 +109,6 @@ fun AppNavGraph(
     val authRoutes = remember {
         setOf(
             Routes.SignIn.route,
-            Routes.SignUp.route,
             Routes.Registration.route,
             Routes.RestoreAccess.route,
             Routes.ChangePassword.route,
@@ -130,8 +121,8 @@ fun AppNavGraph(
     }
 
 //    LaunchedEffect(currentRoute, navBackStackEntry) {
-//        if (currentRoute == Routes.Catalog.route && navController.previousBackStackEntry == null) {
-//            lastSelectedTabRoute = Routes.Catalog.route
+    //        if (currentRoute == Routes.Catalog.route && navController.previousBackStackEntry == null) {
+    //            lastSelectedTabRoute = Routes.Catalog.route
 //        }
 //    }
 
@@ -145,9 +136,6 @@ fun AppNavGraph(
                     currentRoute = navBarRoute,
                     pendingTargetRoute = pendingTargetRoute,
                     onTabSelected = { item ->
-                        if (item.route == Routes.Profile.route) {
-                            activeProfileUserId = CURRENT_USER_ID
-                        }
                         if (item.requiresAuth && !isAuthorized) {
                             pendingTargetRoute = item.route
                             navController.navigate(Routes.SignIn.route) {
@@ -213,8 +201,7 @@ fun AppNavGraph(
                         },
 
                         onAuthorClick = { authorId ->
-                            activeProfileUserId = authorId
-                            navController.navigate(Routes.Profile.route)
+                            navController.navigate(Routes.Profile.createRoute(authorId))
                         },
 
                         onPublicationClick = { publicationId ->
@@ -254,31 +241,20 @@ fun AppNavGraph(
                 }
 
                 composable(Routes.SuggestObject.route) { backStackEntry ->
-                    val selectedCategory = backStackEntry.savedStateHandle.get<String>("selectedCategory") ?: ""
-                    
-                    SuggestObjectScreen(
-                        initialCategory = selectedCategory,
-                        onBackClick = { navController.popBackStack() },
-                        onSubmitClick = { title, category, desc, hasImage -> 
-                            val newId = (1050..9999).random().toString()
-                            val dateFormat = SimpleDateFormat("dd.MM.yyyy, HH:mm", Locale.getDefault())
-                            val currentDate = dateFormat.format(Date())
-
-                            val newApp = ApplicationDetail(
-                                id = newId,
-                                title = title,
-                                sendDate = currentDate,
-                                proposedCategory = category,
-                                description = desc,
-                                status = ApplicationStatus.MODERATION,
-                                fileName = if (hasImage) "uploaded_image.jpg" else null
-                            )
-                            mockApplicationsList.add(0, newApp)
-                            
-                            navController.navigate(Routes.SuggestObjectSuccess.createRoute(newId)) 
-                        },
-                        onSelectCategoryClick = { navController.navigate(Routes.CategorySelection.route) }
-                    )
+                    val selectedCategory = backStackEntry.savedStateHandle.get<String>("selectedCategory")
+                    if(selectedCategory != null) {
+                        SuggestObjectScreen(
+                            initialCategory = selectedCategory,
+                            onBackClick = { navController.popBackStack() },
+                            onSubmitClick = { title, category, desc, hasImage ->
+                                //TODO: Создать заявки, надо вынести во viewmodel
+                            },
+                            onSelectCategoryClick = { navController.navigate(Routes.CategorySelection.route) }
+                        )
+                    }
+                    else{
+                        navController.popBackStack()
+                    }
                 }
                 
                 composable(Routes.CategorySelection.route) {
@@ -292,15 +268,14 @@ fun AppNavGraph(
                 }
 
                 composable(Routes.SuggestObjectSuccess.route) { backStackEntry ->
-                    val id = backStackEntry.arguments?.getString("applicationId") ?: ""
-                    val application = mockApplicationsList.find { it.id == id }
-                        ?: mockApplicationPiranesi
+                    val id = backStackEntry.arguments?.getString("applicationId")
+                    //TODO: хз что тут делать, и откуда сюда попасть, что это за экран
 
-                    SuggestObjectSuccessScreen(
-                        application = application,
-                        onBackClick = { navController.popBackStack() },
-                        onMyApplicationsClick = { navController.navigate(Routes.MyApplications.route) }
-                    )
+//                    SuggestObjectSuccessScreen(
+//                        application = application,
+//                        onBackClick = { navController.popBackStack() },
+//                        onMyApplicationsClick = { navController.navigate(Routes.MyApplications.route) }
+//                    )
                 }
 
                 composable(Routes.MyApplications.route) {
@@ -314,28 +289,30 @@ fun AppNavGraph(
                 }
 
                 composable(Routes.ApplicationDetail.route) { backStackEntry ->
-                    val id = backStackEntry.arguments?.getString("applicationId") ?: "1042"
-                    
-                    val application = mockApplicationsList.find { it.id == id }
-                        ?: mockApplicationPiranesi
-                    
-                    ApplicationDetailScreen(
-                        application = application,
-                        onBackClick = { navController.popBackStack() },
-                        onNavigateToObject = { objectId -> 
-                            navController.navigate(Routes.ObjectDetail.createRoute(objectId))
-                        }
-                    )
+                    val id = backStackEntry.arguments?.getString("applicationId")
+                    //TODO: спасите
+//                    ApplicationDetailScreen(
+//                        application = application,
+//                        onBackClick = { navController.popBackStack() },
+//                        onNavigateToObject = { objectId ->
+//                            navController.navigate(Routes.ObjectDetail.createRoute(objectId))
+//                        }
+//                    )
                 }
 
                 composable(Routes.ObjectDetail.route) { backStackEntry ->
-                    val objectId = backStackEntry.arguments?.getString("objectId") ?: "1"
-                    ru.shelf.client.android.ui.screens.objects.ObjectDetailScreen(
-                        objectId = objectId,
-                        isAuthorized = isAuthorized,
-                        onBackClick = { navController.popBackStack() },
-                        onCreateCollectionClick = { navController.navigate(Routes.CreateCollection.route) }
-                    )
+                    val objectId = backStackEntry.arguments?.getString("objectId")
+                    if(objectId != null) {
+                        ru.shelf.client.android.ui.screens.objects.ObjectDetailScreen(
+                            objectId = objectId,
+                            isAuthorized = isAuthorized,
+                            onBackClick = { navController.popBackStack() },
+                            onCreateCollectionClick = { navController.navigate(Routes.CreateCollection.route) }
+                        )
+                    }
+                    else{
+                        navController.popBackStack()
+                    }
                 }
 
                 composable(Routes.Search.route) {
@@ -350,8 +327,7 @@ fun AppNavGraph(
                     } else {
                         SearchScreen(
                             onNavigateToUser = { userId ->
-                                activeProfileUserId = userId
-                                navController.navigate(Routes.Profile.route)
+                                navController.navigate(Routes.Profile.createRoute(userId))
                             },
                             onNavigateToCommunity = { communityId ->
                                 navController.navigate(Routes.CommunityDetail.createRoute(communityId))
@@ -378,10 +354,10 @@ fun AppNavGraph(
                     }
                 }
 
-                composable(Routes.Profile.route) {
+                composable(Routes.Profile.route) { backStackEntry ->
                     if (currentUser?.isAdmin == true) {
                         AdminProfileScreen(
-                            user = currentUser ?: mockUserAdmin,
+                            user = currentUser,
                             onOpenModerationClick = {
                                 navController.navigate(Routes.AdminModeration.route)
                             },
@@ -393,29 +369,43 @@ fun AppNavGraph(
                             }
                         )
                     } else {
-                        ProfileScreen(
-                            userId = activeProfileUserId,
-                            onBackClick = { navController.popBackStack() },
-                            onOpenFriendsClick = {
-                                navController.navigate(Routes.Friends.route)
-                            },
-                            onOpenCommunitiesClick = {
-                                navController.navigate(Routes.Communities.route)
-                            },
-                            onOpenCollectionsClick = {
-                                navController.navigate(Routes.Collections.route)
-                            },
-                            onSettingsClick = {
-                                navController.navigate(Routes.AccountSettings.route)
-                            }
-                        )
+                        val uid = backStackEntry.arguments?.getString("profileId")
+                        if(uid != null) {
+                            ProfileScreen(
+                                userId = uid,
+                                onBackClick = { navController.popBackStack() },
+                                onOpenFriendsClick = {
+                                    navController.navigate(Routes.Friends.createRoute(uid))
+                                },
+                                onOpenCommunitiesClick = {
+                                    navController.navigate(Routes.Communities.createRoute(uid))
+                                },
+                                onOpenCollectionsClick = {
+                                    navController.navigate(Routes.Collections.createRoute(uid))
+                                },
+                                onSettingsClick = {
+                                    navController.navigate(Routes.AccountSettings.route)
+                                },
+                                onNavigateToNotFound = {
+                                    navController.popBackStack()
+                                    navController.navigate(Routes.ProfileNotFound.route)
+                                }
+                            )
+                        }
+                        else{
+                            navController.popBackStack()
+                        }
                     }
+                }
+
+                composable(Routes.ProfileNotFound.route){
+                    ProfileNotFoundScreen (onBackClick = { navController.popBackStack() })
                 }
 
                 composable(Routes.AdminProfile.route) {
                     if (currentUser?.isAdmin == true) {
                         AdminProfileScreen(
-                            user = currentUser ?: mockUserAdmin,
+                            user = currentUser,
                             onOpenModerationClick = {
                                 navController.navigate(Routes.AdminModeration.route)
                             },
@@ -458,14 +448,19 @@ fun AppNavGraph(
 
                 composable(Routes.AdminApplicationDetail.route) { backStackEntry ->
                     if (currentUser?.isAdmin == true) {
-                        val appId = backStackEntry.arguments?.getString("applicationId") ?: "1042"
-                        AdminApplicationDetailScreen(
-                            applicationId = appId,
-                            onBackClick = { navController.popBackStack() },
-                            onNavigateToObject = { objectId ->
-                                navController.navigate(Routes.ObjectDetail.createRoute(objectId))
-                            }
-                        )
+                        val appId = backStackEntry.arguments?.getString("applicationId")
+                        if(appId != null){
+                            AdminApplicationDetailScreen(
+                                applicationId = appId,
+                                onBackClick = { navController.popBackStack() },
+                                onNavigateToObject = { objectId ->
+                                    navController.navigate(Routes.ObjectDetail.createRoute(objectId))
+                                }
+                            )
+                        }
+                        else{
+                            navController.popBackStack()
+                        }
                     } else {
                         AdminAccessDeniedScreen(
                             title = "Административная панель",
@@ -485,7 +480,7 @@ fun AppNavGraph(
                     )
                 }
 
-                composable(Routes.Friends.route) {
+                composable(Routes.Friends.route) { backStackEntry ->
                     if (currentUser?.isAdmin == true) {
                         AdminAccessDeniedScreen(
                             title = "Друзья",
@@ -495,18 +490,25 @@ fun AppNavGraph(
                             onNavigateHome = { navController.navigate(Routes.Catalog.route) }
                         )
                     } else {
-                        FriendsScreen(
-                            userId = activeProfileUserId,
-                            onBackClick = { navController.popBackStack() },
-                            onUserClick = { friend ->
-                                activeProfileUserId = friend.id
-                                navController.navigate(Routes.Profile.route)
-                            }
-                        )
+                        val uid = backStackEntry.arguments?.getString("profileId")
+                        if(uid != null) {
+                            FriendsScreen(
+                                userId = uid,
+                                onBackClick = {
+                                    navController.popBackStack()
+                                },
+                                onUserClick = { friend ->
+                                    navController.navigate(Routes.Profile.createRoute(friend.id))
+                                }
+                            )
+                        }
+                        else{
+                            navController.popBackStack()
+                        }
                     }
                 }
 
-                composable(Routes.Communities.route) {
+                composable(Routes.Communities.route) { backStackEntry ->
                     if (currentUser?.isAdmin == true) {
                         AdminAccessDeniedScreen(
                             title = "Сообщества",
@@ -516,20 +518,28 @@ fun AppNavGraph(
                             onNavigateHome = { navController.navigate(Routes.Catalog.route) }
                         )
                     } else {
-                        ru.shelf.client.android.ui.screens.communities.CommunitiesScreen(
-                            userId = activeProfileUserId,
-                            onBackClick = { navController.popBackStack() },
-                            onCommunityClick = { community ->
-                                navController.navigate(Routes.CommunityDetail.createRoute(community.id))
-                            },
-                            onCreateCommunityClick = {
-                                navController.navigate(Routes.CreateCommunity.route)
-                            }
-                        )
+                        val uid = backStackEntry.arguments?.getString("profileId")
+                        if(uid != null) {
+                            CommunitiesScreen(
+                                userId = uid,
+                                onBackClick = { navController.popBackStack() },
+                                onCommunityClick = { community ->
+                                    navController.navigate(
+                                        Routes.CommunityDetail.createRoute(
+                                            community.id
+                                        )
+                                    )
+                                },
+                                onCreateCommunityClick = {
+                                    navController.navigate(Routes.CreateCommunity.route)
+                                }
+                            )
+                        }
                     }
                 }
 
                 composable(Routes.CreateCommunity.route) {
+
                     if (currentUser?.isAdmin == true) {
                         AdminAccessDeniedScreen(
                             title = "Сообщества",
@@ -560,67 +570,100 @@ fun AppNavGraph(
                             onNavigateHome = { navController.navigate(Routes.Catalog.route) }
                         )
                     } else {
-                        val communityId = backStackEntry.arguments?.getString("communityId") ?: "1"
-                        val prevRoute = navController.previousBackStackEntry?.destination?.route
-                        val previousScreenName = when (prevRoute) {
-                            Routes.Search.route -> "Поиск"
-                            Routes.Communities.route, Routes.CreateCommunity.route -> "Сообщества"
-                            else -> "Назад"
-                        }
-                        val effectiveUserId = if (isAuthorized) (currentUser?.id ?: CURRENT_USER_ID) else null
-
-                        val communityDetailViewModel: CommunityDetailViewModel = viewModel(backStackEntry)
-                        val successMessage = backStackEntry.savedStateHandle.get<String>("publication_success_message")
-                        val publicationDeletedSuccess = backStackEntry.savedStateHandle.get<Boolean>("publication_deleted_success")
-
-                        LaunchedEffect(successMessage) {
-                            if (!successMessage.isNullOrEmpty()) {
-                                communityDetailViewModel.showBanner(successMessage)
-                                backStackEntry.savedStateHandle.remove<String>("publication_success_message")
+                        //TODO: Почему тут такая логика?
+                        val communityId = backStackEntry.arguments?.getString("communityId")
+                        if(communityId != null) {
+                            val prevRoute = navController.previousBackStackEntry?.destination?.route
+                            val previousScreenName = when (prevRoute) {
+                                Routes.Search.route -> "Поиск"
+                                Routes.Communities.route, Routes.CreateCommunity.route -> "Сообщества"
+                                else -> "Назад"
                             }
-                        }
+                            val effectiveUserId =
+                                if (isAuthorized) (currentUser?.id ?: CURRENT_USER_ID) else null
 
-                        LaunchedEffect(publicationDeletedSuccess) {
-                            if (publicationDeletedSuccess == true) {
-                                communityDetailViewModel.showBanner("Публикация успешно удалена")
-                                backStackEntry.savedStateHandle.remove<Boolean>("publication_deleted_success")
-                            }
-                        }
+                            val communityDetailViewModel: CommunityDetailViewModel =
+                                viewModel(backStackEntry)
+                            val successMessage =
+                                backStackEntry.savedStateHandle.get<String>("publication_success_message")
+                            val publicationDeletedSuccess =
+                                backStackEntry.savedStateHandle.get<Boolean>("publication_deleted_success")
 
-                        CommunityDetailScreen(
-                            communityId = communityId,
-                            previousScreenName = previousScreenName,
-                            currentUserId = effectiveUserId,
-                            viewModel = communityDetailViewModel,
-                            onBackClick = { navController.popBackStack() },
-                            onOpenManagementClick = {
-                                navController.navigate(Routes.CommunityManagement.createRoute(communityId))
-                            },
-                            onOpenCreatePublicationClick = {
-                                navController.navigate(Routes.CreatePublication.createRoute(communityId))
-                            },
-                            onOpenSuggestPublicationClick = {
-                                navController.navigate(Routes.SuggestPublication.createRoute(communityId))
-                            },
-                            onOpenPublicationClick = { publicationId ->
-                                navController.navigate(Routes.DetailPublication.createRoute(publicationId))
-                            },
-                            onCommunityClick = { targetCommunityId ->
-                                if (targetCommunityId != communityId) {
-                                    navController.navigate(Routes.CommunityDetail.createRoute(targetCommunityId))
+                            LaunchedEffect(successMessage) {
+                                if (!successMessage.isNullOrEmpty()) {
+                                    communityDetailViewModel.showBanner(successMessage)
+                                    backStackEntry.savedStateHandle.remove<String>("publication_success_message")
                                 }
-                            },
-                            onAuthorClick = { authorId ->
-                                activeProfileUserId = authorId
-                                navController.navigate(Routes.Profile.route)
-                            },
-                            onObjectClick = { objectId ->
-                                navController.navigate(Routes.ObjectDetail.createRoute(objectId))
-                            },
-                            onCollectionClick = { collectionId ->
-                                navController.navigate(Routes.CollectionDetail.createRoute(collectionId))
                             }
-                        )
+
+                            LaunchedEffect(publicationDeletedSuccess) {
+                                if (publicationDeletedSuccess == true) {
+                                    communityDetailViewModel.showBanner("Публикация успешно удалена")
+                                    backStackEntry.savedStateHandle.remove<Boolean>("publication_deleted_success")
+                                }
+                            }
+
+                            CommunityDetailScreen(
+                                communityId = communityId,
+                                previousScreenName = previousScreenName,
+                                currentUserId = effectiveUserId,
+                                viewModel = communityDetailViewModel,
+                                onBackClick = { navController.popBackStack() },
+                                onOpenManagementClick = {
+                                    navController.navigate(
+                                        Routes.CommunityManagement.createRoute(
+                                            communityId
+                                        )
+                                    )
+                                },
+                                onOpenCreatePublicationClick = {
+                                    navController.navigate(
+                                        Routes.CreatePublication.createRoute(
+                                            communityId
+                                        )
+                                    )
+                                },
+                                onOpenSuggestPublicationClick = {
+                                    navController.navigate(
+                                        Routes.SuggestPublication.createRoute(
+                                            communityId
+                                        )
+                                    )
+                                },
+                                onOpenPublicationClick = { publicationId ->
+                                    navController.navigate(
+                                        Routes.DetailPublication.createRoute(
+                                            publicationId
+                                        )
+                                    )
+                                },
+                                onCommunityClick = { targetCommunityId ->
+                                    if (targetCommunityId != communityId) {
+                                        navController.navigate(
+                                            Routes.CommunityDetail.createRoute(
+                                                targetCommunityId
+                                            )
+                                        )
+                                    }
+                                },
+                                onAuthorClick = { authorId ->
+                                    navController.navigate(Routes.Profile.createRoute(authorId))
+                                },
+                                onObjectClick = { objectId ->
+                                    navController.navigate(Routes.ObjectDetail.createRoute(objectId))
+                                },
+                                onCollectionClick = { collectionId ->
+                                    navController.navigate(
+                                        Routes.CollectionDetail.createRoute(
+                                            collectionId
+                                        )
+                                    )
+                                }
+                            )
+                        }
+                        else{
+                            navController.popBackStack()
+                        }
                     }
                 }
 
@@ -634,29 +677,48 @@ fun AppNavGraph(
                             onNavigateHome = { navController.navigate(Routes.Catalog.route) }
                         )
                     } else {
-                        val communityId = backStackEntry.arguments?.getString("communityId") ?: "1"
-                        val effectiveUserId = if (isAuthorized) (currentUser?.id ?: CURRENT_USER_ID) else null
-                        CommunityManagementScreen(
-                            communityId = communityId,
-                            currentUserId = effectiveUserId,
-                            onBackClick = { navController.popBackStack() },
-                            onCommunityDeleted = {
-                                navController.popBackStack(Routes.CommunityDetail.route, inclusive = true)
-                            },
-                            onOpenPublicationClick = { publicationId ->
-                                navController.navigate(Routes.DetailPublication.createRoute(publicationId))
-                            },
-                            onAuthorClick = { authorId ->
-                                activeProfileUserId = authorId
-                                navController.navigate(Routes.Profile.route)
-                            },
-                            onObjectClick = { objectId ->
-                                navController.navigate(Routes.ObjectDetail.createRoute(objectId))
-                            },
-                            onCollectionClick = { collectionId ->
-                                navController.navigate(Routes.CollectionDetail.createRoute(collectionId))
-                            }
-                        )
+                        //TODO: Почему тут эта логика?
+                        val communityId = backStackEntry.arguments?.getString("communityId")
+                        if(communityId != null) {
+                            val effectiveUserId =
+                                if (isAuthorized) (currentUser?.id ?: CURRENT_USER_ID) else null
+                            CommunityManagementScreen(
+                                communityId = communityId,
+                                currentUserId = effectiveUserId,
+                                onBackClick = { navController.popBackStack() },
+                                onCommunityDeleted = {
+                                    //TODO: почему тут не viewModel и почему тут такая логика? OnBack поставил я
+                                    navController.popBackStack()
+//                                    navController.popBackStack(
+//                                        Routes.CommunityDetail.route,
+//                                        inclusive = true
+//                                    )
+                                },
+                                onOpenPublicationClick = { publicationId ->
+                                    navController.navigate(
+                                        Routes.DetailPublication.createRoute(
+                                            publicationId
+                                        )
+                                    )
+                                },
+                                onAuthorClick = { authorId ->
+                                    navController.navigate(Routes.Profile.createRoute(authorId))
+                                },
+                                onObjectClick = { objectId ->
+                                    navController.navigate(Routes.ObjectDetail.createRoute(objectId))
+                                },
+                                onCollectionClick = { collectionId ->
+                                    navController.navigate(
+                                        Routes.CollectionDetail.createRoute(
+                                            collectionId
+                                        )
+                                    )
+                                }
+                            )
+                        }
+                        else{
+                            navController.popBackStack()
+                        }
                     }
                 }
 
@@ -668,30 +730,46 @@ fun AppNavGraph(
                             onNavigateHome = { navController.navigate(Routes.Catalog.route) }
                         )
                     } else {
-                        val publicationId = backStackEntry.arguments?.getString("publicationId") ?: ""
-                        DetailPublicationScreen(
-                            publicationId = publicationId,
-                            onSignIn = { navController.navigate(Routes.SignIn.route) },
-                            currentUserId = if (isAuthorized) currentUser?.id ?: CURRENT_USER_ID else null,
-                            onBackClick = { navController.popBackStack() },
-                            onDeleted = {
-                                navController.previousBackStackEntry?.savedStateHandle?.set("publication_deleted_success", true)
-                                navController.popBackStack()
-                            },
-                            onCommunityClick = { communityId ->
-                                navController.navigate(Routes.CommunityDetail.createRoute(communityId))
-                            },
-                            onAuthorClick = { authorId ->
-                                activeProfileUserId = authorId
-                                navController.navigate(Routes.Profile.route)
-                            },
-                            onObjectClick = { objectId ->
-                                navController.navigate(Routes.ObjectDetail.createRoute(objectId))
-                            },
-                            onCollectionClick = { collectionId ->
-                                navController.navigate(Routes.CollectionDetail.createRoute(collectionId))
-                            }
-                        )
+                        val publicationId = backStackEntry.arguments?.getString("publicationId")
+                        if(publicationId != null) {
+                            DetailPublicationScreen(
+                                publicationId = publicationId,
+                                onSignIn = { navController.navigate(Routes.SignIn.route) },
+                                currentUserId = if (isAuthorized) currentUser?.id
+                                    ?: CURRENT_USER_ID else null,
+                                onBackClick = { navController.popBackStack() },
+                                onDeleted = {
+                                    navController.previousBackStackEntry?.savedStateHandle?.set(
+                                        "publication_deleted_success",
+                                        true
+                                    )
+                                    navController.popBackStack()
+                                },
+                                onCommunityClick = { communityId ->
+                                    navController.navigate(
+                                        Routes.CommunityDetail.createRoute(
+                                            communityId
+                                        )
+                                    )
+                                },
+                                onAuthorClick = { authorId ->
+                                    navController.navigate(Routes.Profile.createRoute(authorId))
+                                },
+                                onObjectClick = { objectId ->
+                                    navController.navigate(Routes.ObjectDetail.createRoute(objectId))
+                                },
+                                onCollectionClick = { collectionId ->
+                                    navController.navigate(
+                                        Routes.CollectionDetail.createRoute(
+                                            collectionId
+                                        )
+                                    )
+                                }
+                            )
+                        }
+                        else{
+                            navController.popBackStack()
+                        }
                     }
                 }
 
@@ -719,8 +797,7 @@ fun AppNavGraph(
                                 navController.popBackStack()
                             },
                             onOpenProfileClick = { ownerId ->
-                                activeProfileUserId = ownerId
-                                navController.navigate(Routes.Profile.route)
+                                navController.navigate(Routes.Profile.createRoute(ownerId))
                             },
                             onObjectClick = { catalogObject ->
                                 navController.navigate(
@@ -770,7 +847,7 @@ fun AppNavGraph(
                         val communityId = backStackEntry.arguments?.getString("communityId").orEmpty()
                         CreatePublicationScreen(
                             communityId = communityId,
-                            currentUserId = if (isAuthorized) (currentUser ?: mockUserMe).id else null,
+                            currentUserId = if (isAuthorized) currentUser?.id else null,
                             onBackClick = { navController.popBackStack() },
                             onSubmitSuccess = {
                                 navController.previousBackStackEntry?.savedStateHandle?.set("publication_success_message", "Публикация опубликована")
@@ -793,7 +870,7 @@ fun AppNavGraph(
                         val communityId = backStackEntry.arguments?.getString("communityId").orEmpty()
                         SuggestPublicationScreen(
                             communityId = communityId,
-                            currentUserId = if (isAuthorized) (currentUser ?: mockUserMe).id else null,
+                            currentUserId = if (isAuthorized) currentUser?.id else null,
                             onBackClick = { navController.popBackStack() },
                             onSubmitSuccess = {
                                 navController.previousBackStackEntry?.savedStateHandle?.set("publication_success_message", "Публикация отправлена на проверку")
@@ -803,7 +880,7 @@ fun AppNavGraph(
                     }
                 }
 
-                composable(Routes.Collections.route) {
+                composable(Routes.Collections.route) { backStackEntry ->
                     if (currentUser?.isAdmin == true) {
                         AdminAccessDeniedScreen(
                             title = "Коллекции",
@@ -815,21 +892,27 @@ fun AppNavGraph(
                             }
                         )
                     } else {
-                        CollectionsScreen(
-                            userId = activeProfileUserId,
-                            bannerMessage = collectionsBannerMessage,
-                            onBackClick = {
-                                navController.popBackStack()
-                            },
-                            onCreateCollectionClick = {
-                                navController.navigate(Routes.CreateCollection.route)
-                            },
-                            onCollectionClick = { collection: Collection ->
-                                navController.navigate(
-                                    Routes.CollectionDetail.createRoute(collection.id)
-                                )
-                            }
-                        )
+                        val uid = backStackEntry.arguments?.getString("profileId")
+                        if(uid != null) {
+                            CollectionsScreen(
+                                userId = uid,
+                                bannerMessage = collectionsBannerMessage,
+                                onBackClick = {
+                                    navController.popBackStack()
+                                },
+                                onCreateCollectionClick = {
+                                    navController.navigate(Routes.CreateCollection.route)
+                                },
+                                onCollectionClick = { collection: Collection ->
+                                    navController.navigate(
+                                        Routes.CollectionDetail.createRoute(collection.id)
+                                    )
+                                }
+                            )
+                        }
+                        else{
+                            navController.popBackStack()
+                        }
                     }
                 }
 
@@ -1195,7 +1278,7 @@ fun AppNavGraph(
                     } else {
                         SettingsChangePasswordScreen(
                             onBackClick = { navController.popBackStack() },
-                            onPasswordChanged = { navController.popBackStack() }
+                            onPasswordChanged = { navController.popBackStack() } //TODO: почему тут а не вьюмодель?
                         )
                     }
                 }
@@ -1214,31 +1297,13 @@ fun AppNavGraph(
                         BlockedUsersScreen(
                             onBackClick = { navController.popBackStack() },
                             onUserClick = { user ->
-                                activeProfileUserId = user.id
-                                navController.navigate(Routes.Profile.route)
+                                navController.navigate(Routes.Profile.createRoute(user.id))
                             }
                         )
                     }
                 }
             }
         }
-    }
-}
-
-@Composable
-fun SearchPlaceholderScreen() {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color(0xFFFFF9F5)),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = "Экран Поиска",
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Bold,
-            color = Color(0xFF352A26)
-        )
     }
 }
 
