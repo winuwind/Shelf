@@ -9,13 +9,12 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import ru.shelf.client.android.data.CatalogObject
 import ru.shelf.client.android.data.Category
-import ru.shelf.client.android.data.mockCatalogObjects
 import ru.shelf.client.android.network.NetworkClient
 import ru.shelf.client.android.network.catalog.CategoryDto
 
 data class CatalogUiState(
-    val categories: List<String> = listOf("Все разделы", "Книги", "Манга", "Мультфильмы", "Фильмы", "Аниме", "Видеоигры", "Фигурки", "Сериалы"),
-    val categoriesList: List<CategoryDto> = emptyList(),
+    val categories: List<String> = emptyList(),
+    val categoriesList: List<Category> = emptyList(),
     val selectedCategory: String = "Все разделы",
     val searchQuery: String = "",
     val objects: List<CatalogObject> = emptyList(),
@@ -41,25 +40,51 @@ class CatalogViewModel : ViewModel() {
         }
     }
 
-    private suspend fun fetchFreshCategories(): List<CategoryDto> {
+    private suspend fun fetchFreshCategories() {
         try {
             val response = NetworkClient.catalogServiceApi.getCategories()
             if (response.isSuccessful && response.body() != null) {
                 val remoteCategories = response.body()!!.items
-                if (remoteCategories.isNotEmpty()) {
-                    val namesList = listOf("Все разделы") + remoteCategories.map { it.name }
-                    _uiState.update { it.copy(categories = namesList, categoriesList = remoteCategories) }
-                    return remoteCategories
+                val namesList = listOf("Все разделы") + remoteCategories.map { it.name }
+                _uiState.update {
+                    it.copy(
+                        categories = namesList,
+                        categoriesList = remoteCategories.map { dto ->
+                            Category(
+                                id = dto.id,
+                                name = dto.name,
+                                listAvailableStatus = dto.capabilities?.allowedStatuses
+                                    ?: emptyList()
+                            )
+                        }
+                    )
+                }
+            }
+            else{
+                _uiState.update {
+                    it.copy(
+                        errorMessage = "${response.code()}: ${response.message()}"
+                    )
                 }
             }
         } catch (e: Exception) {
             // Fallback
+            _uiState.update {
+                it.copy(
+                    errorMessage = e.message
+                )
+            }
         }
-        return _uiState.value.categoriesList
     }
 
     fun onCategorySelect(category: String) {
-        _uiState.update { it.copy(selectedCategory = category, currentPage = 1, isObjectNotFound = false) }
+        _uiState.update {
+            it.copy(
+                selectedCategory = category,
+                currentPage = 1,
+                isObjectNotFound = false
+            )
+        }
         loadObjects()
     }
 
@@ -74,11 +99,16 @@ class CatalogViewModel : ViewModel() {
 
         viewModelScope.launch {
             _uiState.update { it.copy(isLoadingMore = true) }
-            val freshCategories = fetchFreshCategories()
+            fetchFreshCategories()
             val nextPage = state.currentPage + 1
             try {
                 val queryParam = state.searchQuery.ifBlank { null }
-                val selectedCatDto = freshCategories.find { it.name.equals(state.selectedCategory, ignoreCase = true) }
+                val selectedCatDto = state.categoriesList.find {
+                    it.name.equals(
+                        state.selectedCategory,
+                        ignoreCase = true
+                    )
+                }
                 val response = NetworkClient.catalogServiceApi.getCatalogObjects(
                     query = queryParam,
                     categoryId = selectedCatDto?.id,
@@ -86,20 +116,15 @@ class CatalogViewModel : ViewModel() {
                 )
                 if (response.isSuccessful && response.body() != null) {
                     val remoteObjects = response.body()!!.map { dto ->
-                        val matchedCat = freshCategories.find { it.id == dto.categoryId }
-                        val catName = matchedCat?.name ?: if (state.selectedCategory != "Все разделы") state.selectedCategory else "Раздел ${dto.categoryId}"
+                        val matchedCat = _uiState.value.categoriesList.find { it.id == dto.categoryId }
+
                         CatalogObject(
-                            id = dto.id.toString(),
-                            category = Category(
-                                id = dto.categoryId.toString(),
-                                name = catName,
-                                listAvailableStatus = matchedCat?.capabilities?.allowedStatuses ?: emptyList(),
-                                isProgressAvailable = matchedCat?.capabilities?.supportsStatus ?: false
-                            ),
+                            id = dto.id,
+                            category = matchedCat ?: Category(1, ""),
                             title = dto.title,
                             imageUrl = dto.imageUrl,
-                            rating = dto.ratingSummary?.average,
-                            ratingsCount = dto.ratingSummary?.count ?: 0
+                            ratingsCount = dto.ratingSummary?.count ?: 0,
+                            rating = dto.ratingSummary?.average
                         )
                     }
                     if (remoteObjects.isEmpty()) {
@@ -122,10 +147,10 @@ class CatalogViewModel : ViewModel() {
         }
     }
 
-    fun onObjectClick(objectId: String, onNavigateToObject: (String) -> Unit) {
+    fun onObjectClick(objectId: Long, onNavigateToObject: (String) -> Unit) {
         val found = _uiState.value.objects.any { it.id == objectId }
         if (found) {
-            onNavigateToObject(objectId)
+            onNavigateToObject(objectId.toString())
         } else {
             _uiState.update { it.copy(isObjectNotFound = true) }
         }
@@ -140,10 +165,11 @@ class CatalogViewModel : ViewModel() {
         val query = _uiState.value.searchQuery
 
         viewModelScope.launch {
-            val freshCategories = fetchFreshCategories()
+            fetchFreshCategories()
             try {
                 val queryParam = query.ifBlank { null }
-                val selectedCatDto = freshCategories.find { it.name.equals(category, ignoreCase = true) }
+                val selectedCatDto =
+                    _uiState.value.categoriesList.find { it.name.equals(category, ignoreCase = true) }
                 val response = NetworkClient.catalogServiceApi.getCatalogObjects(
                     query = queryParam,
                     categoryId = selectedCatDto?.id,
@@ -151,16 +177,10 @@ class CatalogViewModel : ViewModel() {
                 )
                 if (response.isSuccessful && response.body() != null) {
                     val remoteObjects = response.body()!!.map { dto ->
-                        val matchedCat = freshCategories.find { it.id == dto.categoryId }
-                        val catName = matchedCat?.name ?: if (category != "Все разделы") category else "Раздел ${dto.categoryId}"
+                        val matchedCat = _uiState.value.categoriesList.find { it.id == dto.categoryId }
                         CatalogObject(
-                            id = dto.id.toString(),
-                            category = Category(
-                                id = dto.categoryId.toString(),
-                                name = catName,
-                                listAvailableStatus = matchedCat?.capabilities?.allowedStatuses ?: emptyList(),
-                                isProgressAvailable = matchedCat?.capabilities?.supportsStatus ?: false
-                            ),
+                            id = dto.id,
+                            category = matchedCat ?: Category(1, ""),
                             title = dto.title,
                             imageUrl = dto.imageUrl,
                             rating = dto.ratingSummary?.average,
@@ -177,17 +197,11 @@ class CatalogViewModel : ViewModel() {
                     }
                     return@launch
                 }
+                _uiState.update { it.copy(errorMessage = "${response.code()}: ${response.message()}") }
             } catch (e: Exception) {
                 // Fallback to local filtering
+                _uiState.update { it.copy(errorMessage = e.message) }
             }
-
-            val all = mockCatalogObjects
-            val filtered = all.filter { item ->
-                (category == "Все разделы" || item.category.name.equals(category, ignoreCase = true)) &&
-                (query.isBlank() || item.title.contains(query, ignoreCase = true))
-            }
-
-            _uiState.update { it.copy(objects = filtered, isObjectNotFound = false) }
         }
     }
 }

@@ -50,7 +50,7 @@ data class Community(
 )
 
 data class Collection(
-    val id: String = "",
+    val id: Long,
     val name: String,
     val description: String = "",
     val dateCreate: String = "",

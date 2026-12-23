@@ -40,7 +40,7 @@ fun AddObjectToCollectionScreen(
     viewModel: AddObjectToCollectionViewModel = viewModel()
 ) {
     LaunchedEffect(collectionId) {
-        viewModel.loadCollection(collectionId)
+        viewModel.loadCollection(collectionId.toLong())
     }
 
     val uiState by viewModel.uiState.collectAsState()
@@ -81,13 +81,13 @@ fun AddObjectToCollectionContent(
     ownerName: String,
     catalog: List<CatalogObject>,
     query: String,
-    selectedIds: Set<String>,
-    alreadyAddedIds: Set<String> = emptySet(),
+    selectedIds: Set<Long>,
+    alreadyAddedIds: Set<Long> = emptySet(),
     isCompactSearch: Boolean = false,
     isSearchFailed: Boolean = false,
     isAddFailed: Boolean = false,
     onQueryChange: (String) -> Unit = {},
-    onObjectClick: (String) -> Unit = {},
+    onObjectClick: (Long) -> Unit = {},
     onBackClick: () -> Unit = {},
     onAddClick: () -> Unit = {},
     onRetrySearchClick: () -> Unit = {}

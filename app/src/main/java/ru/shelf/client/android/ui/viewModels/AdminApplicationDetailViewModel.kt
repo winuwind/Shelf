@@ -79,65 +79,92 @@ data class AdminApplicationDetailUiState(
         }
 }
 
-class AdminApplicationDetailViewModel : ViewModel() {
+class AdminApplicationDetailViewModel : ViewModel() { //TODO: неясно что с API
     private val _uiState = MutableStateFlow(AdminApplicationDetailUiState())
     val uiState: StateFlow<AdminApplicationDetailUiState> = _uiState.asStateFlow()
 
     fun loadApplication(id: String) {
-        val app = mockApplicationsList.find { it.id == id }
-        val categories = mockCategory.toList()
-        if (app == null) {
-            _uiState.update {
-                AdminApplicationDetailUiState(
-                    applicationId = id,
-                    application = null,
-                    isNotFound = true,
-                    availableCategories = categories
-                )
+        viewModelScope.launch {
+            try {
+                val token = TokenManager.authHeader
+                if(token != null) {
+                    val resCat = NetworkClient.catalogServiceApi.getCategories()
+                    val categories = if (resCat.isSuccessful && resCat.body() != null) {
+                        val catDto = resCat.body()
+                        catDto!!.items.map { dto ->
+                            Category(
+                                id = dto.id,
+                                name = dto.name,
+                                listAvailableStatus = dto.capabilities?.allowedStatuses
+                                    ?: emptyList()
+                            )
+                        }
+                    } else {
+                        emptyList()
+                    }
+                    val resApp = NetworkClient.moderationServiceApi.
+                }
+
+                val categories = mockCategory.toList()
+                if (app == null) {
+                    _uiState.update {
+                        AdminApplicationDetailUiState(
+                            applicationId = id,
+                            application = null,
+                            isNotFound = true,
+                            availableCategories = categories
+                        )
+                    }
+                    return
+                }
+
+                val isExistingCategory =
+                    categories.any { it.name.equals(app.proposedCategory, ignoreCase = true) }
+                val proposesNewCategory = app.hasNewCategoryProposal ||
+                        app.proposedCategory == "Другой раздел" ||
+                        !isExistingCategory
+
+                val prepared =
+                    if (proposesNewCategory && !app.isNewCategoryCreated && app.status == ApplicationStatus.MODERATION) {
+                        val proposedName = app.proposedNewCategoryName?.trim().orEmpty().ifBlank {
+                            if (app.proposedCategory == "Другой раздел") "" else app.proposedCategory
+                        }
+                        PreparedCategory(
+                            name = proposedName,
+                            statuses = app.proposedCategoryStatuses,
+                            hasProgress = app.proposedCategoryHasProgress,
+                            progressUnit = app.proposedCategoryProgressUnit
+                        )
+                    } else {
+                        null
+                    }
+
+                val initialSelectedCategory = when {
+                    app.finalCategory != null -> app.finalCategory
+                    prepared != null && prepared.name.isNotBlank() -> prepared.name
+                    else -> app.proposedCategory
+                }
+
+                _uiState.update {
+                    AdminApplicationDetailUiState(
+                        applicationId = id,
+                        application = app,
+                        isNotFound = false,
+                        subScreen = AdminDetailSubScreen.DETAIL,
+                        availableCategories = categories,
+                        selectedCategory = initialSelectedCategory,
+                        isNewCategorySelected = prepared != null,
+                        preparedNewCategory = prepared,
+                        tempSelectedCategory = initialSelectedCategory,
+                        progressLimitInput = app.proposedObjectProgressLimit?.toString() ?: "",
+                        catalogSearchQuery = app.title,
+                        catalogSearchResults = filterCatalog(app.title)
+                    )
+                }
             }
-            return
-        }
-
-        val isExistingCategory = categories.any { it.name.equals(app.proposedCategory, ignoreCase = true) }
-        val proposesNewCategory = app.hasNewCategoryProposal ||
-            app.proposedCategory == "Другой раздел" ||
-            !isExistingCategory
-
-        val prepared = if (proposesNewCategory && !app.isNewCategoryCreated && app.status == ApplicationStatus.MODERATION) {
-            val proposedName = app.proposedNewCategoryName?.trim().orEmpty().ifBlank {
-                if (app.proposedCategory == "Другой раздел") "" else app.proposedCategory
+            catch (e: Exception) {
+                //
             }
-            PreparedCategory(
-                name = proposedName,
-                statuses = app.proposedCategoryStatuses,
-                hasProgress = app.proposedCategoryHasProgress,
-                progressUnit = app.proposedCategoryProgressUnit
-            )
-        } else {
-            null
-        }
-
-        val initialSelectedCategory = when {
-            app.finalCategory != null -> app.finalCategory
-            prepared != null && prepared.name.isNotBlank() -> prepared.name
-            else -> app.proposedCategory
-        }
-
-        _uiState.update {
-            AdminApplicationDetailUiState(
-                applicationId = id,
-                application = app,
-                isNotFound = false,
-                subScreen = AdminDetailSubScreen.DETAIL,
-                availableCategories = categories,
-                selectedCategory = initialSelectedCategory,
-                isNewCategorySelected = prepared != null,
-                preparedNewCategory = prepared,
-                tempSelectedCategory = initialSelectedCategory,
-                progressLimitInput = app.proposedObjectProgressLimit?.toString() ?: "",
-                catalogSearchQuery = app.title,
-                catalogSearchResults = filterCatalog(app.title)
-            )
         }
     }
 

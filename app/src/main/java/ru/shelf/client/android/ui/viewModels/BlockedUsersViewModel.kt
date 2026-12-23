@@ -7,7 +7,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import ru.shelf.client.android.data.BlockedUsersRepository
 import ru.shelf.client.android.data.UserListItem
 import ru.shelf.client.android.network.NetworkClient
 import ru.shelf.client.android.network.TokenManager
@@ -57,22 +56,11 @@ class BlockedUsersViewModel : ViewModel() {
                     }
                 }
             } catch (e: Exception) {
-                // Fallback to local repository
             }
-
-            try {
-                val users = BlockedUsersRepository.getBlockedUsers()
-                _uiState.update {
-                    it.copy(
-                        users = users,
-                        isLoadFailed = false,
-                        unblockFailedUser = null
-                    )
-                }
-            } catch (e: Exception) {
-                _uiState.update {
-                    it.copy(isLoadFailed = true)
-                }
+            _uiState.update {
+                it.copy(
+                    isLoadFailed = true
+                )
             }
         }
     }
@@ -101,7 +89,8 @@ class BlockedUsersViewModel : ViewModel() {
                             it.copy(
                                 users = it.users + newItems,
                                 nextCursor = body.nextCursor,
-                                isLoadingMore = false
+                                isLoadingMore = false,
+                                isLoadFailed = false
                             )
                         }
                         return@launch
@@ -110,7 +99,7 @@ class BlockedUsersViewModel : ViewModel() {
             } catch (e: Exception) {
                 // Ignore
             }
-            _uiState.update { it.copy(isLoadingMore = false) }
+            _uiState.update { it.copy(isLoadingMore = false, isLoadFailed = true) }
         }
     }
 
@@ -121,7 +110,6 @@ class BlockedUsersViewModel : ViewModel() {
                 if (token != null) {
                     val response = NetworkClient.userServiceApi.unblockUser(user.id, token)
                     if (response.isSuccessful) {
-                        BlockedUsersRepository.unblockUser(user.id)
                         _uiState.update {
                             it.copy(
                                 users = it.users.filterNot { blockedUser -> blockedUser.id == user.id },
@@ -134,21 +122,10 @@ class BlockedUsersViewModel : ViewModel() {
             } catch (e: Exception) {
                 // Fallback
             }
-
-            try {
-                val isUnblocked = BlockedUsersRepository.unblockUser(user.id)
-                if (isUnblocked) {
-                    _uiState.update {
-                        it.copy(
-                            users = it.users.filterNot { blockedUser -> blockedUser.id == user.id },
-                            unblockFailedUser = null
-                        )
-                    }
-                } else {
-                    _uiState.update { it.copy(unblockFailedUser = user) }
-                }
-            } catch (e: Exception) {
-                _uiState.update { it.copy(unblockFailedUser = user) }
+            _uiState.update {
+                it.copy(
+                    unblockFailedUser = user
+                )
             }
         }
     }

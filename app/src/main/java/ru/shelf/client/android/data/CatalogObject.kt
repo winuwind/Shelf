@@ -1,7 +1,7 @@
 package ru.shelf.client.android.data
 
 data class Category(
-    val id: String,
+    val id: Long,
     val name: String,
     val listAvailableStatus: List<String> = emptyList(),
     val isProgressAvailable: Boolean = false,
@@ -9,7 +9,7 @@ data class Category(
 )
 
 data class CatalogObject(
-    val id: String,
+    val id: Long,
     val category: Category,
     val title: String,
     val description: String = "",
