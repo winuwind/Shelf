@@ -30,9 +30,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
 import ru.shelf.client.android.R
-import ru.shelf.client.android.data.CommunitiesRepository
 import ru.shelf.client.android.data.PublicationStatus
-import ru.shelf.client.android.data.PublicationsRepository
 import ru.shelf.client.android.ui.components.AnonymousPublicationCommentConfirmationDialog
 import ru.shelf.client.android.ui.components.BannerType
 import ru.shelf.client.android.ui.components.FloatingNotificationBannerHost
@@ -41,7 +39,6 @@ import ru.shelf.client.android.ui.theme.ShelfTheme
 import ru.shelf.client.android.ui.viewModels.DetailPublicationState
 import ru.shelf.client.android.ui.viewModels.DetailPublicationViewModel
 import ru.shelf.client.android.ui.viewModels.PublicationCommentsViewModel
-import ru.shelf.client.android.ui.viewModels.resolvePublicationDetails
 
 private enum class CommentSendTarget {
     Comment,
@@ -72,11 +69,14 @@ fun DetailPublicationScreen(
         result
     } else {
         remember(publicationId, currentUserId) {
-            val previewPublication = PublicationsRepository.getById(publicationId)
-            resolvePublicationDetails(
-                publication = previewPublication,
-                community = previewPublication?.let { CommunitiesRepository.getById(it.communityId) },
-                currentUserId = currentUserId
+            DetailPublicationState.Available(
+                ru.shelf.client.android.data.PublicationItem(
+                    id = publicationId.ifBlank { "pub_1" },
+                    communityId = "1",
+                    authorId = "user_1",
+                    date = "2025-01-01T12:00:00Z",
+                    text = "Текст публикации"
+                )
             )
         }
     }

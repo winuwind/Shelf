@@ -8,7 +8,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import ru.shelf.client.android.data.CollectionVisibility
-import ru.shelf.client.android.data.CollectionsRepository
 import ru.shelf.client.android.network.NetworkClient
 import ru.shelf.client.android.network.TokenManager
 import ru.shelf.client.android.ui.screens.collections.COLLECTION_VISIBILITY_ERROR
@@ -18,7 +17,8 @@ data class EditAccessToCollectionUiState(
     val visibility: CollectionVisibility? = null,
     val visibilityError: String? = null,
     val isLoadFailed: Boolean = false,
-    val isSaveFailed: Boolean = false
+    val isSaveFailed: Boolean = false,
+    val isLoading: Boolean = false
 )
 
 class EditAccessToCollectionViewModel : ViewModel() {
@@ -43,6 +43,8 @@ class EditAccessToCollectionViewModel : ViewModel() {
     private fun reload() {
         val id = collectionId ?: return
 
+        _uiState.update { it.copy(isLoading = true, isLoadFailed = false) }
+
         viewModelScope.launch {
             try {
                 val numericId = id.toLongOrNull()
@@ -52,44 +54,31 @@ class EditAccessToCollectionViewModel : ViewModel() {
                     if (response.isSuccessful && response.body() != null) {
                         val body = response.body()!!
                         isLoaded = true
+                        val visibilityEnum = when (body.visibility.lowercase()) {
+                            "public" -> CollectionVisibility.PUBLIC
+                            "friends" -> CollectionVisibility.FRIENDS_ONLY
+                            else -> CollectionVisibility.PRIVATE
+                        }
                         _uiState.update {
                             it.copy(
                                 collectionName = body.name,
-                                visibility = CollectionVisibility.PUBLIC,
+                                visibility = visibilityEnum,
                                 visibilityError = null,
                                 isLoadFailed = false,
-                                isSaveFailed = false
+                                isSaveFailed = false,
+                                isLoading = false
                             )
                         }
                         return@launch
                     }
                 }
             } catch (e: Exception) {
-                // Fallback
+                // Ignore
             }
 
-            val collection = try {
-                CollectionsRepository.getById(id)
-            } catch (e: Exception) {
-                null
-            }
-
-            if (collection == null) {
-                isLoaded = false
-                _uiState.update {
-                    it.copy(isLoadFailed = true)
-                }
-            } else {
-                isLoaded = true
-                _uiState.update {
-                    it.copy(
-                        collectionName = collection.name,
-                        visibility = collection.visibility,
-                        visibilityError = null,
-                        isLoadFailed = false,
-                        isSaveFailed = false
-                    )
-                }
+            isLoaded = false
+            _uiState.update {
+                it.copy(isLoadFailed = true, isLoading = false)
             }
         }
     }
@@ -108,7 +97,7 @@ class EditAccessToCollectionViewModel : ViewModel() {
         val id = collectionId ?: return
         val state = _uiState.value
 
-        if (!isLoaded) return
+        if (!isLoaded || state.isLoading) return
 
         val visibility = state.visibility
 
@@ -118,6 +107,8 @@ class EditAccessToCollectionViewModel : ViewModel() {
             }
             return
         }
+
+        _uiState.update { it.copy(isLoading = true, isSaveFailed = false) }
 
         viewModelScope.launch {
             try {
@@ -130,31 +121,17 @@ class EditAccessToCollectionViewModel : ViewModel() {
                         visibility = visibility.name.lowercase()
                     )
                     if (response.isSuccessful) {
-                        CollectionsRepository.updateVisibility(id, visibility)
-                        _uiState.update { it.copy(isSaveFailed = false) }
+                        _uiState.update { it.copy(isSaveFailed = false, isLoading = false) }
                         onSaved()
                         return@launch
                     }
                 }
             } catch (e: Exception) {
-                // Fallback
+                // Ignore
             }
 
-            val isUpdated = try {
-                CollectionsRepository.updateVisibility(id, visibility)
-            } catch (e: Exception) {
-                false
-            }
-
-            if (isUpdated) {
-                _uiState.update {
-                    it.copy(isSaveFailed = false)
-                }
-                onSaved()
-            } else {
-                _uiState.update {
-                    it.copy(isSaveFailed = true)
-                }
+            _uiState.update {
+                it.copy(isSaveFailed = true, isLoading = false)
             }
         }
     }

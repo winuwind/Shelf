@@ -7,23 +7,19 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import ru.shelf.client.android.data.AnonymousOption
-import ru.shelf.client.android.data.CommunitiesRepository
 import ru.shelf.client.android.data.CommunityAccessType
-import ru.shelf.client.android.data.CommunityFull
 import ru.shelf.client.android.data.CommunityValidation
 import ru.shelf.client.android.data.Friend
 import ru.shelf.client.android.data.ProposalOption
 import ru.shelf.client.android.data.PublicationItem
-import ru.shelf.client.android.data.PublicationDataSource
 import ru.shelf.client.android.data.PublicationRules
-import ru.shelf.client.android.data.ProposalDecision
-import ru.shelf.client.android.data.PublicationsRepository
-import ru.shelf.client.android.data.isOwnedBy
 import ru.shelf.client.android.data.WhoCanPublishOption
+import ru.shelf.client.android.network.NetworkClient
+import ru.shelf.client.android.network.TokenManager
+import ru.shelf.client.android.network.community.UpdateCommunityRequestDto
 import ru.shelf.client.android.ui.components.BannerType
 
 enum class ManagementSection(val title: String) {
@@ -34,10 +30,10 @@ enum class ManagementSection(val title: String) {
 }
 
 data class CommunityManagementUiState(
-    val communityId: String = "owner_1",
-    val savedTitle: String = "Моё личное сообщество",
+    val communityId: String = "",
+    val savedTitle: String = "",
     val savedIsPrivate: Boolean = false,
-    val savedMembersCount: Int = 1,
+    val savedMembersCount: Int = 0,
     val savedAvatarUrl: String? = null,
     val activeSection: ManagementSection = ManagementSection.SETTINGS,
 
@@ -102,94 +98,71 @@ data class CommunityManagementUiState(
         }
 }
 
-class CommunityManagementViewModel(
-    private val publications: PublicationDataSource = PublicationsRepository
-) : ViewModel() {
+class CommunityManagementViewModel : ViewModel() {
     private val _uiState = MutableStateFlow(CommunityManagementUiState())
     val uiState: StateFlow<CommunityManagementUiState> = _uiState.asStateFlow()
 
     private var currentCommunityId: String = ""
     private var currentUserId: String? = null
-    private var loadedBaseline: CommunityFull? = null
 
-    init {
-        viewModelScope.launch {
-            combine(
-                CommunitiesRepository.communities,
-                publications.snapshots
-            ) { _, _ -> }.collect {
-                syncListsFromRepository()
-            }
-        }
-    }
+    private var baselineTitle: String = ""
+    private var baselinePostingPolicy: String = "all_members"
 
     fun loadCommunity(communityId: String, userId: String?) {
         currentCommunityId = communityId
         currentUserId = userId
-        val found = CommunitiesRepository.getById(communityId) ?: return
-        loadedBaseline = found
-        _uiState.update {
-            it.copy(
-                communityId = found.id,
-                savedTitle = found.title,
-                savedIsPrivate = found.isPrivate,
-                savedMembersCount = found.membersCount,
-                savedAvatarUrl = found.avatarUrl,
-                titleInput = found.title,
-                descriptionInput = found.description,
-                accessType = if (found.isPrivate) CommunityAccessType.PRIVATE else CommunityAccessType.OPEN,
-                whoCanPublish = found.whoCanPublish,
-                proposalOption = if (found.allowProposals) ProposalOption.ENABLED else ProposalOption.DISABLED,
-                anonymousOption = if (found.allowAnonymous) AnonymousOption.ALLOWED else AnonymousOption.DISALLOWED,
-                selectedCategories = found.catalogCategories,
-                rulesInput = found.rulesText,
-                avatarUrl = found.avatarUrl,
-                bannerUrl = found.bannerUrl,
-                joinRequests = found.joinRequests,
-                proposedPublications = pendingProposals(found),
-                activeSection = if (!found.isPrivate && it.activeSection == ManagementSection.JOIN_REQUESTS) {
-                    ManagementSection.SETTINGS
-                } else it.activeSection,
-                hasChanges = false
-            )
+
+        viewModelScope.launch {
+            try {
+                val token = TokenManager.authHeader
+                val res = NetworkClient.communityServiceApi.getCommunityDetail(communityId, token)
+
+                if (res.isSuccessful && res.body() != null) {
+                    val dto = res.body()!!
+                    val postingPolicy = dto.postingPolicy.lowercase()
+                    val whoCanPublish = if (postingPolicy == "owner_only") {
+                        WhoCanPublishOption.OWNER_ONLY
+                    } else {
+                        WhoCanPublishOption.ALL_MEMBERS
+                    }
+                    val isPrivate = dto.visibility.lowercase() == "private"
+
+                    baselineTitle = dto.name
+                    baselinePostingPolicy = postingPolicy
+
+                    _uiState.update { state ->
+                        state.copy(
+                            communityId = dto.id,
+                            savedTitle = dto.name,
+                            savedIsPrivate = isPrivate,
+                            savedMembersCount = dto.memberCount,
+                            savedAvatarUrl = null,
+                            titleInput = dto.name,
+                            descriptionInput = "",
+                            accessType = if (isPrivate) CommunityAccessType.PRIVATE else CommunityAccessType.OPEN,
+                            whoCanPublish = whoCanPublish,
+                            proposalOption = if (postingPolicy == "all_members") ProposalOption.ENABLED else ProposalOption.DISABLED,
+                            anonymousOption = AnonymousOption.DISALLOWED,
+                            selectedCategories = emptyList(),
+                            availableCategories = emptyList(),
+                            rulesInput = "",
+                            avatarUrl = null,
+                            bannerUrl = null,
+                            joinRequests = emptyList(),
+                            proposedPublications = emptyList(),
+                            hasChanges = false
+                        )
+                    }
+                }
+            } catch (e: Exception) {
+                // Ignore
+            }
         }
     }
-
-    private fun syncListsFromRepository() {
-        val found = CommunitiesRepository.getById(currentCommunityId) ?: return
-        loadedBaseline = found
-        _uiState.update { state ->
-            val nextSection = if (!found.isPrivate && state.activeSection == ManagementSection.JOIN_REQUESTS) {
-                ManagementSection.SETTINGS
-            } else state.activeSection
-            state.copy(
-                savedTitle = found.title,
-                savedIsPrivate = found.isPrivate,
-                savedMembersCount = found.membersCount,
-                savedAvatarUrl = found.avatarUrl,
-                joinRequests = found.joinRequests,
-                proposedPublications = pendingProposals(found),
-                activeSection = nextSection
-            )
-        }
-    }
-
-    private fun pendingProposals(community: CommunityFull) =
-        if (community.isOwnedBy(currentUserId)) publications.getPendingProposalsForCommunity(community.id)
-        else emptyList()
 
     private fun computeHasChanges(state: CommunityManagementUiState): Boolean {
-        val base = loadedBaseline ?: return false
-        return state.titleInput != base.title ||
-            state.descriptionInput != base.description ||
-            (state.accessType == CommunityAccessType.PRIVATE) != base.isPrivate ||
-            state.whoCanPublish != base.whoCanPublish ||
-            (state.proposalOption == ProposalOption.ENABLED) != base.allowProposals ||
-            (state.anonymousOption == AnonymousOption.ALLOWED) != base.allowAnonymous ||
-            state.selectedCategories != base.catalogCategories ||
-            state.rulesInput != base.rulesText ||
-            state.avatarUrl != base.avatarUrl ||
-            state.bannerUrl != base.bannerUrl
+        val currentPostingPolicy = if (state.whoCanPublish == WhoCanPublishOption.OWNER_ONLY) "owner_only" else "all_members"
+        return state.titleInput != baselineTitle || currentPostingPolicy != baselinePostingPolicy
     }
 
     fun selectSection(section: ManagementSection) {
@@ -199,7 +172,7 @@ class CommunityManagementViewModel(
     fun onTitleChange(title: String) {
         val error = CommunityValidation.validateTitle(
             title = title,
-            existingCommunities = CommunitiesRepository.communities.value,
+            existingCommunities = emptyList(),
             excludeCommunityId = currentCommunityId
         )
         _uiState.update { state ->
@@ -219,15 +192,9 @@ class CommunityManagementViewModel(
     fun onAccessTypeClick(newType: CommunityAccessType) {
         val current = _uiState.value.accessType
         if (newType == current) return
-        val baseIsPrivate = loadedBaseline?.isPrivate ?: _uiState.value.savedIsPrivate
-        val isChangingPersistedPrivacy = (newType == CommunityAccessType.PRIVATE) != baseIsPrivate
-        if (isChangingPersistedPrivacy) {
-            _uiState.update { it.copy(pendingAccessTypeChange = newType) }
-        } else {
-            _uiState.update { state ->
-                val next = state.copy(accessType = newType)
-                next.copy(hasChanges = computeHasChanges(next))
-            }
+        _uiState.update { state ->
+            val next = state.copy(accessType = newType)
+            next.copy(hasChanges = computeHasChanges(next))
         }
     }
 
@@ -338,74 +305,54 @@ class CommunityManagementViewModel(
         val s = _uiState.value
         val titleErr = CommunityValidation.validateTitle(
             s.titleInput,
-            CommunitiesRepository.communities.value,
+            existingCommunities = emptyList(),
             excludeCommunityId = currentCommunityId
         )
-        val descErr = CommunityValidation.validateDescription(s.descriptionInput)
-        val rulesErr = CommunityValidation.validateRules(s.rulesInput)
-        val catErr = if (s.selectedCategories.isEmpty()) "Выберите значение из списка" else null
 
-        if (listOf(titleErr, descErr, rulesErr, catErr, s.avatarError, s.bannerError).any { it != null }) {
-            _uiState.update {
-                it.copy(
-                    titleError = titleErr,
-                    descriptionError = descErr,
-                    rulesError = rulesErr,
-                    categoriesError = catErr
-                )
-            }
+        if (titleErr != null) {
+            _uiState.update { it.copy(titleError = titleErr) }
             return
         }
 
-        val wasPrivate = s.savedIsPrivate
-        val nowPrivate = s.accessType == CommunityAccessType.PRIVATE
-        val result = CommunitiesRepository.updateSettings(
-            communityId = currentCommunityId,
-            title = s.titleInput,
-            description = s.descriptionInput,
-            isPrivate = nowPrivate,
-            whoCanPublish = s.whoCanPublish,
-            allowProposals = s.proposalOption == ProposalOption.ENABLED,
-            allowAnonymous = s.anonymousOption == AnonymousOption.ALLOWED,
-            catalogCategories = s.selectedCategories,
-            rulesText = s.rulesInput,
-            avatarUrl = s.avatarUrl,
-            bannerUrl = s.bannerUrl
-        )
+        viewModelScope.launch {
+            try {
+                val token = TokenManager.authHeader
+                if (token != null) {
+                    val postingPolicy = if (s.whoCanPublish == WhoCanPublishOption.OWNER_ONLY) "owner_only" else "all_members"
+                    val req = UpdateCommunityRequestDto(
+                        name = s.titleInput,
+                        postingPolicy = postingPolicy
+                    )
+                    val res = NetworkClient.communityServiceApi.updateCommunity(currentCommunityId, token, req)
+                    if (res.isSuccessful && res.body() != null) {
+                        val dto = res.body()!!
+                        baselineTitle = dto.name
+                        baselinePostingPolicy = dto.postingPolicy.lowercase()
 
-        result.onSuccess { (updated, autoApprovedCount) ->
-            loadedBaseline = updated
-            val message = when {
-                wasPrivate && !nowPrivate && autoApprovedCount > 0 ->
-                    "Сообщество стало открытым. Ожидавшие заявки приняты автоматически"
-                wasPrivate && !nowPrivate ->
-                    "Сообщество стало открытым"
-                !wasPrivate && nowPrivate ->
-                    "Сообщество стало приватным"
-                else -> "Изменения успешно сохранены"
+                        _uiState.update { state ->
+                            state.copy(
+                                savedTitle = dto.name,
+                                savedIsPrivate = dto.visibility.lowercase() == "private",
+                                savedMembersCount = dto.memberCount,
+                                titleInput = dto.name,
+                                hasChanges = false,
+                                bannerNotification = "Изменения успешно сохранены",
+                                bannerType = BannerType.Success,
+                                bannerKey = state.bannerKey + 1
+                            )
+                        }
+                        return@launch
+                    }
+                }
+            } catch (e: Exception) {
+                // Ignore
             }
-            _uiState.update {
-                it.copy(
-                    savedTitle = updated.title,
-                    savedIsPrivate = updated.isPrivate,
-                    savedMembersCount = updated.membersCount,
-                    savedAvatarUrl = updated.avatarUrl,
-                    joinRequests = updated.joinRequests,
-                    activeSection = if (!updated.isPrivate && it.activeSection == ManagementSection.JOIN_REQUESTS) {
-                        ManagementSection.SETTINGS
-                    } else it.activeSection,
-                    hasChanges = false,
-                    bannerNotification = message,
-                    bannerType = BannerType.Success,
-                    bannerKey = it.bannerKey + 1
-                )
-            }
-        }.onFailure { err ->
-            _uiState.update {
-                it.copy(
-                    bannerNotification = err.message ?: "Не удалось сохранить изменения. Попробуйте позже",
+
+            _uiState.update { state ->
+                state.copy(
+                    bannerNotification = "Не удалось сохранить изменения. Попробуйте позже",
                     bannerType = BannerType.Failed,
-                    bannerKey = it.bannerKey + 1
+                    bannerKey = state.bannerKey + 1
                 )
             }
         }
@@ -424,33 +371,30 @@ class CommunityManagementViewModel(
     }
 
     fun acceptJoinRequest(request: Friend) {
-        CommunitiesRepository.acceptJoinRequest(currentCommunityId, request.id)
         _uiState.update {
             it.copy(
-                bannerNotification = "Заявка пользователя ${request.name} принята",
-                bannerType = BannerType.Success,
+                bannerNotification = "Функция пока не поддерживается сервером",
+                bannerType = BannerType.Failed,
                 bannerKey = it.bannerKey + 1
             )
         }
     }
 
     fun declineJoinRequest(request: Friend) {
-        CommunitiesRepository.declineJoinRequest(currentCommunityId, request.id)
         _uiState.update {
             it.copy(
-                bannerNotification = "Заявка пользователя ${request.name} отклонена",
-                bannerType = BannerType.Success,
+                bannerNotification = "Функция пока не поддерживается сервером",
+                bannerType = BannerType.Failed,
                 bannerKey = it.bannerKey + 1
             )
         }
     }
 
     fun approveProposal(proposalId: String) {
-        val result = publications.moderateProposal(currentCommunityId, proposalId, currentUserId, ProposalDecision.Approve)
         _uiState.update {
             it.copy(
-                bannerNotification = result.exceptionOrNull()?.message ?: "Публикация одобрена и опубликована",
-                bannerType = if (result.isSuccess) BannerType.Success else BannerType.Failed,
+                bannerNotification = "Функция пока не поддерживается сервером",
+                bannerType = BannerType.Failed,
                 bannerKey = it.bannerKey + 1
             )
         }
@@ -491,28 +435,14 @@ class CommunityManagementViewModel(
     }
 
     fun confirmRejectProposal() {
-        val state = _uiState.value
-        if (state.rejectionReasonInput.length > PublicationRules.MAX_REJECTION_REASON_LENGTH) {
-            _uiState.update {
-                it.copy(rejectionReasonError = "Причина отклонения не должна превышать ${PublicationRules.MAX_REJECTION_REASON_LENGTH} символов")
-            }
-            return
-        }
-        val targetId = state.rejectingProposalId ?: return
-        val result = publications.moderateProposal(
-            communityId = currentCommunityId,
-            publicationId = targetId,
-            moderatorId = currentUserId,
-            decision = ProposalDecision.Reject(state.rejectionReasonInput)
-        )
         _uiState.update {
             it.copy(
                 isRejectProposalDialogVisible = false,
                 rejectingProposalId = null,
                 rejectionReasonInput = "",
                 rejectionReasonError = null,
-                bannerNotification = result.exceptionOrNull()?.message ?: "Публикация отклонена",
-                bannerType = if (result.isSuccess) BannerType.Success else BannerType.Failed,
+                bannerNotification = "Функция пока не поддерживается сервером",
+                bannerType = BannerType.Failed,
                 bannerKey = it.bannerKey + 1
             )
         }
@@ -530,14 +460,35 @@ class CommunityManagementViewModel(
             }
             return
         }
-        CommunitiesRepository.deleteCommunity(currentCommunityId)
-        _uiState.update {
-            it.copy(
-                isDeleted = true,
-                bannerNotification = "Сообщество удалено",
-                bannerType = BannerType.Success,
-                bannerKey = it.bannerKey + 1
-            )
+
+        viewModelScope.launch {
+            try {
+                val token = TokenManager.authHeader
+                if (token != null) {
+                    val res = NetworkClient.communityServiceApi.deleteCommunity(currentCommunityId, token)
+                    if (res.isSuccessful) {
+                        _uiState.update {
+                            it.copy(
+                                isDeleted = true,
+                                bannerNotification = "Сообщество удалено",
+                                bannerType = BannerType.Success,
+                                bannerKey = it.bannerKey + 1
+                            )
+                        }
+                        return@launch
+                    }
+                }
+            } catch (e: Exception) {
+                // Ignore
+            }
+
+            _uiState.update {
+                it.copy(
+                    bannerNotification = "Не удалось удалить сообщество. Попробуйте позже",
+                    bannerType = BannerType.Failed,
+                    bannerKey = it.bannerKey + 1
+                )
+            }
         }
     }
 

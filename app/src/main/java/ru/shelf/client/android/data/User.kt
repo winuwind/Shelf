@@ -31,7 +31,8 @@ data class Friend(
     val name: String,
     val initial: String,
     val color: Long = 0xFFE8D5D5,
-    val avatarUrl: String? = null
+    val avatarUrl: String? = null,
+    val requestId: String? = null
 )
 
 data class UserListItem(

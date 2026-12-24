@@ -10,27 +10,16 @@ import kotlinx.coroutines.launch
 import ru.shelf.client.android.data.CURRENT_USER_ID
 import ru.shelf.client.android.data.Friend
 import ru.shelf.client.android.data.User
-import ru.shelf.client.android.data.mockUserAnna
-import ru.shelf.client.android.data.mockUserMe
 import ru.shelf.client.android.network.NetworkClient
 import ru.shelf.client.android.network.TokenManager
 import ru.shelf.client.android.ui.screens.users.FriendsErrorType
 
 data class FriendsUiState(
-    val user: User = mockUserMe,
+    val user: User = User("", "", "", ""),
     val currentUserId: String = CURRENT_USER_ID,
     val selectedTab: Int = 0,
-    val incomingRequests: List<Friend> = listOf(
-        Friend("1", "Лена", "Л", 0xFFD9E0E8),
-        Friend("2", "Коля", "К", 0xFFF1D0C1),
-        Friend("3", "Саша", "С", 0xFFDAE2D6)
-    ),
-    val outgoingRequests: List<Friend> = listOf(
-        Friend("1", "Мирослава", "М", 0xFFE7DCEB),
-        Friend("2", "Артём", "А", 0xFFE8D6C8),
-        Friend("3", "Валерия", "В", 0xFFF1D0C1),
-        Friend("4", "Никита", "Н", 0xFFDAE2D6)
-    ),
+    val incomingRequests: List<Friend> = emptyList(),
+    val outgoingRequests: List<Friend> = emptyList(),
     val friendsNextCursor: String? = null,
     val incomingNextCursor: String? = null,
     val outgoingNextCursor: String? = null,
@@ -46,9 +35,48 @@ class FriendsViewModel : ViewModel() {
     private val _uiState = MutableStateFlow(FriendsUiState())
     val uiState: StateFlow<FriendsUiState> = _uiState.asStateFlow()
 
+    private var loadedUserId: String? = null
+
     fun loadUserById(userId: String) {
+        loadedUserId = userId
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
+            _uiState.update { it.copy(isLoading = true, errorState = null) }
+            try {
+                val token = TokenManager.authHeader
+                val resProfile = NetworkClient.userServiceApi.getUserProfile(userId, token)
+                if (resProfile.isSuccessful && resProfile.body() != null) {
+                    val dto = resProfile.body()!!
+                    val user = User(
+                        id = userId,
+                        name = dto.username,
+                        avatarUrl = dto.avatarUrl,
+                        coverUrl = dto.bannerUrl,
+                        bio = dto.description ?: "",
+                        isPrivate = dto.isPrivate,
+                        isFriendsPrivate = dto.isPrivate
+                    )
+                    _uiState.update { it.copy(user = user, isLoading = false) }
+                    refreshFriendsList()
+                    refreshIncomingRequests()
+                    refreshOutgoingRequests()
+                    return@launch
+                }
+            } catch (e: Exception) {
+                // Ignore
+            }
+
+            _uiState.update {
+                it.copy(
+                    isLoading = false,
+                    errorState = FriendsErrorType.LOAD_FRIENDS_FAILED
+                )
+            }
+        }
+    }
+
+    fun refreshFriendsList() {
+        val userId = loadedUserId ?: return
+        viewModelScope.launch {
             try {
                 val token = TokenManager.authHeader
                 val response = NetworkClient.userServiceApi.getUserFriends(userId, limit = 20, authHeader = token)
@@ -62,66 +90,94 @@ class FriendsViewModel : ViewModel() {
                             avatarUrl = dto.avatarUrl
                         )
                     }
-                    val currentUser = _uiState.value.user.copy(
-                        id = userId,
-                        friendsPreview = items,
-                        friendsCount = items.size
-                    )
-                    _uiState.update {
-                        it.copy(
-                            user = currentUser,
-                            friendsNextCursor = body.nextCursor,
-                            isLoading = false
+                    _uiState.update { state ->
+                        state.copy(
+                            user = state.user.copy(
+                                friendsPreview = items,
+                                friendsCount = items.size
+                            ),
+                            friendsNextCursor = body.nextCursor
                         )
                     }
-                    loadFriendRequests()
-                    return@launch
                 }
             } catch (e: Exception) {
-                // Fallback to local
+                // Ignore
             }
-
-            val loaded = when (userId) {
-                CURRENT_USER_ID, mockUserMe.id -> mockUserMe
-                mockUserAnna.id -> mockUserAnna
-                else -> mockUserAnna.copy(id = userId)
+            _uiState.update {
+                it.copy(
+                    isLoading = false,
+                    errorState = FriendsErrorType.LOAD_FRIENDS_FAILED
+                )
             }
-            setUser(loaded)
-            _uiState.update { it.copy(isLoading = false) }
         }
     }
 
-    private fun loadFriendRequests() {
+    fun refreshIncomingRequests() {
         val token = TokenManager.authHeader ?: return
         viewModelScope.launch {
             try {
-                val incomingRes = NetworkClient.userServiceApi.listFriendRequests(direction = "incoming", limit = 20, authHeader = token)
-                val outgoingRes = NetworkClient.userServiceApi.listFriendRequests(direction = "outgoing", limit = 20, authHeader = token)
-
-                val incomingBody = incomingRes.body()
-                val incoming = if (incomingRes.isSuccessful && incomingBody != null) {
-                    incomingBody.items.map { dto ->
-                        Friend(id = dto.user.id, name = dto.user.username, initial = dto.user.username.take(1).uppercase(), avatarUrl = dto.user.avatarUrl)
+                val res = NetworkClient.userServiceApi.listFriendRequests(direction = "incoming", limit = 20, authHeader = token)
+                if (res.isSuccessful && res.body() != null) {
+                    val body = res.body()!!
+                    val items = body.items.map { dto ->
+                        Friend(
+                            id = dto.user.id,
+                            name = dto.user.username,
+                            initial = dto.user.username.take(1).uppercase(),
+                            avatarUrl = dto.user.avatarUrl,
+                            requestId = dto.id
+                        )
                     }
-                } else null
-
-                val outgoingBody = outgoingRes.body()
-                val outgoing = if (outgoingRes.isSuccessful && outgoingBody != null) {
-                    outgoingBody.items.map { dto ->
-                        Friend(id = dto.user.id, name = dto.user.username, initial = dto.user.username.take(1).uppercase(), avatarUrl = dto.user.avatarUrl)
+                    _uiState.update {
+                        it.copy(
+                            incomingRequests = items,
+                            incomingNextCursor = body.nextCursor
+                        )
                     }
-                } else null
-
-                _uiState.update { currentState ->
-                    currentState.copy(
-                        incomingRequests = incoming ?: currentState.incomingRequests,
-                        incomingNextCursor = incomingBody?.nextCursor,
-                        outgoingRequests = outgoing ?: currentState.outgoingRequests,
-                        outgoingNextCursor = outgoingBody?.nextCursor
-                    )
                 }
             } catch (e: Exception) {
-                // Keep local state
+                // Ignore
+            }
+            _uiState.update {
+                it.copy(
+                    isLoading = false,
+                    errorState = FriendsErrorType.LOAD_INCOMING_FAILED
+                )
+            }
+        }
+    }
+
+    fun refreshOutgoingRequests() {
+        val token = TokenManager.authHeader ?: return
+        viewModelScope.launch {
+            try {
+                val res = NetworkClient.userServiceApi.listFriendRequests(direction = "outgoing", limit = 20, authHeader = token)
+                if (res.isSuccessful && res.body() != null) {
+                    val body = res.body()!!
+                    val items = body.items.map { dto ->
+                        Friend(
+                            id = dto.user.id,
+                            name = dto.user.username,
+                            initial = dto.user.username.take(1).uppercase(),
+                            avatarUrl = dto.user.avatarUrl,
+                            requestId = dto.id
+                        )
+                    }
+                    _uiState.update {
+                        it.copy(
+                            outgoingRequests = items,
+                            outgoingNextCursor = body.nextCursor
+                        )
+                    }
+                }
+            } catch (e: Exception) {
+                // Ignore
+            }
+            _uiState.update {
+                it.copy(
+                    isLoading = false,
+                    errorState = FriendsErrorType.LOAD_OUTGOING_FAILED
+                )
             }
         }
     }
@@ -151,7 +207,9 @@ class FriendsViewModel : ViewModel() {
                             avatarUrl = dto.avatarUrl
                         )
                     }
-                    val updatedFriends = currentState.user.friendsPreview + newItems
+                    val existingIds = currentState.user.friendsPreview.map { it.id }.toSet()
+                    val uniqueNew = newItems.filter { it.id !in existingIds }
+                    val updatedFriends = currentState.user.friendsPreview + uniqueNew
                     val updatedUser = currentState.user.copy(
                         friendsPreview = updatedFriends,
                         friendsCount = updatedFriends.size
@@ -163,11 +221,17 @@ class FriendsViewModel : ViewModel() {
                             isFriendsLoadingMore = false
                         )
                     }
-                } else {
-                    _uiState.update { it.copy(isFriendsLoadingMore = false) }
+                    return@launch
                 }
             } catch (e: Exception) {
-                _uiState.update { it.copy(isFriendsLoadingMore = false) }
+                // Ignore
+            }
+            _uiState.update { it.copy(isFriendsLoadingMore = false) }
+            _uiState.update {
+                it.copy(
+                    isLoading = false,
+                    errorState = FriendsErrorType.LOAD_FRIENDS_FAILED
+                )
             }
         }
     }
@@ -194,21 +258,30 @@ class FriendsViewModel : ViewModel() {
                             id = dto.user.id,
                             name = dto.user.username,
                             initial = dto.user.username.take(1).uppercase(),
-                            avatarUrl = dto.user.avatarUrl
+                            avatarUrl = dto.user.avatarUrl,
+                            requestId = dto.id
                         )
                     }
+                    val existingIds = currentState.incomingRequests.map { it.id }.toSet()
+                    val uniqueNew = newItems.filter { it.id !in existingIds }
                     _uiState.update {
                         it.copy(
-                            incomingRequests = it.incomingRequests + newItems,
+                            incomingRequests = it.incomingRequests + uniqueNew,
                             incomingNextCursor = body.nextCursor,
                             isIncomingLoadingMore = false
                         )
                     }
-                } else {
-                    _uiState.update { it.copy(isIncomingLoadingMore = false) }
+                    return@launch
                 }
             } catch (e: Exception) {
-                _uiState.update { it.copy(isIncomingLoadingMore = false) }
+                // Ignore
+            }
+            _uiState.update { it.copy(isIncomingLoadingMore = false) }
+            _uiState.update {
+                it.copy(
+                    isLoading = false,
+                    errorState = FriendsErrorType.LOAD_INCOMING_FAILED
+                )
             }
         }
     }
@@ -235,27 +308,40 @@ class FriendsViewModel : ViewModel() {
                             id = dto.user.id,
                             name = dto.user.username,
                             initial = dto.user.username.take(1).uppercase(),
-                            avatarUrl = dto.user.avatarUrl
+                            avatarUrl = dto.user.avatarUrl,
+                            requestId = dto.id
                         )
                     }
+                    val existingIds = currentState.outgoingRequests.map { it.id }.toSet()
+                    val uniqueNew = newItems.filter { it.id !in existingIds }
                     _uiState.update {
                         it.copy(
-                            outgoingRequests = it.outgoingRequests + newItems,
+                            outgoingRequests = it.outgoingRequests + uniqueNew,
                             outgoingNextCursor = body.nextCursor,
                             isOutgoingLoadingMore = false
                         )
                     }
-                } else {
-                    _uiState.update { it.copy(isOutgoingLoadingMore = false) }
+                    return@launch
                 }
             } catch (e: Exception) {
-                _uiState.update { it.copy(isOutgoingLoadingMore = false) }
+                // Ignore
+            }
+            _uiState.update { it.copy(isOutgoingLoadingMore = false) }
+            _uiState.update {
+                it.copy(
+                    isLoading = false,
+                    errorState = FriendsErrorType.LOAD_OUTGOING_FAILED
+                )
             }
         }
     }
 
     fun setUser(user: User) {
-        _uiState.update { it.copy(user = user) }
+        loadedUserId = user.id
+        _uiState.update { it.copy(user = user, errorState = null) }
+        refreshFriendsList()
+        refreshIncomingRequests()
+        refreshOutgoingRequests()
     }
 
     fun selectTab(index: Int) {
@@ -263,67 +349,63 @@ class FriendsViewModel : ViewModel() {
     }
 
     fun acceptRequest(friend: Friend) {
+        val reqId = friend.requestId ?: friend.id
         viewModelScope.launch {
-            val token = TokenManager.authHeader
-            if (token != null) {
-                try {
-                    NetworkClient.userServiceApi.acceptFriendRequest(friend.id, token)
-                } catch (e: Exception) {
-                    // Fallback
+            try {
+                val token = TokenManager.authHeader
+                if (token != null) {
+                    val res = NetworkClient.userServiceApi.acceptFriendRequest(reqId, token)
+                    if (res.isSuccessful) {
+                        _uiState.update { it.copy(bannerNotification = "Заявка от ${friend.name} принята") }
+                        refreshFriendsList()
+                        refreshIncomingRequests()
+                        return@launch
+                    }
                 }
+            } catch (e: Exception) {
+                // Ignore
             }
-            _uiState.update { currentState ->
-                val updatedIncoming = currentState.incomingRequests.filter { it.id != friend.id }
-                val updatedFriends = currentState.user.friendsPreview + friend
-                currentState.copy(
-                    incomingRequests = updatedIncoming,
-                    user = currentState.user.copy(
-                        friendsPreview = updatedFriends,
-                        friendsCount = updatedFriends.size
-                    ),
-                    bannerNotification = "Заявка от ${friend.name} принята"
-                )
-            }
+            _uiState.update { it.copy(bannerNotification = "Не удалось принять заявку") }
         }
     }
 
     fun declineRequest(friend: Friend) {
+        val reqId = friend.requestId ?: friend.id
         viewModelScope.launch {
-            val token = TokenManager.authHeader
-            if (token != null) {
-                try {
-                    NetworkClient.userServiceApi.declineOrCancelFriendRequest(friend.id, token)
-                } catch (e: Exception) {
-                    // Fallback
+            try {
+                val token = TokenManager.authHeader
+                if (token != null) {
+                    val res = NetworkClient.userServiceApi.declineOrCancelFriendRequest(reqId, token)
+                    if (res.isSuccessful) {
+                        _uiState.update { it.copy(bannerNotification = "Заявка от ${friend.name} отклонена") }
+                        refreshIncomingRequests()
+                        return@launch
+                    }
                 }
+            } catch (e: Exception) {
+                // Ignore
             }
-            _uiState.update { currentState ->
-                val updatedIncoming = currentState.incomingRequests.filter { it.id != friend.id }
-                currentState.copy(
-                    incomingRequests = updatedIncoming,
-                    bannerNotification = "Заявка от ${friend.name} отклонена"
-                )
-            }
+            _uiState.update { it.copy(bannerNotification = "Не удалось отклонить заявку") }
         }
     }
 
     fun cancelRequest(friend: Friend) {
+        val reqId = friend.requestId ?: friend.id
         viewModelScope.launch {
-            val token = TokenManager.authHeader
-            if (token != null) {
-                try {
-                    NetworkClient.userServiceApi.declineOrCancelFriendRequest(friend.id, token)
-                } catch (e: Exception) {
-                    // Fallback
+            try {
+                val token = TokenManager.authHeader
+                if (token != null) {
+                    val res = NetworkClient.userServiceApi.declineOrCancelFriendRequest(reqId, token)
+                    if (res.isSuccessful) {
+                        _uiState.update { it.copy(bannerNotification = "Заявка для ${friend.name} отменена") }
+                        refreshOutgoingRequests()
+                        return@launch
+                    }
                 }
+            } catch (e: Exception) {
+                // Ignore
             }
-            _uiState.update { currentState ->
-                val updatedOutgoing = currentState.outgoingRequests.filter { it.id != friend.id }
-                currentState.copy(
-                    outgoingRequests = updatedOutgoing,
-                    bannerNotification = "Заявка для ${friend.name} отменена"
-                )
-            }
+            _uiState.update { it.copy(bannerNotification = "Не удалось отменить заявку") }
         }
     }
 
@@ -333,5 +415,9 @@ class FriendsViewModel : ViewModel() {
 
     fun retryError() {
         _uiState.update { it.copy(errorState = null) }
+        val userId = loadedUserId
+        if (userId != null) {
+            loadUserById(userId)
+        }
     }
 }

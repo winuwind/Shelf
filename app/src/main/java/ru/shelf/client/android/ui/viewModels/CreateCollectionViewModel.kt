@@ -8,7 +8,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import ru.shelf.client.android.data.CollectionVisibility
-import ru.shelf.client.android.data.CollectionsRepository
 import ru.shelf.client.android.network.NetworkClient
 import ru.shelf.client.android.network.TokenManager
 import ru.shelf.client.android.network.collection.CreateCollectionDto
@@ -96,25 +95,14 @@ class CreateCollectionViewModel : ViewModel() {
                     }
                 }
             } catch (e: Exception) {
-                // Fallback
+                // Ignore
             }
 
-            try {
-                val collection = CollectionsRepository.createCollection(
-                    name = state.name.trim(),
-                    description = state.description.trim(),
-                    visibility = visibility
+            _uiState.update {
+                it.copy(
+                    isLoading = false,
+                    isCreateFailed = true
                 )
-
-                _uiState.update { it.copy(isLoading = false) }
-                onCreated(collection.id)
-            } catch (e: Exception) {
-                _uiState.update {
-                    it.copy(
-                        isLoading = false,
-                        isCreateFailed = true
-                    )
-                }
             }
         }
     }

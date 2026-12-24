@@ -7,7 +7,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import ru.shelf.client.android.data.CollectionsRepository
 import ru.shelf.client.android.network.NetworkClient
 import ru.shelf.client.android.network.TokenManager
 import ru.shelf.client.android.ui.screens.collections.validateCollectionDescription
@@ -19,7 +18,8 @@ data class EditCollectionUiState(
     val nameError: String? = null,
     val descriptionError: String? = null,
     val isLoadFailed: Boolean = false,
-    val isSaveFailed: Boolean = false
+    val isSaveFailed: Boolean = false,
+    val isLoading: Boolean = false
 )
 
 class EditCollectionViewModel : ViewModel() {
@@ -44,6 +44,8 @@ class EditCollectionViewModel : ViewModel() {
     private fun reload() {
         val id = collectionId ?: return
 
+        _uiState.update { it.copy(isLoading = true, isLoadFailed = false) }
+
         viewModelScope.launch {
             try {
                 val numericId = id.toLongOrNull()
@@ -56,46 +58,28 @@ class EditCollectionViewModel : ViewModel() {
                         _uiState.update {
                             it.copy(
                                 name = body.name,
-                                description = "",
+                                description = body.description ?: "",
                                 nameError = null,
                                 descriptionError = null,
                                 isLoadFailed = false,
-                                isSaveFailed = false
+                                isSaveFailed = false,
+                                isLoading = false
                             )
                         }
                         return@launch
                     }
                 }
             } catch (e: Exception) {
-                // Fallback
+                // Ignore
             }
 
-            val collection = try {
-                CollectionsRepository.getById(id)
-            } catch (e: Exception) {
-                null
-            }
-
-            if (collection == null) {
-                isLoaded = false
-                _uiState.update {
-                    it.copy(
-                        isLoadFailed = true,
-                        isSaveFailed = false
-                    )
-                }
-            } else {
-                isLoaded = true
-                _uiState.update {
-                    it.copy(
-                        name = collection.name,
-                        description = collection.description,
-                        nameError = null,
-                        descriptionError = null,
-                        isLoadFailed = false,
-                        isSaveFailed = false
-                    )
-                }
+            isLoaded = false
+            _uiState.update {
+                it.copy(
+                    isLoadFailed = true,
+                    isSaveFailed = false,
+                    isLoading = false
+                )
             }
         }
     }
@@ -122,7 +106,7 @@ class EditCollectionViewModel : ViewModel() {
         val id = collectionId ?: return
         val state = _uiState.value
 
-        if (!isLoaded) return
+        if (!isLoaded || state.isLoading) return
 
         val nameError = validateCollectionName(state.name)
         val descriptionError = validateCollectionDescription(state.description)
@@ -137,6 +121,8 @@ class EditCollectionViewModel : ViewModel() {
 
         if (nameError != null || descriptionError != null) return
 
+        _uiState.update { it.copy(isLoading = true, isSaveFailed = false) }
+
         viewModelScope.launch {
             try {
                 val numericId = id.toLongOrNull()
@@ -149,31 +135,17 @@ class EditCollectionViewModel : ViewModel() {
                         description = state.description.trim()
                     )
                     if (response.isSuccessful) {
-                        CollectionsRepository.updateCollection(id, state.name.trim(), state.description.trim())
-                        _uiState.update { it.copy(isSaveFailed = false) }
+                        _uiState.update { it.copy(isSaveFailed = false, isLoading = false) }
                         onSaved()
                         return@launch
                     }
                 }
             } catch (e: Exception) {
-                // Fallback
+                // Ignore
             }
 
-            val isUpdated = try {
-                CollectionsRepository.updateCollection(
-                    collectionId = id,
-                    name = state.name.trim(),
-                    description = state.description.trim()
-                )
-            } catch (e: Exception) {
-                false
-            }
-
-            if (isUpdated) {
-                _uiState.update { it.copy(isSaveFailed = false) }
-                onSaved()
-            } else {
-                _uiState.update { it.copy(isSaveFailed = true) }
+            _uiState.update {
+                it.copy(isSaveFailed = true, isLoading = false)
             }
         }
     }

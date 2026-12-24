@@ -3,16 +3,20 @@ package ru.shelf.client.android.ui.viewModels
 import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import ru.shelf.client.android.data.AnonymousOption
-import ru.shelf.client.android.data.CommunitiesRepository
 import ru.shelf.client.android.data.CommunityAccessType
 import ru.shelf.client.android.data.CommunityValidation
 import ru.shelf.client.android.data.ProposalOption
 import ru.shelf.client.android.data.WhoCanPublishOption
+import ru.shelf.client.android.network.NetworkClient
+import ru.shelf.client.android.network.TokenManager
+import ru.shelf.client.android.network.community.CreateCommunityRequestDto
 import ru.shelf.client.android.ui.components.BannerType
 
 data class CreateCommunityUiState(
@@ -39,6 +43,7 @@ data class CreateCommunityUiState(
     val bannerError: String? = null,
     val limitError: String? = null,
     val isUnsavedDialogVisible: Boolean = false,
+    val isLoading: Boolean = false,
     val bannerNotification: String? = null,
     val bannerType: BannerType = BannerType.Failed,
     val bannerKey: Int = 0,
@@ -62,10 +67,7 @@ class CreateCommunityViewModel : ViewModel() {
     val uiState: StateFlow<CreateCommunityUiState> = _uiState.asStateFlow()
 
     fun onTitleChange(value: String) {
-        val err = if (value.isEmpty()) null else CommunityValidation.validateTitle(
-            value,
-            CommunitiesRepository.communities.value
-        )
+        val err = if (value.isEmpty()) null else CommunityValidation.validateTitle(value, emptyList())
         _uiState.update { it.copy(title = value, titleError = err, limitError = null) }
     }
 
@@ -159,17 +161,15 @@ class CreateCommunityViewModel : ViewModel() {
 
     fun submitCreate() {
         val s = _uiState.value
-        val titleError = CommunityValidation.validateTitle(s.title, CommunitiesRepository.communities.value)
+        if (s.isLoading) return
+
+        val titleError = CommunityValidation.validateTitle(s.title, emptyList())
         val descError = CommunityValidation.validateDescription(s.description)
         val rulesError = CommunityValidation.validateRules(s.rulesText)
         val accessError = if (s.accessType == null) "Выберите значение из списка" else null
         val publishError = if (s.whoCanPublish == null) "Выберите значение из списка" else null
         val proposalError = if (s.proposalOption == null) "Выберите значение из списка" else null
         val anonError = if (s.anonymousOption == null) "Выберите значение из списка" else null
-        val categoriesError = if (s.selectedCategories.isEmpty()) "Выберите значение из списка" else null
-        val limitError = if (CommunitiesRepository.countOwnedByCurrentUser() >= CommunityValidation.MAX_OWNED_COMMUNITIES) {
-            "Нельзя создать больше 10 сообществ"
-        } else null
 
         val hasValidationErrors = listOf(
             titleError,
@@ -179,12 +179,11 @@ class CreateCommunityViewModel : ViewModel() {
             publishError,
             proposalError,
             anonError,
-            categoriesError,
             s.avatarError,
             s.bannerError
         ).any { it != null }
 
-        if (hasValidationErrors || limitError != null) {
+        if (hasValidationErrors) {
             _uiState.update {
                 it.copy(
                     titleError = titleError,
@@ -194,9 +193,7 @@ class CreateCommunityViewModel : ViewModel() {
                     whoCanPublishError = publishError,
                     proposalOptionError = proposalError,
                     anonymousOptionError = anonError,
-                    categoriesError = categoriesError,
-                    limitError = limitError,
-                    bannerNotification = limitError,
+                    bannerNotification = "Пожалуйста, исправьте ошибки во всех полях",
                     bannerType = BannerType.Failed,
                     bannerKey = it.bannerKey + 1
                 )
@@ -204,27 +201,38 @@ class CreateCommunityViewModel : ViewModel() {
             return
         }
 
-        val result = CommunitiesRepository.createCommunity(
-            title = s.title,
-            description = s.description,
-            isPrivate = s.accessType == CommunityAccessType.PRIVATE,
-            whoCanPublish = s.whoCanPublish ?: WhoCanPublishOption.ALL_MEMBERS,
-            allowProposals = s.proposalOption == ProposalOption.ENABLED,
-            allowAnonymous = s.anonymousOption == AnonymousOption.ALLOWED,
-            catalogCategories = s.selectedCategories,
-            rulesText = s.rulesText,
-            avatarUrl = s.avatarUri,
-            bannerUrl = s.bannerUri
-        )
+        _uiState.update { it.copy(isLoading = true) }
 
-        result.onSuccess { created ->
-            _uiState.update { it.copy(createdCommunityId = created.id) }
-        }.onFailure { err ->
-            val msg = err.message ?: "Не удалось создать сообщество. Попробуйте позже"
+        viewModelScope.launch {
+            try {
+                val token = TokenManager.authHeader
+                if (token != null) {
+                    val postingPolicy = if (s.whoCanPublish == WhoCanPublishOption.OWNER_ONLY) "owner_only" else "all_members"
+                    val req = CreateCommunityRequestDto(
+                        name = s.title.trim(),
+                        postingPolicy = postingPolicy
+                    )
+                    val response = NetworkClient.communityServiceApi.createCommunity(token, req)
+
+                    if (response.isSuccessful && response.body() != null) {
+                        val createdDto = response.body()!!
+                        _uiState.update {
+                            it.copy(
+                                createdCommunityId = createdDto.id,
+                                isLoading = false
+                            )
+                        }
+                        return@launch
+                    }
+                }
+            } catch (e: Exception) {
+                // Network error
+            }
+
             _uiState.update {
                 it.copy(
-                    limitError = if (msg == "Нельзя создать больше 10 сообществ") msg else null,
-                    bannerNotification = msg,
+                    isLoading = false,
+                    bannerNotification = "Не удалось создать сообщество. Попробуйте позже",
                     bannerType = BannerType.Failed,
                     bannerKey = it.bannerKey + 1
                 )

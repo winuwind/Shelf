@@ -3,27 +3,24 @@ package ru.shelf.client.android.ui.viewModels
 import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
-import kotlinx.coroutines.Dispatchers
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import ru.shelf.client.android.data.CatalogObject
+import ru.shelf.client.android.data.Category
 import ru.shelf.client.android.data.Collection
-import ru.shelf.client.android.data.CollectionsRepository
 import ru.shelf.client.android.data.CommunityValidation
-import ru.shelf.client.android.data.CommunitiesRepository
-import ru.shelf.client.android.data.PublicationItem
-import ru.shelf.client.android.data.PublicationsRepository
-import ru.shelf.client.android.data.PublicationDataSource
-import ru.shelf.client.android.data.PublicationDraft
-import ru.shelf.client.android.data.PublicationMode
 import ru.shelf.client.android.data.PublicationRules
-import ru.shelf.client.android.data.publicationModeFor
-import ru.shelf.client.android.data.mockCatalogObjects
+import ru.shelf.client.android.network.NetworkClient
+import ru.shelf.client.android.network.TokenManager
 
 data class CreatePublicationUiState(
     val communityId: String = "",
@@ -62,9 +59,7 @@ data class CreatePublicationUiState(
             textError == null && accessError == null && !isLoading && !isCheckingImage
 }
 
-class CreatePublicationViewModel(
-    private val publications: PublicationDataSource = PublicationsRepository
-) : ViewModel() {
+class CreatePublicationViewModel : ViewModel() {
     private var authorId: String? = null
 
     private val _uiState = MutableStateFlow(CreatePublicationUiState())
@@ -72,27 +67,35 @@ class CreatePublicationViewModel(
 
     fun load(communityId: String, isSuggestion: Boolean, currentUserId: String?) {
         authorId = currentUserId
-        val community = CommunitiesRepository.getById(communityId)
-        val mode = if (isSuggestion) PublicationMode.Proposal else PublicationMode.Direct
-        val accessError = when {
-            currentUserId == null -> "Войдите, чтобы опубликовать запись"
-            community == null -> "Сообщество не найдено"
-            community.publicationModeFor(currentUserId) != mode -> "У вас нет права публиковать в этом режиме"
-            isSuggestion && publications.getPendingProposalsForCommunity(communityId).count { it.authorId == currentUserId } >=
-                PublicationRules.MAX_PENDING_PROPOSALS ->
-                "В этом сообществе уже ${PublicationRules.MAX_PENDING_PROPOSALS} ваших публикаций на проверке"
-            else -> null
-        }
+        viewModelScope.launch {
+            try {
+                val token = TokenManager.authHeader
+                val res = NetworkClient.communityServiceApi.getCommunityDetail(communityId, token)
+                if (res.isSuccessful && res.body() != null) {
+                    val dto = res.body()!!
+                    _uiState.update {
+                        it.copy(
+                            communityId = communityId,
+                            communityTitle = dto.name,
+                            allowAnonymousOption = false,
+                            isSuggestion = isSuggestion,
+                            accessError = if (currentUserId == null) "Войдите, чтобы опубликовать запись" else null
+                        )
+                    }
+                    return@launch
+                }
+            } catch (e: Exception) {
+                // Ignore
+            }
 
-        _uiState.update {
-            it.copy(
-                communityId = communityId,
-                communityTitle = community?.title ?: "Сообщество",
-                allowAnonymousOption = community?.allowAnonymous ?: false,
-                isSuggestion = isSuggestion,
-                availableUserCollections = currentUserId?.let { id -> CollectionsRepository.getByOwner(id, id) }.orEmpty(),
-                accessError = accessError
-            )
+            _uiState.update {
+                it.copy(
+                    communityId = communityId,
+                    communityTitle = "Сообщество",
+                    isSuggestion = isSuggestion,
+                    accessError = if (currentUserId == null) "Войдите, чтобы опубликовать запись" else null
+                )
+            }
         }
     }
 
@@ -114,15 +117,15 @@ class CreatePublicationViewModel(
             }
 
             _uiState.update { state ->
-                val imageError = error ?: if (state.imageUrls.size >= PublicationItem.MAX_IMAGES) {
-                    "Можно добавить не более ${PublicationItem.MAX_IMAGES} изображений"
+                val imageError = error ?: if (state.imageUrls.isNotEmpty()) {
+                    "Можно добавить не более 1 изображения"
                 } else {
                     null
                 }
                 state.copy(
                     isCheckingImage = false,
                     imageError = imageError,
-                    imageUrls = if (imageError == null) state.imageUrls + uri.toString() else state.imageUrls
+                    imageUrls = if (imageError == null) listOf(uri.toString()) else state.imageUrls
                 )
             }
         }
@@ -141,34 +144,57 @@ class CreatePublicationViewModel(
     }
 
     fun onCatalogSearchQueryChange(query: String) {
+        _uiState.update { it.copy(catalogSearchQuery = query) }
         val trimmed = query.trim()
-        val results = if (trimmed.length >= 2) {
-            val attachedIds = _uiState.value.attachedCatalogObjects.map { obj -> obj.id }
-            mockCatalogObjects.filter { obj ->
-                obj.id !in attachedIds &&
-                    (obj.title.contains(trimmed, ignoreCase = true) ||
-                        obj.description.contains(trimmed, ignoreCase = true) ||
-                        obj.category.name.contains(trimmed, ignoreCase = true))
-            }
-        } else {
-            emptyList()
+        if (trimmed.length < 2) {
+            _uiState.update { it.copy(catalogSearchResults = emptyList(), isCatalogSearchActive = false) }
+            return
         }
 
-        _uiState.update {
-            it.copy(
-                catalogSearchQuery = query,
-                catalogSearchResults = results,
-                isCatalogSearchActive = trimmed.length >= 2
-            )
+        viewModelScope.launch {
+            try {
+                val token = TokenManager.authHeader
+                val response = NetworkClient.catalogServiceApi.getCatalogObjects(query = trimmed, limit = 20)
+                if (response.isSuccessful && response.body() != null) {
+                    val attachedIds = _uiState.value.attachedCatalogObjects.map { obj -> obj.id }.toSet()
+                    val mapped = response.body()!!.items.map { dto ->
+                        CatalogObject(
+                            id = dto.id,
+                            category = Category(id = dto.categoryId, name = "Категория"),
+                            title = dto.title,
+                            imageUrl = dto.imageUrl,
+                            rating = dto.ratingSummary?.average,
+                            ratingsCount = dto.ratingSummary?.count ?: 0
+                        )
+                    }.filter { it.id !in attachedIds }
+
+                    _uiState.update {
+                        it.copy(
+                            catalogSearchResults = mapped,
+                            isCatalogSearchActive = true
+                        )
+                    }
+                    return@launch
+                }
+            } catch (e: Exception) {
+                // Ignore
+            }
+
+            _uiState.update {
+                it.copy(
+                    catalogSearchResults = emptyList(),
+                    isCatalogSearchActive = false
+                )
+            }
         }
     }
 
     fun onAttachCatalogObject(catalogObject: CatalogObject) {
         val current = _uiState.value.attachedCatalogObjects
-        if (current.size >= PublicationItem.MAX_CATALOG_OBJECTS) {
+        if (current.isNotEmpty()) {
             _uiState.update {
                 it.copy(
-                    catalogError = "Можно добавить не более ${PublicationItem.MAX_CATALOG_OBJECTS} объектов",
+                    catalogError = "Можно добавить не более 1 объекта",
                     catalogSearchQuery = "",
                     catalogSearchResults = emptyList(),
                     isCatalogSearchActive = false
@@ -177,66 +203,51 @@ class CreatePublicationViewModel(
             return
         }
 
-        if (current.none { it.id == catalogObject.id }) {
-            val nextList = current + catalogObject
-            _uiState.update {
-                it.copy(
-                    attachedCatalogObjects = nextList,
-                    catalogSearchQuery = "",
-                    catalogSearchResults = emptyList(),
-                    isCatalogSearchActive = false,
-                    catalogError = if (nextList.size >= PublicationItem.MAX_CATALOG_OBJECTS) "Можно добавить не более ${PublicationItem.MAX_CATALOG_OBJECTS} объектов" else null
-                )
-            }
+        _uiState.update {
+            it.copy(
+                attachedCatalogObjects = listOf(catalogObject),
+                catalogSearchQuery = "",
+                catalogSearchResults = emptyList(),
+                isCatalogSearchActive = false,
+                catalogError = null
+            )
         }
     }
 
     fun onRemoveCatalogObject(objectId: String) {
         _uiState.update {
-            val nextList = it.attachedCatalogObjects.filterNot { obj -> obj.id == objectId }
+            val nextList = it.attachedCatalogObjects.filterNot { obj -> obj.id.toString() == objectId }
             it.copy(
                 attachedCatalogObjects = nextList,
-                catalogError = if (nextList.size >= PublicationItem.MAX_CATALOG_OBJECTS) "Можно добавить не более ${PublicationItem.MAX_CATALOG_OBJECTS} объектов" else null
+                catalogError = null
             )
         }
     }
 
     fun toggleCollectionSelector(open: Boolean? = null) {
         _uiState.update {
-            it.copy(isCollectionSelectorOpen = open ?: !it.isCollectionSelectorOpen)
+            it.copy(
+                collectionError = "Прикрепление коллекций не поддерживается",
+                isCollectionSelectorOpen = false
+            )
         }
     }
 
     fun onAttachCollection(collection: Collection) {
-        val current = _uiState.value.attachedCollections
-        if (current.size >= PublicationItem.MAX_COLLECTIONS) {
-            _uiState.update {
-                it.copy(
-                    collectionError = "Можно добавить не более ${PublicationItem.MAX_COLLECTIONS} коллекций",
-                    isCollectionSelectorOpen = false
-                )
-            }
-            return
-        }
-
-        if (current.none { it.id == collection.id }) {
-            val nextList = current + collection
-            _uiState.update {
-                it.copy(
-                    attachedCollections = nextList,
-                    isCollectionSelectorOpen = false,
-                    collectionError = if (nextList.size >= PublicationItem.MAX_COLLECTIONS) "Можно добавить не более ${PublicationItem.MAX_COLLECTIONS} коллекций" else null
-                )
-            }
+        _uiState.update {
+            it.copy(
+                collectionError = "Прикрепление коллекций не поддерживается",
+                isCollectionSelectorOpen = false
+            )
         }
     }
 
     fun onRemoveCollection(collectionId: String) {
         _uiState.update {
-            val nextList = it.attachedCollections.filterNot { col -> col.id == collectionId }
+            val nextList = it.attachedCollections.filterNot { col -> col.id.toString() == collectionId }
             it.copy(
                 attachedCollections = nextList,
-                collectionError = if (nextList.size >= PublicationItem.MAX_COLLECTIONS) "Можно добавить не более ${PublicationItem.MAX_COLLECTIONS} коллекций" else null
+                collectionError = null
             )
         }
     }
@@ -251,9 +262,8 @@ class CreatePublicationViewModel(
         _uiState.update { it.copy(isCancelDialogVisible = show) }
     }
 
-    fun publish(onSuccess: () -> Unit) {
+    fun publish(context: Context, onSuccess: () -> Unit) {
         val state = _uiState.value
-        val userId = authorId ?: return
         if (state.accessError != null || state.isCheckingImage || state.isLoading) return
 
         if (state.text.trim().isEmpty() && state.imageUrls.isEmpty()) {
@@ -271,30 +281,58 @@ class CreatePublicationViewModel(
         _uiState.update { it.copy(isLoading = true, generalError = null) }
 
         viewModelScope.launch {
-            val result = publications.createPublication(
-                PublicationDraft(
-                    communityId = state.communityId,
-                    authorId = userId,
-                    mode = if (state.isSuggestion) PublicationMode.Proposal else PublicationMode.Direct,
-                    text = state.text,
-                    imageUrls = state.imageUrls,
-                    catalogObjectIds = state.attachedCatalogObjects.map { it.id },
-                    collectionIds = state.attachedCollections.map { it.id },
-                    isAnonymous = state.isAnonymous
-                )
-            )
+            try {
+                val token = TokenManager.authHeader
+                if (token != null) {
+                    val textParam = state.text.trim().ifBlank { null }
+                    val catalogObjectIdParam = state.attachedCatalogObjects.firstOrNull()?.id?.toString()
 
-            result.onSuccess {
-                _uiState.update { s -> s.copy(isLoading = false, isSuccess = true) }
-                onSuccess()
-            }.onFailure { err ->
-                _uiState.update { s ->
-                    s.copy(
-                        isLoading = false,
-                        generalError = err.message ?: "Не удалось опубликовать. Попробуйте позже"
+                    var imagePart: MultipartBody.Part? = null
+                    val firstImageUri = state.imageUrls.firstOrNull()
+                    if (firstImageUri != null) {
+                        imagePart = prepareImagePart(context, firstImageUri)
+                    }
+
+                    val idempotencyKey = java.util.UUID.randomUUID().toString()
+
+                    val response = NetworkClient.communityServiceApi.createPost(
+                        communityId = state.communityId,
+                        userBearerHeader = token,
+                        idempotencyKey = idempotencyKey,
+                        text = textParam,
+                        catalogObjectId = catalogObjectIdParam,
+                        image = imagePart
                     )
+
+                    if (response.isSuccessful && response.body() != null) {
+                        _uiState.update { s -> s.copy(isLoading = false, isSuccess = true) }
+                        onSuccess()
+                        return@launch
+                    }
                 }
+            } catch (e: Exception) {
+                // Ignore
             }
+
+            _uiState.update { s ->
+                s.copy(
+                    isLoading = false,
+                    generalError = "Не удалось опубликовать. Попробуйте позже"
+                )
+            }
+        }
+    }
+
+    private fun prepareImagePart(context: Context, uriString: String): MultipartBody.Part? {
+        return try {
+            val uri = Uri.parse(uriString)
+            val inputStream = context.contentResolver.openInputStream(uri) ?: return null
+            val bytes = inputStream.readBytes()
+            inputStream.close()
+            val requestFile = bytes.toRequestBody("image/*".toMediaTypeOrNull())
+            MultipartBody.Part.createFormData("image", "post_image.jpg", requestFile)
+        } catch (e: Exception) {
+            null
         }
     }
 }

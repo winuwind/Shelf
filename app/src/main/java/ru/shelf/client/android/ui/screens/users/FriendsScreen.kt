@@ -18,23 +18,24 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ru.shelf.client.android.R
 import ru.shelf.client.android.data.CURRENT_USER_ID
 import ru.shelf.client.android.data.Friend
 import ru.shelf.client.android.data.User
-import ru.shelf.client.android.ui.components.BannerErrorType
 import ru.shelf.client.android.ui.components.BannerType
 import ru.shelf.client.android.ui.components.FloatingNotificationBannerHost
-import ru.shelf.client.android.ui.theme.ShelfTheme
 import ru.shelf.client.android.ui.viewModels.FriendsViewModel
 
 enum class FriendsErrorType(val message: String) {
     LOAD_FRIENDS_FAILED("Не удалось загрузить список друзей. Попробуйте позже"),
     LOAD_INCOMING_FAILED("Не удалось загрузить входящие заявки. Попробуйте позже"),
+    LOAD_OUTGOING_FAILED("Не удалось загрузить исходящие заявки. Попробуйте позже"),
     CANCEL_REQUEST_FAILED("Не удалось отменить заявку. Попробуйте ещё раз")
 }
 
@@ -54,14 +55,33 @@ fun FriendsScreen(
         }
     }
 
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.refreshFriendsList()
+                viewModel.refreshIncomingRequests()
+                viewModel.refreshOutgoingRequests()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
     val uiState by viewModel.uiState.collectAsState()
 
     FriendsScreen(
         user = uiState.user,
         currentUserId = uiState.currentUserId,
-        initialTab = uiState.selectedTab,
+        selectedTab = uiState.selectedTab,
         incomingRequests = uiState.incomingRequests,
         outgoingRequests = uiState.outgoingRequests,
+        isFriendsLoadingMore = uiState.isFriendsLoadingMore,
+        isIncomingLoadingMore = uiState.isIncomingLoadingMore,
+        isOutgoingLoadingMore = uiState.isOutgoingLoadingMore,
         errorState = uiState.errorState,
         bannerNotification = uiState.bannerNotification,
         onBackClick = onBackClick,
@@ -72,7 +92,8 @@ fun FriendsScreen(
         onRetryErrorClick = { viewModel.retryError() },
         onLoadMoreFriends = { viewModel.loadMoreFriends() },
         onLoadMoreIncoming = { viewModel.loadMoreIncomingRequests() },
-        onLoadMoreOutgoing = { viewModel.loadMoreOutgoingRequests() }
+        onLoadMoreOutgoing = { viewModel.loadMoreOutgoingRequests() },
+        onSelectTab = viewModel::selectTab
     )
 }
 
@@ -80,18 +101,12 @@ fun FriendsScreen(
 fun FriendsScreen(
     user: User,
     currentUserId: String = CURRENT_USER_ID,
-    initialTab: Int = 0,
-    incomingRequests: List<Friend> = listOf(
-        Friend("1", "Лена", "Л", 0xFFD9E0E8),
-        Friend("2", "Коля", "К", 0xFFF1D0C1),
-        Friend("3", "Саша", "С", 0xFFDAE2D6)
-    ),
-    outgoingRequests: List<Friend> = listOf(
-        Friend("1", "Мирослава", "М", 0xFFE7DCEB),
-        Friend("2", "Артём", "А", 0xFFE8D6C8),
-        Friend("3", "Валерия", "В", 0xFFF1D0C1),
-        Friend("4", "Никита", "Н", 0xFFDAE2D6)
-    ),
+    selectedTab: Int = 0,
+    incomingRequests: List<Friend> = emptyList(),
+    outgoingRequests: List<Friend> = emptyList(),
+    isFriendsLoadingMore: Boolean = false,
+    isIncomingLoadingMore: Boolean = false,
+    isOutgoingLoadingMore: Boolean = false,
     errorState: FriendsErrorType? = null,
     bannerNotification: String? = null,
     onBackClick: () -> Unit = {},
@@ -102,10 +117,10 @@ fun FriendsScreen(
     onRetryErrorClick: () -> Unit = {},
     onLoadMoreFriends: () -> Unit = {},
     onLoadMoreIncoming: () -> Unit = {},
-    onLoadMoreOutgoing: () -> Unit = {}
+    onLoadMoreOutgoing: () -> Unit = {},
+    onSelectTab: (Int) -> Unit
 ) {
     val isMe = user.id == currentUserId || user.isCurrentUser
-    var selectedTab by remember { mutableIntStateOf(initialTab) }
 
     var activeBanner by remember(bannerNotification) { mutableStateOf(bannerNotification) }
 
@@ -122,52 +137,55 @@ fun FriendsScreen(
                 onBackClick = onBackClick
             )
 
-        if (errorState != null) {
-            FriendsErrorBanner(
-                errorMessage = errorState.message,
-                onRetryClick = onRetryErrorClick
-            )
-        }
-
-        if (isMe) {
-            FriendsTabs(
-                selectedTab = selectedTab,
-                incomingCount = incomingRequests.size,
-                onTabSelected = { selectedTab = it }
-            )
-
-            when (selectedTab) {
-                0 -> MyFriendsTabContent(
-                    friends = user.friendsPreview,
-                    onUserClick = onUserClick,
-                    onLoadMore = onLoadMoreFriends
-                )
-                1 -> IncomingRequestsTabContent(
-                    requests = incomingRequests,
-                    onAccept = { friend ->
-                        onAcceptRequestClick(friend)
-                    },
-                    onDecline = { friend ->
-                        onDeclineRequestClick(friend)
-                    },
-                    onUserClick = onUserClick,
-                    onLoadMore = onLoadMoreIncoming
-                )
-                2 -> OutgoingRequestsTabContent(
-                    requests = outgoingRequests,
-                    onCancel = { friend ->
-                        onCancelRequestClick(friend)
-                    },
-                    onUserClick = onUserClick,
-                    onLoadMore = onLoadMoreOutgoing
+            if (errorState != null) {
+                FriendsErrorBanner(
+                    errorMessage = errorState.message,
+                    onRetryClick = onRetryErrorClick
                 )
             }
-        } else {
-            OtherUserFriendsContent(
-                user = user,
-                onUserClick = onUserClick
-            )
-        }
+
+            if (isMe) {
+                FriendsTabs(
+                    selectedTab = selectedTab,
+                    incomingCount = incomingRequests.size,
+                    onTabSelected = onSelectTab
+                )
+
+                when (selectedTab) {
+                    0 -> MyFriendsTabContent(
+                        friends = user.friendsPreview,
+                        isLoadingMore = isFriendsLoadingMore,
+                        onUserClick = onUserClick,
+                        onLoadMore = onLoadMoreFriends
+                    )
+                    1 -> IncomingRequestsTabContent(
+                        requests = incomingRequests,
+                        isLoadingMore = isIncomingLoadingMore,
+                        onAccept = { friend ->
+                            onAcceptRequestClick(friend)
+                        },
+                        onDecline = { friend ->
+                            onDeclineRequestClick(friend)
+                        },
+                        onUserClick = onUserClick,
+                        onLoadMore = onLoadMoreIncoming
+                    )
+                    2 -> OutgoingRequestsTabContent(
+                        requests = outgoingRequests,
+                        isLoadingMore = isOutgoingLoadingMore,
+                        onCancel = { friend ->
+                            onCancelRequestClick(friend)
+                        },
+                        onUserClick = onUserClick,
+                        onLoadMore = onLoadMoreOutgoing
+                    )
+                }
+            } else {
+                OtherUserFriendsContent(
+                    user = user,
+                    onUserClick = onUserClick
+                )
+            }
         }
 
         FloatingNotificationBannerHost(
@@ -355,6 +373,7 @@ fun FriendsTabs(
 @Composable
 fun MyFriendsTabContent(
     friends: List<Friend>,
+    isLoadingMore: Boolean = false,
     onUserClick: (Friend) -> Unit,
     onLoadMore: () -> Unit = {}
 ) {
@@ -405,6 +424,22 @@ fun MyFriendsTabContent(
             items(friends) { friend ->
                 FriendRowItem(friend = friend, onClick = { onUserClick(friend) })
             }
+
+            if (isLoadingMore) {
+                item {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(
+                            color = Color(0xFFDE6B3B),
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -412,6 +447,7 @@ fun MyFriendsTabContent(
 @Composable
 fun IncomingRequestsTabContent(
     requests: List<Friend>,
+    isLoadingMore: Boolean = false,
     onAccept: (Friend) -> Unit,
     onDecline: (Friend) -> Unit,
     onUserClick: (Friend) -> Unit,
@@ -469,6 +505,22 @@ fun IncomingRequestsTabContent(
                     onUserClick = { onUserClick(friend) }
                 )
             }
+
+            if (isLoadingMore) {
+                item {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(
+                            color = Color(0xFFDE6B3B),
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -476,6 +528,7 @@ fun IncomingRequestsTabContent(
 @Composable
 fun OutgoingRequestsTabContent(
     requests: List<Friend>,
+    isLoadingMore: Boolean = false,
     onCancel: (Friend) -> Unit,
     onUserClick: (Friend) -> Unit,
     onLoadMore: () -> Unit = {}
@@ -530,6 +583,22 @@ fun OutgoingRequestsTabContent(
                     onCancel = { onCancel(friend) },
                     onUserClick = { onUserClick(friend) }
                 )
+            }
+
+            if (isLoadingMore) {
+                item {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(
+                            color = Color(0xFFDE6B3B),
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                }
             }
         }
     }

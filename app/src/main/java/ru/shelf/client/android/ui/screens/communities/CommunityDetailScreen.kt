@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -100,6 +101,7 @@ fun CommunityDetailScreen(
         isNotFound = uiState.isNotFound,
         isLoadingError = uiState.isLoadingError,
         errorMessage = uiState.errorMessage,
+        isLoadingMorePosts = uiState.isLoadingMorePosts,
         onBackClick = onBackClick,
         onSelectTab = { viewModel.selectTab(it) },
         onSelectSubTab = { viewModel.selectPublicationSubTab(it) },
@@ -122,7 +124,8 @@ fun CommunityDetailScreen(
         onObjectClick = onObjectClick,
         onCollectionClick = onCollectionClick,
         onPublicationActionMessage = { msg, isError -> viewModel.showBanner(msg, isError) },
-        onRetryClick = { viewModel.retryLoading() }
+        onRetryClick = { viewModel.retryLoading() },
+        onLoadMorePosts = viewModel::loadNextPostsPage
     )
 }
 
@@ -147,6 +150,7 @@ fun CommunityDetailContent(
     isNotFound: Boolean = false,
     isLoadingError: Boolean = false,
     errorMessage: String? = null,
+    isLoadingMorePosts: Boolean = false,
     onBackClick: () -> Unit,
     onSelectTab: (Int) -> Unit,
     onSelectSubTab: (Int) -> Unit,
@@ -169,7 +173,8 @@ fun CommunityDetailContent(
     onObjectClick: (String) -> Unit = {},
     onCollectionClick: (String) -> Unit = {},
     onPublicationActionMessage: (String, Boolean) -> Unit = { _, _ -> },
-    onRetryClick: () -> Unit
+    onRetryClick: () -> Unit,
+    onLoadMorePosts: () -> Unit = {}
 ) {
     if (isRulesDialogVisible) {
         CommunityRulesDialog(
@@ -324,7 +329,24 @@ fun CommunityDetailContent(
             }
 
             else -> {
+                val listState = rememberLazyListState()
+
+                val shouldLoadMore = remember {
+                    derivedStateOf {
+                        val totalItems = listState.layoutInfo.totalItemsCount
+                        val lastVisibleItem = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+                        totalItems > 0 && lastVisibleItem >= totalItems - 3
+                    }
+                }
+
+                LaunchedEffect(shouldLoadMore.value, activeTab, publicationSubTab) {
+                    if (shouldLoadMore.value && activeTab == 0 && publicationSubTab == 0) {
+                        onLoadMorePosts()
+                    }
+                }
+
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(bottom = 28.dp)
                 ) {
@@ -828,6 +850,22 @@ fun CommunityDetailContent(
                                                 onActionMessage = onPublicationActionMessage,
                                                 showProposalActions = publicationSubTab == 1
                                             )
+                                        }
+                                    }
+
+                                    if (publicationSubTab == 0 && isLoadingMorePosts) {
+                                        item(key = "posts_loading_more") {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(vertical = 12.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                CircularProgressIndicator(
+                                                    color = Color(0xFFDE6B3B),
+                                                    modifier = Modifier.size(24.dp)
+                                                )
+                                            }
                                         }
                                     }
                                     if (publicationSubTab == 1 && currentList.any { it.status == PublicationStatus.REJECTED }) {

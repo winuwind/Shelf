@@ -33,7 +33,10 @@ data class CommunityDetailUiState(
     val members: List<Friend> = emptyList(),
     val isNotFound: Boolean = false,
     val isLoadingError: Boolean = false,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    val postsNextCursor: String? = null,
+    val isLoadingMorePosts: Boolean = false,
+    val isLastPostsPage: Boolean = false
 )
 
 class CommunityDetailViewModel : ViewModel() {
@@ -86,6 +89,7 @@ class CommunityDetailViewModel : ViewModel() {
                     )
 
                     var publicationsList: List<PublicationItem> = emptyList()
+                    var nextCursor: String? = null
                     val resPosts = NetworkClient.communityServiceApi.getCommunityPosts(
                         communityId = id,
                         limit = 20,
@@ -93,7 +97,9 @@ class CommunityDetailViewModel : ViewModel() {
                         userBearerHeader = token
                     )
                     if (resPosts.isSuccessful && resPosts.body() != null) {
-                        publicationsList = resPosts.body()!!.items.map { postDto ->
+                        val postsPage = resPosts.body()!!
+                        nextCursor = postsPage.nextCursor
+                        publicationsList = postsPage.items.map { postDto ->
                             mapPostDtoToPublicationItem(postDto)
                         }
                     }
@@ -106,7 +112,10 @@ class CommunityDetailViewModel : ViewModel() {
                             members = emptyList(),
                             isNotFound = false,
                             isLoadingError = false,
-                            errorMessage = null
+                            errorMessage = null,
+                            postsNextCursor = nextCursor,
+                            isLastPostsPage = nextCursor == null || publicationsList.isEmpty(),
+                            isLoadingMorePosts = false
                         )
                     }
                     return@launch
@@ -129,6 +138,48 @@ class CommunityDetailViewModel : ViewModel() {
                     errorMessage = "Не удалось загрузить данные сообщества"
                 )
             }
+        }
+    }
+
+    fun loadNextPostsPage() {
+        val state = _uiState.value
+        if (state.isLoadingMorePosts || state.isLastPostsPage) return
+        val cursor = state.postsNextCursor ?: return
+        val communityId = currentCommunityId.ifBlank { return }
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingMorePosts = true) }
+            try {
+                val token = TokenManager.authHeader
+                val resPosts = NetworkClient.communityServiceApi.getCommunityPosts(
+                    communityId = communityId,
+                    limit = 20,
+                    cursor = cursor,
+                    userBearerHeader = token
+                )
+                if (resPosts.isSuccessful && resPosts.body() != null) {
+                    val postsPage = resPosts.body()!!
+                    val newItems = postsPage.items.map { postDto ->
+                        mapPostDtoToPublicationItem(postDto)
+                    }
+                    val nextCursor = postsPage.nextCursor
+                    _uiState.update { current ->
+                        val existingIds = current.publications.map { it.id }.toSet()
+                        val uniqueNew = newItems.filter { it.id !in existingIds }
+                        val updatedList = current.publications + uniqueNew
+                        current.copy(
+                            publications = updatedList,
+                            postsNextCursor = nextCursor,
+                            isLastPostsPage = nextCursor == null || newItems.isEmpty(),
+                            isLoadingMorePosts = false
+                        )
+                    }
+                    return@launch
+                }
+            } catch (e: Exception) {
+                // Ignore
+            }
+            _uiState.update { it.copy(isLoadingMorePosts = false) }
         }
     }
 

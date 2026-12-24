@@ -83,7 +83,7 @@ internal fun PublicationEditorScreen(
         onConfirmCancel = onBackClick,
         onDismissCancel = { viewModel.showCancelDialog(false) },
         onPublishClick = {
-            viewModel.publish(onSuccess = onSubmitSuccess)
+            viewModel.publish(context, onSuccess = onSubmitSuccess)
         }
     )
 }
@@ -367,7 +367,7 @@ fun CreatePublicationContent(
             uiState.attachedCatalogObjects.forEach { catalogObject ->
                 AttachedCatalogObjectCard(
                     catalogObject = catalogObject,
-                    onRemove = { onRemoveCatalogObject(catalogObject.id) }
+                    onRemove = { onRemoveCatalogObject(catalogObject.id.toString()) }
                 )
             }
 
@@ -528,7 +528,7 @@ fun CreatePublicationContent(
             uiState.attachedCollections.forEach { collection ->
                 AttachedCollectionCard(
                     collection = collection,
-                    onRemove = { onRemoveCollection(collection.id) }
+                    onRemove = { onRemoveCollection(collection.id.toString()) }
                 )
             }
 
