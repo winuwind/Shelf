@@ -7,11 +7,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import ru.shelf.client.android.data.ApplicationDetail
 import ru.shelf.client.android.data.ApplicationStatus
-import ru.shelf.client.android.data.mockApplicationsList
 import ru.shelf.client.android.network.NetworkClient
 import ru.shelf.client.android.network.TokenManager
-import ru.shelf.client.android.ui.screens.objects.ApplicationDetail
 
 data class AdminModerationUiState(
     val filterStatus: ApplicationStatus? = ApplicationStatus.MODERATION,
@@ -75,20 +74,14 @@ class AdminModerationViewModel : ViewModel() {
                     }
                 }
             } catch (e: Exception) {
-                // Fallback to mock data for offline mode / preview
+                // Ignore
             }
 
-            val allApps = mockApplicationsList.toList()
-            val filtered = if (_uiState.value.filterStatus == null) {
-                allApps
-            } else {
-                allApps.filter { it.status == _uiState.value.filterStatus }
-            }
             _uiState.update {
                 it.copy(
-                    applications = filtered,
+                    applications = emptyList(),
                     nextCursor = null,
-                    isLoadingError = false
+                    isLoadingError = true
                 )
             }
         }
@@ -145,7 +138,7 @@ class AdminModerationViewModel : ViewModel() {
                     }
                 }
             } catch (e: Exception) {
-                // Fallback
+                // Ignore
             }
             _uiState.update { it.copy(isLoadingMore = false) }
         }

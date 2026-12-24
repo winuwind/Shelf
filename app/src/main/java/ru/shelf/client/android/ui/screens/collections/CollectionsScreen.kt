@@ -46,6 +46,7 @@ fun CollectionsScreen(
     userId: String = CURRENT_USER_ID,
     user: User? = null,
     bannerMessage: String? = null,
+    savedStateHandle: androidx.lifecycle.SavedStateHandle? = null,
     viewModel: CollectionsViewModel = viewModel(),
     onBackClick: () -> Unit = {},
     onCreateCollectionClick: () -> Unit = {},
@@ -56,6 +57,15 @@ fun CollectionsScreen(
             viewModel.setUser(user)
         } else {
             viewModel.loadUserById(userId)
+        }
+    }
+
+    val handleBanner = savedStateHandle?.get<String>("banner_message")
+    val effectiveBanner = bannerMessage ?: handleBanner
+
+    LaunchedEffect(handleBanner) {
+        if (savedStateHandle != null && !handleBanner.isNullOrBlank()) {
+            savedStateHandle.remove<String>("banner_message")
         }
     }
 
@@ -77,7 +87,7 @@ fun CollectionsScreen(
 
     val uiState by viewModel.uiState.collectAsState()
 
-    val currentBannerMessage = bannerMessage ?: uiState.bannerNotification
+    val currentBannerMessage = effectiveBanner ?: uiState.bannerNotification
 
     // Храним сообщение, которое сейчас передаём хосту.
     // Сам таймер и анимацию выполняет FloatingNotificationBannerHost.

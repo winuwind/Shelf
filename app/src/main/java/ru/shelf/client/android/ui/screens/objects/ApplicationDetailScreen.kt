@@ -9,9 +9,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -20,35 +24,57 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import ru.shelf.client.android.R
+import ru.shelf.client.android.data.ApplicationDetail
 import ru.shelf.client.android.data.ApplicationStatus
-
-data class ApplicationDetail( //TODO: где вьюмодель, тут нет получения данных с сервиса...
-    val id: String,
-    val title: String,
-    val sendDate: String,
-    val proposedCategory: String,
-    val description: String,
-    val status: ApplicationStatus,
-    val fileName: String? = null,
-    val resultDescription: String? = null,
-    val reviewDate: String? = null,
-    val objectId: String? = null,
-    val rejectionReason: String? = null,
-    val authorName: String = "",
-    val hasNewCategoryProposal: Boolean = false,
-    val proposedNewCategoryName: String? = null,
-    val proposedCategoryStatuses: List<String> = emptyList(),
-    val proposedCategoryHasProgress: Boolean = true,
-    val proposedCategoryProgressUnit: String? = "стр.",
-    val proposedObjectProgressLimit: Int? = 350,
-    val finalCategory: String? = null,
-    val isNewCategoryCreated: Boolean = false,
-    val reviewerName: String? = null
-)
+import ru.shelf.client.android.ui.screens.collections.CollectionMessageView
+import ru.shelf.client.android.ui.viewModels.ApplicationDetailViewModel
 
 @Composable
 fun ApplicationDetailScreen(
+    applicationId: String,
+    onBackClick: () -> Unit = {},
+    onNavigateToObject: (String) -> Unit = {},
+    viewModel: ApplicationDetailViewModel = viewModel()
+) {
+    LaunchedEffect(applicationId) {
+        viewModel.loadApplication(applicationId)
+    }
+
+    val uiState by viewModel.uiState.collectAsState()
+
+    when {
+        uiState.isLoading -> {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0xFFFFF9F5)),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator(color = Color(0xFFA54E32))
+            }
+        }
+        uiState.isNotFound || uiState.application == null -> {
+            CollectionMessageView(
+                iconRes = R.drawable.search_and_collection_errors,
+                message = "Заявка не найдена",
+                buttonText = "Назад",
+                onButtonClick = onBackClick
+            )
+        }
+        else -> {
+            ApplicationDetailContent(
+                application = uiState.application!!,
+                onBackClick = onBackClick,
+                onNavigateToObject = onNavigateToObject
+            )
+        }
+    }
+}
+
+@Composable
+fun ApplicationDetailContent(
     application: ApplicationDetail,
     onBackClick: () -> Unit = {},
     onNavigateToObject: (String) -> Unit = {}
@@ -298,7 +324,7 @@ fun ApplicationDetailScreen(
 @Preview(name = "1. Заявка на модерации", showBackground = true, device = "id:pixel_5")
 @Composable
 fun PreviewApplicationDetailModeration() {
-    ApplicationDetailScreen(
+    ApplicationDetailContent(
         application = ApplicationDetail(
             id = "1042",
             title = "Пиранези",
@@ -314,7 +340,7 @@ fun PreviewApplicationDetailModeration() {
 @Preview(name = "2. Заявка одобрена", showBackground = true, device = "id:pixel_5")
 @Composable
 fun PreviewApplicationDetailApproved() {
-    ApplicationDetailScreen(
+    ApplicationDetailContent(
         application = ApplicationDetail(
             id = "1038",
             title = "Сады Луны",
@@ -332,7 +358,7 @@ fun PreviewApplicationDetailApproved() {
 @Preview(name = "3. Заявка отклонена", showBackground = true, device = "id:pixel_5")
 @Composable
 fun PreviewApplicationDetailRejected() {
-    ApplicationDetailScreen(
+    ApplicationDetailContent(
         application = ApplicationDetail(
             id = "1031",
             title = "Дюна",

@@ -5,18 +5,20 @@ import retrofit2.Response
 import retrofit2.http.*
 
 data class SubmissionDto(
-    @SerializedName("id") val id: String,
-    @SerializedName("author_id") val authorId: String,
+    @SerializedName("id") val numericId: Long,
     @SerializedName("title") val title: String,
     @SerializedName("description") val description: String? = null,
-    @SerializedName("category_id") val categoryId: String? = null,
+    @SerializedName("category_id") val categoryId: Long? = null,
     @SerializedName("proposed_category_name") val proposedCategoryName: String? = null,
     @SerializedName("image_url") val imageUrl: String? = null,
     @SerializedName("status") val status: String, // "pending" | "approved" | "rejected"
     @SerializedName("created_at") val createdAt: String,
-    @SerializedName("result_object_id") val resultObjectId: String? = null,
-    @SerializedName("rejection_reason") val rejectionReason: String? = null
-)
+    @SerializedName("result_object_id") val resultObjectId: Long? = null,
+    @SerializedName("rejection_reason") val rejectionReason: String? = null,
+    @SerializedName("author_id") val authorId: String? = null
+) {
+    val id: String get() = numericId.toString()
+}
 
 data class QueueDto(
     @SerializedName("items") val items: List<SubmissionDto> = emptyList(),
@@ -26,14 +28,15 @@ data class QueueDto(
 data class DecisionRequestDto(
     @SerializedName("action") val action: String, // "approve" or "reject"
     @SerializedName("reason") val reason: String? = null,
-    @SerializedName("resolved_category_id") val resolvedCategoryId: String? = null,
+    @SerializedName("resolved_category_id") val resolvedCategoryId: Long? = null,
     @SerializedName("resolved_category_name") val resolvedCategoryName: String? = null
 )
 
 data class DecisionResultDto(
     @SerializedName("status") val status: String, // "approved" or "rejected"
-    @SerializedName("result_object_id") val resultObjectId: String? = null,
-    @SerializedName("result_category_id") val resultCategoryId: String? = null
+    @SerializedName("result_object_id") val resultObjectId: Long? = null,
+    @SerializedName("result_category_id") val resultCategoryId: Long? = null,
+    @SerializedName("operation_id") val operationId: String? = null
 )
 
 data class ProcessingDto(
@@ -46,16 +49,16 @@ data class InternalDecisionPayloadDto(
     @SerializedName("moderator_id") val moderatorId: String,
     @SerializedName("action") val action: String,
     @SerializedName("reason") val reason: String? = null,
-    @SerializedName("resolved_category_id") val resolvedCategoryId: String? = null,
+    @SerializedName("resolved_category_id") val resolvedCategoryId: Long? = null,
     @SerializedName("resolved_category_name") val resolvedCategoryName: String? = null
 )
 
 data class InternalDecisionResponseDto(
     @SerializedName("operation_id") val operationId: String,
-    @SerializedName("submission_id") val submissionId: String,
+    @SerializedName("submission_id") val submissionId: Long,
     @SerializedName("status") val status: String,
-    @SerializedName("result_object_id") val resultObjectId: String? = null,
-    @SerializedName("result_category_id") val resultCategoryId: String? = null
+    @SerializedName("result_object_id") val resultObjectId: Long? = null,
+    @SerializedName("result_category_id") val resultCategoryId: Long? = null
 )
 
 data class ModerationHealthDto(
@@ -86,9 +89,15 @@ interface ModerationServiceApi {
         @Header("Authorization") userBearerHeader: String
     ): Response<QueueDto>
 
+    @GET("moderation/catalog-submissions/{id}")
+    suspend fun getCatalogSubmissionDetail(
+        @Path("id") submissionId: Any,
+        @Header("Authorization") userBearerHeader: String
+    ): Response<SubmissionDto>
+
     @POST("moderation/catalog-submissions/{id}/decision")
     suspend fun decideCatalogSubmission(
-        @Path("id") submissionId: String,
+        @Path("id") submissionId: Any,
         @Body body: DecisionRequestDto,
         @Header("Authorization") userBearerHeader: String
     ): Response<DecisionResultDto>
@@ -103,7 +112,7 @@ interface ModerationServiceApi {
 
     @POST("internal/catalog/submissions/{submission_id}/decision")
     suspend fun postInternalDecision(
-        @Path("submission_id") submissionId: String,
+        @Path("submission_id") submissionId: Any,
         @Body body: InternalDecisionPayloadDto,
         @Header("Authorization") serviceTokenHeader: String
     ): Response<InternalDecisionResponseDto>

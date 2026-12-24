@@ -1,13 +1,13 @@
 package ru.shelf.client.android.ui.screens.collections
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -18,16 +18,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import ru.shelf.client.android.R
 import ru.shelf.client.android.data.CatalogObject
-import ru.shelf.client.android.ui.theme.ShelfTheme
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ru.shelf.client.android.ui.viewModels.AddObjectToCollectionViewModel
 
@@ -65,13 +61,15 @@ fun AddObjectToCollectionScreen(
         isCompactSearch = isCompactSearch,
         isSearchFailed = uiState.isSearchFailed,
         isAddFailed = uiState.isAddFailed,
+        isLoadingMore = uiState.isLoadingMore,
         onQueryChange = viewModel::onQueryChange,
         onObjectClick = viewModel::toggleObject,
         onBackClick = onBackClick,
         onAddClick = {
             viewModel.addSelectedObjects(onAdded)
         },
-        onRetrySearchClick = viewModel::retrySearch
+        onRetrySearchClick = viewModel::retrySearch,
+        onLoadMore = viewModel::loadNextPage
     )
 }
 
@@ -86,11 +84,13 @@ fun AddObjectToCollectionContent(
     isCompactSearch: Boolean = false,
     isSearchFailed: Boolean = false,
     isAddFailed: Boolean = false,
+    isLoadingMore: Boolean = false,
     onQueryChange: (String) -> Unit = {},
     onObjectClick: (Long) -> Unit = {},
     onBackClick: () -> Unit = {},
     onAddClick: () -> Unit = {},
-    onRetrySearchClick: () -> Unit = {}
+    onRetrySearchClick: () -> Unit = {},
+    onLoadMore: () -> Unit = {}
 ) {
     val trimmedQuery = query.trim()
     val isQueryTooShort = trimmedQuery.length < 2
@@ -106,12 +106,29 @@ fun AddObjectToCollectionContent(
         foundObjects.sortedByDescending { it.id in selectedIds }
     }
 
+    val listState = rememberLazyListState()
+
+    val shouldLoadMore = remember {
+        derivedStateOf {
+            val totalItems = listState.layoutInfo.totalItemsCount
+            val lastVisibleItem = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            totalItems > 0 && lastVisibleItem >= totalItems - 3
+        }
+    }
+
+    LaunchedEffect(shouldLoadMore.value) {
+        if (shouldLoadMore.value) {
+            onLoadMore()
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xFFFFF9F5))
     ) {
         LazyColumn(
+            state = listState,
             modifier = Modifier.weight(1f),
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)
         ) {
@@ -209,6 +226,22 @@ fun AddObjectToCollectionContent(
                                 onClick = { onObjectClick(catalogObject.id) }
                             )
                         }
+                    }
+                }
+            }
+
+            if (isLoadingMore) {
+                item {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(
+                            color = Color(0xFFA54E32),
+                            modifier = Modifier.size(24.dp)
+                        )
                     }
                 }
             }

@@ -1,6 +1,5 @@
 package ru.shelf.client.android.navigation
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -9,7 +8,7 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -19,65 +18,58 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import ru.shelf.client.android.data.ApplicationStatus
-import ru.shelf.client.android.data.Collection
-import androidx.compose.runtime.collectAsState
-import ru.shelf.client.android.data.UserSessionManager
+import ru.shelf.client.android.data.ApplicationDetail
 import ru.shelf.client.android.data.CURRENT_USER_ID
+import ru.shelf.client.android.data.Collection
+import ru.shelf.client.android.data.UserSessionManager
+import ru.shelf.client.android.ui.screens.account.AccountSettingsScreen
+import ru.shelf.client.android.ui.screens.account.ChangeEmailScreen
 import ru.shelf.client.android.ui.screens.account.ChangePasswordScreen
 import ru.shelf.client.android.ui.screens.account.RestoreAccessScreen
+import ru.shelf.client.android.ui.screens.account.SecuritySettingsScreen
+import ru.shelf.client.android.ui.screens.account.SettingsChangePasswordScreen
 import ru.shelf.client.android.ui.screens.account.SignInScreen
-import ru.shelf.client.android.ui.screens.help.FaqScreen
-import ru.shelf.client.android.ui.screens.objects.SuggestObjectScreen
-import ru.shelf.client.android.ui.screens.objects.SuggestObjectSuccessScreen
-import ru.shelf.client.android.ui.screens.objects.MyApplicationsScreen
-import ru.shelf.client.android.ui.screens.objects.ApplicationDetailScreen
-import ru.shelf.client.android.ui.screens.objects.ApplicationDetail
-
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import ru.shelf.client.android.ui.screens.objects.CategorySelectionScreen
-import ru.shelf.client.android.ui.screens.profile.ProfileScreen
+import ru.shelf.client.android.ui.screens.admin.AdminAccessDeniedScreen
+import ru.shelf.client.android.ui.screens.admin.AdminApplicationDetailScreen
+import ru.shelf.client.android.ui.screens.admin.AdminModerationScreen
+import ru.shelf.client.android.ui.screens.admin.AdminProfileScreen
+import ru.shelf.client.android.ui.screens.collections.AddObjectToCollectionScreen
+import ru.shelf.client.android.ui.screens.collections.CollectionScreen
+import ru.shelf.client.android.ui.screens.collections.CollectionsScreen
+import ru.shelf.client.android.ui.screens.collections.CreateCollectionScreen
+import ru.shelf.client.android.ui.screens.collections.EditAccessToCollectionScreen
+import ru.shelf.client.android.ui.screens.collections.EditCollectionScreen
+import ru.shelf.client.android.ui.screens.communities.CommunitiesScreen
 import ru.shelf.client.android.ui.screens.communities.CommunityDetailScreen
 import ru.shelf.client.android.ui.screens.communities.CommunityManagementScreen
 import ru.shelf.client.android.ui.screens.communities.CreateCommunityScreen
 import ru.shelf.client.android.ui.screens.communities.CreatePublicationScreen
 import ru.shelf.client.android.ui.screens.communities.DetailPublicationScreen
-import ru.shelf.client.android.ui.screens.communities.SuggestPublicationScreen
 import ru.shelf.client.android.ui.screens.communities.FeedScreen
-import ru.shelf.client.android.ui.screens.collections.CollectionScreen
-import ru.shelf.client.android.ui.screens.admin.AdminAccessDeniedScreen
-import ru.shelf.client.android.ui.screens.admin.AdminApplicationDetailScreen
-import ru.shelf.client.android.ui.screens.admin.AdminModerationScreen
-import ru.shelf.client.android.ui.screens.admin.AdminProfileScreen
+import ru.shelf.client.android.ui.screens.communities.SuggestPublicationScreen
+import ru.shelf.client.android.ui.screens.help.FaqScreen
+import ru.shelf.client.android.ui.screens.objects.ApplicationDetailScreen
+import ru.shelf.client.android.ui.screens.objects.CategorySelectionScreen
+import ru.shelf.client.android.ui.screens.objects.MyApplicationsScreen
+import ru.shelf.client.android.ui.screens.objects.ObjectDetailScreen
+import ru.shelf.client.android.ui.screens.objects.SuggestObjectScreen
+import ru.shelf.client.android.ui.screens.objects.SuggestObjectSuccessScreen
+import ru.shelf.client.android.ui.screens.profile.ProfileNotFoundScreen
+import ru.shelf.client.android.ui.screens.profile.ProfileScreen
+import ru.shelf.client.android.ui.screens.profile.ProfileSettingsScreen
 import ru.shelf.client.android.ui.screens.registration.EmailSentErrorScreen
 import ru.shelf.client.android.ui.screens.registration.EmailSentSuccessScreen
 import ru.shelf.client.android.ui.screens.registration.EmailVerifyErrorScreen
 import ru.shelf.client.android.ui.screens.registration.EmailVerifySuccessScreen
 import ru.shelf.client.android.ui.screens.registration.RegistrationScreen
 import ru.shelf.client.android.ui.screens.search.SearchScreen
-import ru.shelf.client.android.ui.screens.users.FriendsScreen
-import ru.shelf.client.android.ui.screens.account.AccountSettingsScreen
-import ru.shelf.client.android.ui.screens.account.ChangeEmailScreen
-import ru.shelf.client.android.ui.screens.account.SecuritySettingsScreen
-import ru.shelf.client.android.ui.screens.account.SettingsChangePasswordScreen
-import ru.shelf.client.android.ui.screens.collections.AddObjectToCollectionScreen
-import ru.shelf.client.android.ui.screens.collections.CollectionsScreen
-import ru.shelf.client.android.ui.screens.collections.CreateCollectionScreen
-import ru.shelf.client.android.ui.screens.collections.EditAccessToCollectionScreen
-import ru.shelf.client.android.ui.screens.collections.EditCollectionScreen
-import ru.shelf.client.android.ui.screens.communities.CommunitiesScreen
-import ru.shelf.client.android.ui.screens.profile.ProfileNotFoundScreen
-import ru.shelf.client.android.ui.screens.profile.ProfileSettingsScreen
 import ru.shelf.client.android.ui.screens.users.BlockedUsersScreen
-import ru.shelf.client.android.ui.viewModels.CommunityDetailViewModel
+import ru.shelf.client.android.ui.screens.users.FriendsScreen
 
 @Composable
 fun AppNavGraph(
@@ -94,17 +86,8 @@ fun AppNavGraph(
     var pendingTargetRoute by remember { mutableStateOf<String?>(null) }
     var lastSelectedTabRoute by remember { mutableStateOf(Routes.Feed.route) }
 
-    var collectionBannerMessage by remember {
-        mutableStateOf<String?>(null)
-    }
-
-    var collectionsBannerMessage by remember {
-        mutableStateOf<String?>(null)
-    }
-
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route ?: Routes.Feed.route
-   // val currentRoute = navBackStackEntry?.destination?.route ?: Routes.Catalog.route
 
     val authRoutes = remember {
         setOf(
@@ -120,16 +103,12 @@ fun AppNavGraph(
         )
     }
 
-//    LaunchedEffect(currentRoute, navBackStackEntry) {
-    //        if (currentRoute == Routes.Catalog.route && navController.previousBackStackEntry == null) {
-    //            lastSelectedTabRoute = Routes.Catalog.route
-//        }
-//    }
-
     val navBarRoute = if (currentRoute in authRoutes) currentRoute else lastSelectedTabRoute
 
     Scaffold(
-        modifier = Modifier.fillMaxSize().systemBarsPadding(),
+        modifier = Modifier
+            .fillMaxSize()
+            .systemBarsPadding(),
         bottomBar = {
             if (currentUser?.isAdmin != true) {
                 AppBottomNavigationBar(
@@ -178,44 +157,36 @@ fun AppNavGraph(
                         } else {
                             null
                         },
-
                         onCatalogClick = {
                             lastSelectedTabRoute = Routes.Feed.route
                             navController.navigate(Routes.Catalog.route)
                         },
-
                         onSignInClick = {
                             pendingTargetRoute = Routes.Feed.route
                             navController.navigate(Routes.SignIn.route)
                         },
-
                         onSignUpClick = {
                             pendingTargetRoute = Routes.Feed.route
                             navController.navigate(Routes.Registration.route)
                         },
-
                         onCommunityClick = { communityId ->
                             navController.navigate(
                                 Routes.CommunityDetail.createRoute(communityId)
                             )
                         },
-
                         onAuthorClick = { authorId ->
                             navController.navigate(Routes.Profile.createRoute(authorId))
                         },
-
                         onPublicationClick = { publicationId ->
                             navController.navigate(
                                 Routes.DetailPublication.createRoute(publicationId)
                             )
                         },
-
                         onObjectClick = { objectId ->
                             navController.navigate(
                                 Routes.ObjectDetail.createRoute(objectId)
                             )
                         },
-
                         onCollectionClick = { collectionId ->
                             navController.navigate(
                                 Routes.CollectionDetail.createRoute(collectionId)
@@ -256,7 +227,7 @@ fun AppNavGraph(
                         navController.popBackStack()
                     }
                 }
-                
+
                 composable(Routes.CategorySelection.route) {
                     CategorySelectionScreen(
                         onBackClick = { navController.popBackStack() },
@@ -282,35 +253,33 @@ fun AppNavGraph(
                     MyApplicationsScreen(
                         onBackClick = { navController.popBackStack() },
                         onProposeObjectClick = { navController.navigate(Routes.SuggestObject.route) },
-                        onApplicationClick = { app -> 
-                            navController.navigate(Routes.ApplicationDetail.createRoute(app.id)) 
+                        onApplicationClick = { app ->
+                            navController.navigate(Routes.ApplicationDetail.createRoute(app.id))
                         }
                     )
                 }
 
                 composable(Routes.ApplicationDetail.route) { backStackEntry ->
-                    val id = backStackEntry.arguments?.getString("applicationId")
-                    //TODO: спасите
-//                    ApplicationDetailScreen(
-//                        application = application,
-//                        onBackClick = { navController.popBackStack() },
-//                        onNavigateToObject = { objectId ->
-//                            navController.navigate(Routes.ObjectDetail.createRoute(objectId))
-//                        }
-//                    )
+                    val id = backStackEntry.arguments?.getString("applicationId").orEmpty()
+                    ApplicationDetailScreen(
+                        applicationId = id,
+                        onBackClick = { navController.popBackStack() },
+                        onNavigateToObject = { objectId ->
+                            navController.navigate(Routes.ObjectDetail.createRoute(objectId))
+                        }
+                    )
                 }
 
                 composable(Routes.ObjectDetail.route) { backStackEntry ->
                     val objectId = backStackEntry.arguments?.getString("objectId")
-                    if(objectId != null) {
-                        ru.shelf.client.android.ui.screens.objects.ObjectDetailScreen(
+                    if (objectId != null) {
+                        ObjectDetailScreen(
                             objectId = objectId,
                             isAuthorized = isAuthorized,
                             onBackClick = { navController.popBackStack() },
                             onCreateCollectionClick = { navController.navigate(Routes.CreateCollection.route) }
                         )
-                    }
-                    else{
+                    } else {
                         navController.popBackStack()
                     }
                 }
@@ -370,7 +339,7 @@ fun AppNavGraph(
                         )
                     } else {
                         val uid = backStackEntry.arguments?.getString("profileId")
-                        if(uid != null) {
+                        if (uid != null) {
                             ProfileScreen(
                                 userId = uid,
                                 onBackClick = { navController.popBackStack() },
@@ -391,15 +360,14 @@ fun AppNavGraph(
                                     navController.navigate(Routes.ProfileNotFound.route)
                                 }
                             )
-                        }
-                        else{
+                        } else {
                             navController.popBackStack()
                         }
                     }
                 }
 
-                composable(Routes.ProfileNotFound.route){
-                    ProfileNotFoundScreen (onBackClick = { navController.popBackStack() })
+                composable(Routes.ProfileNotFound.route) {
+                    ProfileNotFoundScreen(onBackClick = { navController.popBackStack() })
                 }
 
                 composable(Routes.AdminProfile.route) {
@@ -449,7 +417,7 @@ fun AppNavGraph(
                 composable(Routes.AdminApplicationDetail.route) { backStackEntry ->
                     if (currentUser?.isAdmin == true) {
                         val appId = backStackEntry.arguments?.getString("applicationId")
-                        if(appId != null){
+                        if (appId != null) {
                             AdminApplicationDetailScreen(
                                 applicationId = appId,
                                 onBackClick = { navController.popBackStack() },
@@ -457,8 +425,7 @@ fun AppNavGraph(
                                     navController.navigate(Routes.ObjectDetail.createRoute(objectId))
                                 }
                             )
-                        }
-                        else{
+                        } else {
                             navController.popBackStack()
                         }
                     } else {
@@ -491,7 +458,7 @@ fun AppNavGraph(
                         )
                     } else {
                         val uid = backStackEntry.arguments?.getString("profileId")
-                        if(uid != null) {
+                        if (uid != null) {
                             FriendsScreen(
                                 userId = uid,
                                 onBackClick = {
@@ -501,8 +468,7 @@ fun AppNavGraph(
                                     navController.navigate(Routes.Profile.createRoute(friend.id))
                                 }
                             )
-                        }
-                        else{
+                        } else {
                             navController.popBackStack()
                         }
                     }
@@ -519,7 +485,7 @@ fun AppNavGraph(
                         )
                     } else {
                         val uid = backStackEntry.arguments?.getString("profileId")
-                        if(uid != null) {
+                        if (uid != null) {
                             CommunitiesScreen(
                                 userId = uid,
                                 onBackClick = { navController.popBackStack() },
@@ -534,12 +500,13 @@ fun AppNavGraph(
                                     navController.navigate(Routes.CreateCommunity.route)
                                 }
                             )
+                        } else {
+                            navController.popBackStack()
                         }
                     }
                 }
 
                 composable(Routes.CreateCommunity.route) {
-
                     if (currentUser?.isAdmin == true) {
                         AdminAccessDeniedScreen(
                             title = "Сообщества",
@@ -552,6 +519,7 @@ fun AppNavGraph(
                         CreateCommunityScreen(
                             onBackClick = { navController.popBackStack() },
                             onCommunityCreated = { newCommunityId ->
+                                navController.previousBackStackEntry?.savedStateHandle?.set("banner_message", "Сообщество создано")
                                 navController.navigate(Routes.CommunityDetail.createRoute(newCommunityId)) {
                                     popUpTo(Routes.CreateCommunity.route) { inclusive = true }
                                 }
@@ -570,9 +538,8 @@ fun AppNavGraph(
                             onNavigateHome = { navController.navigate(Routes.Catalog.route) }
                         )
                     } else {
-                        //TODO: Почему тут такая логика?
                         val communityId = backStackEntry.arguments?.getString("communityId")
-                        if(communityId != null) {
+                        if (communityId != null) {
                             val prevRoute = navController.previousBackStackEntry?.destination?.route
                             val previousScreenName = when (prevRoute) {
                                 Routes.Search.route -> "Поиск"
@@ -582,32 +549,11 @@ fun AppNavGraph(
                             val effectiveUserId =
                                 if (isAuthorized) (currentUser?.id ?: CURRENT_USER_ID) else null
 
-                            val communityDetailViewModel: CommunityDetailViewModel =
-                                viewModel(backStackEntry)
-                            val successMessage =
-                                backStackEntry.savedStateHandle.get<String>("publication_success_message")
-                            val publicationDeletedSuccess =
-                                backStackEntry.savedStateHandle.get<Boolean>("publication_deleted_success")
-
-                            LaunchedEffect(successMessage) {
-                                if (!successMessage.isNullOrEmpty()) {
-                                    communityDetailViewModel.showBanner(successMessage)
-                                    backStackEntry.savedStateHandle.remove<String>("publication_success_message")
-                                }
-                            }
-
-                            LaunchedEffect(publicationDeletedSuccess) {
-                                if (publicationDeletedSuccess == true) {
-                                    communityDetailViewModel.showBanner("Публикация успешно удалена")
-                                    backStackEntry.savedStateHandle.remove<Boolean>("publication_deleted_success")
-                                }
-                            }
-
                             CommunityDetailScreen(
                                 communityId = communityId,
                                 previousScreenName = previousScreenName,
                                 currentUserId = effectiveUserId,
-                                viewModel = communityDetailViewModel,
+                                savedStateHandle = backStackEntry.savedStateHandle,
                                 onBackClick = { navController.popBackStack() },
                                 onOpenManagementClick = {
                                     navController.navigate(
@@ -660,8 +606,7 @@ fun AppNavGraph(
                                     )
                                 }
                             )
-                        }
-                        else{
+                        } else {
                             navController.popBackStack()
                         }
                     }
@@ -677,9 +622,8 @@ fun AppNavGraph(
                             onNavigateHome = { navController.navigate(Routes.Catalog.route) }
                         )
                     } else {
-                        //TODO: Почему тут эта логика?
                         val communityId = backStackEntry.arguments?.getString("communityId")
-                        if(communityId != null) {
+                        if (communityId != null) {
                             val effectiveUserId =
                                 if (isAuthorized) (currentUser?.id ?: CURRENT_USER_ID) else null
                             CommunityManagementScreen(
@@ -687,12 +631,11 @@ fun AppNavGraph(
                                 currentUserId = effectiveUserId,
                                 onBackClick = { navController.popBackStack() },
                                 onCommunityDeleted = {
-                                    //TODO: почему тут не viewModel и почему тут такая логика? OnBack поставил я
-                                    navController.popBackStack()
-//                                    navController.popBackStack(
-//                                        Routes.CommunityDetail.route,
-//                                        inclusive = true
-//                                    )
+                                    navController.previousBackStackEntry?.savedStateHandle?.set(
+                                        "banner_message",
+                                        "Сообщество удалено"
+                                    )
+                                    navController.popBackStack(Routes.CommunityDetail.route, inclusive = true)
                                 },
                                 onOpenPublicationClick = { publicationId ->
                                     navController.navigate(
@@ -715,8 +658,7 @@ fun AppNavGraph(
                                     )
                                 }
                             )
-                        }
-                        else{
+                        } else {
                             navController.popBackStack()
                         }
                     }
@@ -731,7 +673,7 @@ fun AppNavGraph(
                         )
                     } else {
                         val publicationId = backStackEntry.arguments?.getString("publicationId")
-                        if(publicationId != null) {
+                        if (publicationId != null) {
                             DetailPublicationScreen(
                                 publicationId = publicationId,
                                 onSignIn = { navController.navigate(Routes.SignIn.route) },
@@ -766,8 +708,7 @@ fun AppNavGraph(
                                     )
                                 }
                             )
-                        }
-                        else{
+                        } else {
                             navController.popBackStack()
                         }
                     }
@@ -792,7 +733,7 @@ fun AppNavGraph(
                         CollectionScreen(
                             collectionId = collectionId,
                             currentUserId = currentUser?.id ?: CURRENT_USER_ID,
-                            bannerMessage = collectionBannerMessage,
+                            savedStateHandle = backStackEntry.savedStateHandle,
                             onBackClick = {
                                 navController.popBackStack()
                             },
@@ -801,7 +742,7 @@ fun AppNavGraph(
                             },
                             onObjectClick = { catalogObject ->
                                 navController.navigate(
-                                    Routes.ObjectDetail.createRoute(catalogObject.id)
+                                    Routes.ObjectDetail.createRoute(catalogObject.id.toString())
                                 )
                             },
                             onAddObjectClick = {
@@ -820,14 +761,10 @@ fun AppNavGraph(
                                 )
                             },
                             onCollectionDeleted = { collectionName ->
-                                if (
-                                    navController.previousBackStackEntry
-                                        ?.destination?.route == Routes.Collections.route
-                                ) {
-                                    collectionsBannerMessage =
-                                        "Коллекция «$collectionName» удалена"
-                                }
-
+                                navController.previousBackStackEntry?.savedStateHandle?.set(
+                                    "banner_message",
+                                    "Коллекция «$collectionName» удалена"
+                                )
                                 navController.popBackStack()
                             }
                         )
@@ -893,10 +830,10 @@ fun AppNavGraph(
                         )
                     } else {
                         val uid = backStackEntry.arguments?.getString("profileId")
-                        if(uid != null) {
+                        if (uid != null) {
                             CollectionsScreen(
                                 userId = uid,
-                                bannerMessage = collectionsBannerMessage,
+                                savedStateHandle = backStackEntry.savedStateHandle,
                                 onBackClick = {
                                     navController.popBackStack()
                                 },
@@ -905,12 +842,11 @@ fun AppNavGraph(
                                 },
                                 onCollectionClick = { collection: Collection ->
                                     navController.navigate(
-                                        Routes.CollectionDetail.createRoute(collection.id)
+                                        Routes.CollectionDetail.createRoute(collection.id.toString())
                                     )
                                 }
                             )
-                        }
-                        else{
+                        } else {
                             navController.popBackStack()
                         }
                     }
@@ -933,8 +869,7 @@ fun AppNavGraph(
                                 navController.popBackStack()
                             },
                             onCreated = { collectionId ->
-                                collectionBannerMessage = "Коллекция создана"
-
+                                navController.previousBackStackEntry?.savedStateHandle?.set("banner_message", "Коллекция создана")
                                 navController.navigate(
                                     Routes.CollectionDetail.createRoute(collectionId)
                                 ) {
@@ -969,7 +904,7 @@ fun AppNavGraph(
                                 navController.popBackStack()
                             },
                             onSaved = {
-                                collectionBannerMessage = "Коллекция обновлена"
+                                navController.previousBackStackEntry?.savedStateHandle?.set("banner_message", "Коллекция обновлена")
                                 navController.popBackStack()
                             }
                         )
@@ -998,7 +933,7 @@ fun AppNavGraph(
                                 navController.popBackStack()
                             },
                             onSaved = {
-                                collectionBannerMessage = "Настройки доступа сохранены"
+                                navController.previousBackStackEntry?.savedStateHandle?.set("banner_message", "Настройки доступа сохранены")
                                 navController.popBackStack()
                             }
                         )
@@ -1027,7 +962,7 @@ fun AppNavGraph(
                                 navController.popBackStack()
                             },
                             onAdded = {
-                                collectionBannerMessage = "Объекты добавлены в коллекцию"
+                                navController.previousBackStackEntry?.savedStateHandle?.set("banner_message", "Объекты добавлены в коллекцию")
                                 navController.popBackStack()
                             }
                         )
@@ -1072,14 +1007,16 @@ fun AppNavGraph(
                 composable(Routes.Registration.route) {
                     RegistrationScreen(
                         onRegisterSuccess = {
-                            navController.navigate(Routes.EmailSentSuccess.route)
+                            navController.navigate(Routes.EmailSentSuccess.route) {
+                                popUpTo(Routes.Registration.route) { inclusive = true }
+                            }
                         },
                         onRegisterError = {
                             navController.navigate(Routes.EmailSentError.route)
                         },
                         onNavigateToSignIn = {
                             navController.navigate(Routes.SignIn.route) {
-                                popUpTo(Routes.SignIn.route) { inclusive = true }
+                                popUpTo(Routes.Registration.route) { inclusive = true }
                             }
                         }
                     )
@@ -1088,7 +1025,9 @@ fun AppNavGraph(
                 composable(Routes.RestoreAccess.route) {
                     RestoreAccessScreen(
                         onSendRestoreEmailClick = {
-                            navController.navigate(Routes.EmailSentSuccess.route)
+                            navController.navigate(Routes.EmailSentSuccess.route) {
+                                popUpTo(Routes.RestoreAccess.route) { inclusive = true }
+                            }
                         },
                         onNavigateBack = {
                             navController.popBackStack()
@@ -1282,7 +1221,6 @@ fun AppNavGraph(
                         )
                     }
                 }
-
 
                 composable(Routes.BlockedUsers.route) {
                     if (currentUser?.isAdmin == true) {

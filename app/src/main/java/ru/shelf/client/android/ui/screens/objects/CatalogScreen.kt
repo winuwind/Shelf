@@ -67,7 +67,7 @@ fun CatalogContent(
     onBackClick: () -> Unit,
     onSearchQueryChange: (String) -> Unit,
     onCategorySelect: (String) -> Unit,
-    onObjectClick: (String) -> Unit,
+    onObjectClick: (Long) -> Unit,
     onLoadMore: () -> Unit,
     onProposeObjectClick: () -> Unit,
     onMyApplicationsClick: () -> Unit

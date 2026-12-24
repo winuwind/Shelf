@@ -28,7 +28,7 @@ import ru.shelf.client.android.R
 import ru.shelf.client.android.data.ApplicationStatus
 import ru.shelf.client.android.ui.components.BannerType
 import ru.shelf.client.android.ui.components.FloatingNotificationBannerHost
-import ru.shelf.client.android.ui.screens.objects.ApplicationDetail
+import ru.shelf.client.android.data.ApplicationDetail
 import ru.shelf.client.android.ui.theme.ShelfTheme
 import ru.shelf.client.android.ui.viewModels.AdminModerationViewModel
 

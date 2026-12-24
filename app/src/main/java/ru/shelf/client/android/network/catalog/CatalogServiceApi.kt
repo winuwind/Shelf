@@ -5,6 +5,7 @@ import okhttp3.MultipartBody
 import okhttp3.RequestBody
 import retrofit2.Response
 import retrofit2.http.*
+
 data class CapabilitiesDto(
     @SerializedName("supportsStatus") val supportsStatus: Boolean = false,
     @SerializedName("allowedStatuses") val allowedStatuses: List<String> = emptyList()
@@ -33,6 +34,11 @@ data class CatalogObjectDto(
     @SerializedName("ratingSummary") val ratingSummary: RatingSummaryDto? = null,
     @SerializedName("ratingSummaryStatus") val ratingSummaryStatus: String? = null
 )
+
+data class ObjectsResponseDto(
+    @SerializedName("items") val items: List<CatalogObjectDto> = emptyList(),
+    @SerializedName("nextCursor") val nextCursor: Long? = null
+) : List<CatalogObjectDto> by items
 
 data class CatalogObjectDetailDto(
     @SerializedName("id") val id: Long,
@@ -111,8 +117,9 @@ interface CatalogServiceApi {
     suspend fun getCatalogObjects(
         @Query("q") query: String? = null,
         @Query("category_id") categoryId: Long? = null,
-        @Query("page") page: Int? = 1
-    ): Response<List<CatalogObjectDto>>
+        @Query("limit") limit: Int? = null,
+        @Query("cursor") cursor: Long? = null
+    ): Response<ObjectsResponseDto>
 
     @GET("catalog/objects/{id}")
     suspend fun getCatalogObjectDetail(
@@ -138,7 +145,7 @@ interface CatalogServiceApi {
         @Part("title") title: RequestBody,
         @Part("category_id") categoryId: RequestBody? = null,
         @Part("proposed_category_name") proposedCategoryName: RequestBody? = null,
-        @Part("decription") description: RequestBody? = null,
+        @Part("description") description: RequestBody? = null,
         @Part image: MultipartBody.Part? = null
     ): Response<CreateSubmissionResponseDto>
 

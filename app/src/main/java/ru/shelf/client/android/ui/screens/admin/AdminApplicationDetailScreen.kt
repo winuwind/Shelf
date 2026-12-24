@@ -37,7 +37,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import ru.shelf.client.android.R
 import ru.shelf.client.android.data.ApplicationStatus
 import ru.shelf.client.android.data.CatalogObject
-import ru.shelf.client.android.ui.screens.objects.ApplicationDetail
+import ru.shelf.client.android.data.ApplicationDetail
 import ru.shelf.client.android.ui.theme.ShelfTheme
 import ru.shelf.client.android.ui.viewModels.AdminApplicationDetailUiState
 import ru.shelf.client.android.ui.viewModels.AdminApplicationDetailViewModel

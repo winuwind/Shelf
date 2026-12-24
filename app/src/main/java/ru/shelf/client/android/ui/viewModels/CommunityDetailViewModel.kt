@@ -20,13 +20,13 @@ import ru.shelf.client.android.data.isOwnedBy
 import ru.shelf.client.android.ui.components.BannerType
 
 data class CommunityDetailData(
-    val id: String = "1",
-    val title: String = "Мир книгоманов",
-    val description: String = "Клуб любителей художественной литературы и редких изданий.",
+    val id: String = "",
+    val title: String = "",
+    val description: String = "",
     val isPrivate: Boolean = false,
     val whoCanPublish: WhoCanPublishOption = WhoCanPublishOption.ALL_MEMBERS,
     val allowProposals: Boolean = true,
-    val membersCount: Int = 1240,
+    val membersCount: Int = 0,
     val isOwner: Boolean = false,
     val isMember: Boolean = false,
     val isJoinPending: Boolean = false,

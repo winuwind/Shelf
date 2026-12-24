@@ -2,18 +2,19 @@ package ru.shelf.client.android.ui.viewModels
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import ru.shelf.client.android.data.ApplicationDetail
 import ru.shelf.client.android.data.ApplicationStatus
 import ru.shelf.client.android.data.CatalogObject
 import ru.shelf.client.android.data.Category
 import ru.shelf.client.android.network.NetworkClient
 import ru.shelf.client.android.network.TokenManager
 import ru.shelf.client.android.network.moderation.DecisionRequestDto
-import ru.shelf.client.android.ui.screens.objects.ApplicationDetail
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -79,110 +80,156 @@ data class AdminApplicationDetailUiState(
         }
 }
 
-class AdminApplicationDetailViewModel : ViewModel() { //TODO: неясно что с API
+class AdminApplicationDetailViewModel : ViewModel() {
     private val _uiState = MutableStateFlow(AdminApplicationDetailUiState())
     val uiState: StateFlow<AdminApplicationDetailUiState> = _uiState.asStateFlow()
+
+    private var searchJob: Job? = null
 
     fun loadApplication(id: String) {
         viewModelScope.launch {
             try {
                 val token = TokenManager.authHeader
-                if(token != null) {
+                if (token != null) {
                     val resCat = NetworkClient.catalogServiceApi.getCategories()
                     val categories = if (resCat.isSuccessful && resCat.body() != null) {
-                        val catDto = resCat.body()
-                        catDto!!.items.map { dto ->
+                        resCat.body()!!.items.map { dto ->
                             Category(
                                 id = dto.id,
                                 name = dto.name,
-                                listAvailableStatus = dto.capabilities?.allowedStatuses
-                                    ?: emptyList()
+                                listAvailableStatus = dto.capabilities?.allowedStatuses ?: emptyList()
                             )
                         }
                     } else {
                         emptyList()
                     }
-                    val resApp = NetworkClient.moderationServiceApi.
-                }
+                    val resApp = NetworkClient.moderationServiceApi.getCatalogSubmissionDetail(id, token)
+                    if (resApp.isSuccessful && resApp.body() != null) {
+                        val app = resApp.body()!!
 
-                val categories = mockCategory.toList()
-                if (app == null) {
-                    _uiState.update {
-                        AdminApplicationDetailUiState(
-                            applicationId = id,
-                            application = null,
-                            isNotFound = true,
-                            availableCategories = categories
-                        )
-                    }
-                    return
-                }
-
-                val isExistingCategory =
-                    categories.any { it.name.equals(app.proposedCategory, ignoreCase = true) }
-                val proposesNewCategory = app.hasNewCategoryProposal ||
-                        app.proposedCategory == "Другой раздел" ||
-                        !isExistingCategory
-
-                val prepared =
-                    if (proposesNewCategory && !app.isNewCategoryCreated && app.status == ApplicationStatus.MODERATION) {
-                        val proposedName = app.proposedNewCategoryName?.trim().orEmpty().ifBlank {
-                            if (app.proposedCategory == "Другой раздел") "" else app.proposedCategory
+                        var authorName: String? = null
+                        if (app.authorId != null) {
+                            try {
+                                val userRes = NetworkClient.userServiceApi.getUserProfile(app.authorId)
+                                if (userRes.isSuccessful) {
+                                    authorName = userRes.body()?.username
+                                }
+                            } catch (e: Exception) {
+                                // Ignore
+                            }
                         }
-                        PreparedCategory(
-                            name = proposedName,
-                            statuses = app.proposedCategoryStatuses,
-                            hasProgress = app.proposedCategoryHasProgress,
-                            progressUnit = app.proposedCategoryProgressUnit
+
+                        val appDetail = ApplicationDetail(
+                            id = id,
+                            title = app.title,
+                            sendDate = app.createdAt,
+                            proposedCategory = app.proposedCategoryName ?: categories.find { it.id == app.categoryId }?.name ?: categories.firstOrNull()?.name ?: "Книги",
+                            description = app.description ?: "",
+                            status = when (app.status) {
+                                "pending" -> ApplicationStatus.MODERATION
+                                "approved" -> ApplicationStatus.APPROVED
+                                else -> ApplicationStatus.REJECTED
+                            },
+                            imageUrl = app.imageUrl,
+                            authorName = authorName ?: "Пользователь",
+                            rejectionReason = app.rejectionReason
                         )
-                    } else {
-                        null
+
+                        val initialSelectedCategory = categories.find { it.id == app.categoryId }?.name
+                            ?: app.proposedCategoryName
+                            ?: categories.firstOrNull()?.name
+                            ?: ""
+
+                        _uiState.update {
+                            AdminApplicationDetailUiState(
+                                applicationId = id,
+                                application = appDetail,
+                                isNotFound = false,
+                                subScreen = AdminDetailSubScreen.DETAIL,
+                                availableCategories = categories,
+                                selectedCategory = initialSelectedCategory,
+                                isNewCategorySelected = app.proposedCategoryName != null && categories.none { it.name.equals(app.proposedCategoryName, ignoreCase = true) },
+                                preparedNewCategory = if (app.proposedCategoryName != null && categories.none { it.name.equals(app.proposedCategoryName, ignoreCase = true) }) {
+                                    PreparedCategory(
+                                        name = app.proposedCategoryName,
+                                        statuses = emptyList(),
+                                        hasProgress = false,
+                                        progressUnit = null
+                                    )
+                                } else null,
+                                tempSelectedCategory = initialSelectedCategory,
+                                progressLimitInput = "",
+                                catalogSearchQuery = app.title,
+                                catalogSearchResults = emptyList()
+                            )
+                        }
+
+                        searchCatalog(app.title)
+                        return@launch
                     }
-
-                val initialSelectedCategory = when {
-                    app.finalCategory != null -> app.finalCategory
-                    prepared != null && prepared.name.isNotBlank() -> prepared.name
-                    else -> app.proposedCategory
                 }
-
-                _uiState.update {
-                    AdminApplicationDetailUiState(
-                        applicationId = id,
-                        application = app,
-                        isNotFound = false,
-                        subScreen = AdminDetailSubScreen.DETAIL,
-                        availableCategories = categories,
-                        selectedCategory = initialSelectedCategory,
-                        isNewCategorySelected = prepared != null,
-                        preparedNewCategory = prepared,
-                        tempSelectedCategory = initialSelectedCategory,
-                        progressLimitInput = app.proposedObjectProgressLimit?.toString() ?: "",
-                        catalogSearchQuery = app.title,
-                        catalogSearchResults = filterCatalog(app.title)
-                    )
-                }
+            } catch (e: Exception) {
+                // Ignore
             }
-            catch (e: Exception) {
-                //
+
+            _uiState.update {
+                it.copy(isNotFound = true, application = null)
             }
         }
     }
 
-    private fun filterCatalog(query: String): List<CatalogObject> {
+    private fun searchCatalog(query: String) {
+        searchJob?.cancel()
         val trimmed = query.trim()
-        if (trimmed.isEmpty()) return emptyList()
-        return mockCatalogObjects.filter {
-            it.title.contains(trimmed, ignoreCase = true)
+        if (trimmed.isEmpty()) {
+            _uiState.update { it.copy(catalogSearchResults = emptyList()) }
+            return
+        }
+
+        searchJob = viewModelScope.launch {
+            try {
+                val categories = _uiState.value.availableCategories.ifEmpty {
+                    val resCat = NetworkClient.catalogServiceApi.getCategories()
+                    if (resCat.isSuccessful && resCat.body() != null) {
+                        resCat.body()!!.items.map { dto ->
+                            Category(
+                                id = dto.id,
+                                name = dto.name,
+                                listAvailableStatus = dto.capabilities?.allowedStatuses ?: emptyList()
+                            )
+                        }
+                    } else emptyList()
+                }
+
+                val res = NetworkClient.catalogServiceApi.getCatalogObjects(query = trimmed)
+                if (res.isSuccessful && res.body() != null) {
+                    val dtos = res.body()!!.items
+                    val results = dtos.map { dto ->
+                        CatalogObject(
+                            id = dto.id,
+                            category = categories.find { it.id == dto.categoryId } ?: Category(dto.categoryId, "Раздел ${dto.categoryId}"),
+                            title = dto.title,
+                            imageUrl = dto.imageUrl,
+                            rating = dto.ratingSummary?.average,
+                            ratingsCount = dto.ratingSummary?.count ?: 0
+                        )
+                    }
+                    _uiState.update { it.copy(catalogSearchResults = results) }
+                } else {
+                    _uiState.update { it.copy(catalogSearchResults = emptyList()) }
+                }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                _uiState.update { it.copy(catalogSearchResults = emptyList()) }
+            }
         }
     }
 
     fun onCatalogSearchQueryChange(query: String) {
         _uiState.update {
-            it.copy(
-                catalogSearchQuery = query,
-                catalogSearchResults = filterCatalog(query)
-            )
+            it.copy(catalogSearchQuery = query)
         }
+        searchCatalog(query)
     }
 
     fun onProgressLimitChange(limit: String) {
@@ -386,23 +433,6 @@ class AdminApplicationDetailViewModel : ViewModel() { //TODO: неясно чт�
         val state = _uiState.value
         val app = state.application ?: return
 
-        val latest = mockApplicationsList.find { it.id == app.id }
-        if (latest == null) {
-            _uiState.update { it.copy(isNotFound = true, application = null, subScreen = AdminDetailSubScreen.DETAIL) }
-            return
-        }
-        if (latest.status != ApplicationStatus.MODERATION) {
-            _uiState.update {
-                it.copy(
-                    application = latest,
-                    isStatusConflict = true,
-                    isAddObjectError = false,
-                    isCreateCategoryError = false
-                )
-            }
-            return
-        }
-
         if (state.isNewCategorySelected) {
             val prepared = state.preparedNewCategory
             val (titleErr, _) = validateCategoryTitle(
@@ -443,96 +473,59 @@ class AdminApplicationDetailViewModel : ViewModel() { //TODO: неясно чт�
 
         viewModelScope.launch {
             val token = TokenManager.authHeader
-            val resolvedCategory = if (state.isNewCategorySelected) state.preparedNewCategory?.name else state.selectedCategory
+            val selectedCatDto = state.availableCategories.find { it.name.equals(state.selectedCategory, ignoreCase = true) }
+            val resolvedCategoryName = if (state.isNewCategorySelected) state.preparedNewCategory?.name else state.selectedCategory
+            val resolvedCategoryId = if (!state.isNewCategorySelected) selectedCatDto?.id else null
+
             if (token != null) {
                 try {
-                    NetworkClient.moderationServiceApi.decideCatalogSubmission(
+                    val res = NetworkClient.moderationServiceApi.decideCatalogSubmission(
                         submissionId = app.id,
                         body = DecisionRequestDto(
                             action = "approve",
-                            resolvedCategoryName = resolvedCategory
+                            resolvedCategoryId = resolvedCategoryId,
+                            resolvedCategoryName = if (resolvedCategoryId == null) resolvedCategoryName else null
                         ),
                         userBearerHeader = token
                     )
+
+                    if (res.isSuccessful) {
+                        val body = res.body()
+                        val currentDate = SimpleDateFormat("dd.MM.yyyy, HH:mm", Locale.getDefault()).format(Date())
+                        val finalCat = resolvedCategoryName ?: state.selectedCategory
+                        val resultDesc = if (state.isNewCategorySelected) {
+                            "Создан раздел «$finalCat». Объект добавлен в этот раздел."
+                        } else {
+                            "Выбранный раздел: $finalCat. Объект добавлен в каталог."
+                        }
+                        val updatedApp = app.copy(
+                            status = ApplicationStatus.APPROVED,
+                            finalCategory = finalCat,
+                            reviewDate = currentDate,
+                            resultDescription = resultDesc,
+                            objectId = body?.resultObjectId?.toString()
+                        )
+
+                        _uiState.update {
+                            it.copy(
+                                application = updatedApp,
+                                isJustApproved = true,
+                                isAddObjectError = false,
+                                isCreateCategoryError = false,
+                                isStatusConflict = false,
+                                progressLimitError = null
+                            )
+                        }
+                        return@launch
+                    }
                 } catch (e: Exception) {
-                    // Fallback
+                    // Ignore
                 }
             }
-        }
 
-        var createdNewCategory = false
-        val preparedCat = state.preparedNewCategory
-        val targetCategory: Category = if (state.isNewCategorySelected && preparedCat != null) {
-            val newCat = Category(
-                id = (mockCategory.size + 1).toString(),
-                name = preparedCat.name,
-                listAvailableStatus = preparedCat.statuses,
-                isProgressAvailable = preparedCat.hasProgress,
-                unitProgress = preparedCat.progressUnit
-            )
-            mockCategory.add(newCat)
-            createdNewCategory = true
-            newCat
-        } else {
-            state.availableCategories.find { it.name.equals(state.selectedCategory, ignoreCase = true) }
-                ?: Category(
-                    id = (mockCategory.size + 1).toString(),
-                    name = state.selectedCategory.ifBlank { app.proposedCategory },
-                    listAvailableStatus = emptyList(),
-                    isProgressAvailable = false,
-                    unitProgress = null
-                )
-        }
-
-        val newObjectId = (2000..9999).random().toString()
-        val newCatalogObject = CatalogObject(
-            id = newObjectId,
-            category = targetCategory,
-            title = app.title,
-            description = app.description,
-            imageUrl = null,
-            rating = null,
-            ratingsCount = 0,
-            reviewsCount = 0,
-            limitProgress = limitValue
-        )
-        mockCatalogObjects.add(newCatalogObject)
-
-        val dateFormat = SimpleDateFormat("dd.MM.yyyy, HH:mm", Locale.getDefault())
-        val currentDate = dateFormat.format(Date())
-        val finalCatName = targetCategory.name
-        val resultDesc = if (createdNewCategory) {
-            "Создан раздел «$finalCatName». Объект добавлен в этот раздел."
-        } else {
-            "Выбранный раздел: $finalCatName. Объект добавлен в каталог."
-        }
-
-        val updatedApp = app.copy(
-            status = ApplicationStatus.APPROVED,
-            finalCategory = finalCatName,
-            isNewCategoryCreated = createdNewCategory,
-            proposedObjectProgressLimit = limitValue,
-            resultDescription = resultDesc,
-            reviewDate = currentDate,
-            objectId = newObjectId,
-            reviewerName = "Мария Орлова"
-        )
-
-        val index = mockApplicationsList.indexOfFirst { it.id == app.id }
-        if (index != -1) {
-            mockApplicationsList[index] = updatedApp
-        }
-
-        _uiState.update {
-            it.copy(
-                application = updatedApp,
-                availableCategories = mockCategory.toList(),
-                isJustApproved = true,
-                isAddObjectError = false,
-                isCreateCategoryError = false,
-                isStatusConflict = false,
-                progressLimitError = null
-            )
+            _uiState.update {
+                it.copy(isAddObjectError = true)
+            }
         }
     }
 
@@ -564,28 +557,6 @@ class AdminApplicationDetailViewModel : ViewModel() { //TODO: неясно чт�
         val state = _uiState.value
         val app = state.application ?: return
 
-        val latest = mockApplicationsList.find { it.id == app.id }
-        if (latest == null) {
-            _uiState.update {
-                it.copy(
-                    isNotFound = true,
-                    application = null,
-                    subScreen = AdminDetailSubScreen.DETAIL
-                )
-            }
-            return
-        }
-        if (latest.status != ApplicationStatus.MODERATION) {
-            _uiState.update {
-                it.copy(
-                    application = latest,
-                    isStatusConflict = true,
-                    subScreen = AdminDetailSubScreen.DETAIL
-                )
-            }
-            return
-        }
-
         if (state.rejectionReasonInput.length > 1000) {
             _uiState.update {
                 it.copy(rejectionReasonError = "Причина отклонения не должна превышать 1000 символов")
@@ -599,7 +570,7 @@ class AdminApplicationDetailViewModel : ViewModel() { //TODO: неясно чт�
             val token = TokenManager.authHeader
             if (token != null) {
                 try {
-                    NetworkClient.moderationServiceApi.decideCatalogSubmission(
+                    val res = NetworkClient.moderationServiceApi.decideCatalogSubmission(
                         submissionId = app.id,
                         body = DecisionRequestDto(
                             action = "reject",
@@ -607,35 +578,34 @@ class AdminApplicationDetailViewModel : ViewModel() { //TODO: неясно чт�
                         ),
                         userBearerHeader = token
                     )
+
+                    if (res.isSuccessful) {
+                        val currentDate = SimpleDateFormat("dd.MM.yyyy, HH:mm", Locale.getDefault()).format(Date())
+                        val updatedApp = app.copy(
+                            status = ApplicationStatus.REJECTED,
+                            rejectionReason = cleanReason,
+                            reviewDate = currentDate
+                        )
+
+                        _uiState.update {
+                            it.copy(
+                                application = updatedApp,
+                                isJustRejected = true,
+                                isRejectServerError = false,
+                                isStatusConflict = false,
+                                subScreen = AdminDetailSubScreen.DETAIL
+                            )
+                        }
+                        return@launch
+                    }
                 } catch (e: Exception) {
-                    // Fallback
+                    // Ignore
                 }
             }
-        }
 
-        val dateFormat = SimpleDateFormat("dd.MM.yyyy, HH:mm", Locale.getDefault())
-        val currentDate = dateFormat.format(Date())
-
-        val updatedApp = app.copy(
-            status = ApplicationStatus.REJECTED,
-            rejectionReason = cleanReason,
-            reviewDate = currentDate,
-            reviewerName = "Мария Орлова"
-        )
-
-        val index = mockApplicationsList.indexOfFirst { it.id == app.id }
-        if (index != -1) {
-            mockApplicationsList[index] = updatedApp
-        }
-
-        _uiState.update {
-            it.copy(
-                application = updatedApp,
-                isJustRejected = true,
-                isRejectServerError = false,
-                isStatusConflict = false,
-                subScreen = AdminDetailSubScreen.DETAIL
-            )
+            _uiState.update {
+                it.copy(isRejectServerError = true)
+            }
         }
     }
 }

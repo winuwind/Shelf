@@ -8,125 +8,184 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import ru.shelf.client.android.data.CURRENT_USER_ID
-import ru.shelf.client.android.data.CommunitiesRepository
 import ru.shelf.client.android.data.Community
 import ru.shelf.client.android.data.User
-import ru.shelf.client.android.data.mockUserAnna
-import ru.shelf.client.android.data.mockUserMe
 import ru.shelf.client.android.network.NetworkClient
 import ru.shelf.client.android.network.TokenManager
 import ru.shelf.client.android.ui.screens.communities.CommunitiesErrorType
 
 data class CommunitiesUiState(
-    val user: User = mockUserMe,
+    val user: User = User("", "", "", ""),
     val currentUserId: String = CURRENT_USER_ID,
     val errorState: CommunitiesErrorType? = null,
     val bannerNotification: String? = null,
-    val isLoading: Boolean = false
+    val isLoading: Boolean = false,
+    val isLoadingMore: Boolean = false,
+    val nextCursor: String? = null,
+    val isLastPage: Boolean = false
 )
 
 class CommunitiesViewModel : ViewModel() {
     private val _uiState = MutableStateFlow(CommunitiesUiState())
     val uiState: StateFlow<CommunitiesUiState> = _uiState.asStateFlow()
 
-    private var activeUserId: String = CURRENT_USER_ID
-    private var explicitUser: User? = null
-
-    init {
-        viewModelScope.launch {
-            CommunitiesRepository.communities.collect {
-                if (explicitUser == null) {
-                    refreshFromRepository()
-                }
-            }
-        }
-    }
+    private var loadedUserId: String? = null
 
     fun loadUserById(userId: String) {
-        explicitUser = null
-        activeUserId = userId
-        refreshFromRepository()
-    }
-
-    private fun refreshFromRepository() {
+        loadedUserId = userId
         viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorState = null) }
             try {
                 val token = TokenManager.authHeader
-                val response = NetworkClient.communityServiceApi.getUserCommunities(
-                    userId = activeUserId,
-                    limit = 20,
-                    userBearerHeader = token
-                )
-                if (response.isSuccessful && response.body() != null) {
-                    val remoteItems = response.body()!!.items.map { dto ->
-                        Community(
-                            id = dto.id,
-                            name = dto.name,
-                            imageUrl = dto.imageUrl
-                        )
-                    }
-                    val base = when (activeUserId) {
-                        CURRENT_USER_ID, mockUserMe.id -> mockUserMe
-                        mockUserAnna.id -> mockUserAnna
-                        else -> mockUserAnna.copy(id = activeUserId)
-                    }
+                val res = NetworkClient.userServiceApi.getUserProfile(userId, token)
+                if (res.isSuccessful && res.body() != null) {
+                    val userDto = res.body()!!
+                    val user = User(
+                        id = userId,
+                        name = userDto.username,
+                        bio = userDto.description ?: "",
+                        avatarUrl = userDto.avatarUrl,
+                        coverUrl = userDto.bannerUrl,
+                        isPrivate = userDto.isPrivate,
+                        isCommunitiesPrivate = userDto.isPrivate
+                    )
                     _uiState.update {
-                        it.copy(
-                            user = base.copy(
-                                communitiesPreview = remoteItems,
-                                communitiesCount = remoteItems.size
-                            )
-                        )
+                        it.copy(user = user, isLoading = false, errorState = null)
                     }
+                    refreshCommunities()
                     return@launch
                 }
             } catch (e: Exception) {
-                // Fallback to local repo
+                // Ignore
             }
 
-            val base = when (activeUserId) {
-                CURRENT_USER_ID, mockUserMe.id -> mockUserMe
-                mockUserAnna.id -> mockUserAnna
-                else -> mockUserAnna.copy(id = activeUserId)
-            }
-            val communities = CommunitiesRepository.getUserCommunities(activeUserId)
             _uiState.update {
                 it.copy(
-                    user = base.copy(
-                        communitiesPreview = communities,
-                        communitiesCount = communities.size
-                    )
+                    isLoading = false,
+                    errorState = CommunitiesErrorType.LOAD_COMMUNITIES_FAILED
                 )
             }
         }
     }
 
     fun setUser(user: User) {
-        explicitUser = user
-        _uiState.update { it.copy(user = user) }
+        loadedUserId = user.id
+        _uiState.update { it.copy(user = user, errorState = null) }
+        refreshCommunities()
     }
 
-    fun leaveCommunity(community: Community) {
+    fun refreshCommunities() {
+        val userId = loadedUserId ?: return
+
         viewModelScope.launch {
             try {
                 val token = TokenManager.authHeader
-                if (token != null) {
-                    NetworkClient.communityServiceApi.leaveCommunity(community.id, token)
+                val response = NetworkClient.communityServiceApi.getUserCommunities(
+                    userId = userId,
+                    limit = 20,
+                    cursor = null,
+                    userBearerHeader = token
+                )
+                if (response.isSuccessful && response.body() != null) {
+                    val body = response.body()!!
+                    val remoteItems = body.items.map { dto ->
+                        Community(
+                            id = dto.id,
+                            name = dto.name,
+                            imageUrl = dto.imageUrl
+                        )
+                    }
+                    val nextCursor = body.nextCursor
+                    _uiState.update { state ->
+                        state.copy(
+                            user = state.user.copy(
+                                communitiesPreview = remoteItems,
+                                communitiesCount = remoteItems.size
+                            ),
+                            errorState = null,
+                            isLoading = false,
+                            nextCursor = nextCursor,
+                            isLastPage = nextCursor == null || remoteItems.isEmpty()
+                        )
+                    }
+                    return@launch
+                } else if (response.code() == 403) {
+                    _uiState.update { state ->
+                        state.copy(
+                            user = state.user.copy(
+                                isCommunitiesPrivate = true,
+                                communitiesPreview = emptyList(),
+                                communitiesCount = 0
+                            ),
+                            errorState = null,
+                            isLoading = false
+                        )
+                    }
+                    return@launch
                 }
             } catch (e: Exception) {
-                // Fallback
+                // Ignore
             }
-            CommunitiesRepository.unsubscribe(community.id)
-            _uiState.update { currentState ->
-                val updatedCommunities = currentState.user.communitiesPreview.filter { it.id != community.id }
-                currentState.copy(
-                    user = currentState.user.copy(
-                        communitiesPreview = updatedCommunities,
-                        communitiesCount = updatedCommunities.size
+
+            _uiState.update { state ->
+                state.copy(
+                    user = state.user.copy(
+                        communitiesPreview = emptyList(),
+                        communitiesCount = 0
                     ),
-                    bannerNotification = "Вы вышли из сообщества ${community.name}"
+                    errorState = CommunitiesErrorType.LOAD_COMMUNITIES_FAILED,
+                    isLoading = false
                 )
             }
+        }
+    }
+
+    fun loadNextPage() {
+        val state = _uiState.value
+        if (state.isLoadingMore || state.isLastPage) return
+        val cursor = state.nextCursor ?: return
+        val userId = loadedUserId ?: return
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingMore = true) }
+            try {
+                val token = TokenManager.authHeader
+                val response = NetworkClient.communityServiceApi.getUserCommunities(
+                    userId = userId,
+                    limit = 20,
+                    cursor = cursor,
+                    userBearerHeader = token
+                )
+                if (response.isSuccessful && response.body() != null) {
+                    val body = response.body()!!
+                    val remoteItems = body.items.map { dto ->
+                        Community(
+                            id = dto.id,
+                            name = dto.name,
+                            imageUrl = dto.imageUrl
+                        )
+                    }
+                    val nextCursor = body.nextCursor
+                    _uiState.update { current ->
+                        val existingIds = current.user.communitiesPreview.map { it.id }.toSet()
+                        val uniqueNew = remoteItems.filter { it.id !in existingIds }
+                        val updatedList = current.user.communitiesPreview + uniqueNew
+                        current.copy(
+                            user = current.user.copy(
+                                communitiesPreview = updatedList,
+                                communitiesCount = updatedList.size
+                            ),
+                            nextCursor = nextCursor,
+                            isLastPage = nextCursor == null || remoteItems.isEmpty(),
+                            isLoadingMore = false
+                        )
+                    }
+                    return@launch
+                }
+            } catch (e: Exception) {
+                // Ignore
+            }
+            _uiState.update { it.copy(isLoadingMore = false) }
         }
     }
 
@@ -136,5 +195,11 @@ class CommunitiesViewModel : ViewModel() {
 
     fun retryError() {
         _uiState.update { it.copy(errorState = null) }
+        val userId = loadedUserId
+        if (userId != null) {
+            loadUserById(userId)
+        } else {
+            refreshCommunities()
+        }
     }
 }

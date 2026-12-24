@@ -7,11 +7,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import ru.shelf.client.android.data.ApplicationDetail
 import ru.shelf.client.android.data.ApplicationStatus
-import ru.shelf.client.android.data.mockApplicationsList
 import ru.shelf.client.android.network.NetworkClient
 import ru.shelf.client.android.network.TokenManager
-import ru.shelf.client.android.ui.screens.objects.ApplicationDetail
 
 data class MyApplicationsUiState(
     val applications: List<ApplicationDetail> = emptyList(),
@@ -58,11 +57,14 @@ class MyApplicationsViewModel : ViewModel() {
                     }
                 }
             } catch (e: Exception) {
-                // Fallback to local mock applications
+                _uiState.update {
+                    it.copy(errorMessage = e.message ?: "Ошибка загрузки", isLoading = false)
+                }
+                return@launch
             }
 
             _uiState.update {
-                it.copy(applications = mockApplicationsList.toList(), isLoading = false)
+                it.copy(applications = emptyList(), isLoading = false)
             }
         }
     }

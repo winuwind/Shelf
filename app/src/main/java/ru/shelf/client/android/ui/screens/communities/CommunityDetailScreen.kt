@@ -47,6 +47,7 @@ fun CommunityDetailScreen(
     communityId: String = "1",
     previousScreenName: String = "Назад",
     currentUserId: String? = CURRENT_USER_ID,
+    savedStateHandle: androidx.lifecycle.SavedStateHandle? = null,
     viewModel: CommunityDetailViewModel = viewModel(),
     onBackClick: () -> Unit = {},
     onOpenManagementClick: () -> Unit = {},
@@ -60,8 +61,24 @@ fun CommunityDetailScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
-    LaunchedEffect(communityId, currentUserId) {
+    LaunchedEffect(communityId, currentUserId, savedStateHandle) {
         viewModel.loadCommunity(communityId, currentUserId)
+
+        if (savedStateHandle != null) {
+            val banner = savedStateHandle.get<String>("banner_message")
+                ?: savedStateHandle.get<String>("publication_success_message")
+            if (!banner.isNullOrBlank()) {
+                viewModel.showBanner(banner)
+                savedStateHandle.remove<String>("banner_message")
+                savedStateHandle.remove<String>("publication_success_message")
+            }
+
+            val deleted = savedStateHandle.get<Boolean>("publication_deleted_success")
+            if (deleted == true) {
+                viewModel.showBanner("Публикация успешно удалена")
+                savedStateHandle.remove<Boolean>("publication_deleted_success")
+            }
+        }
     }
 
     CommunityDetailContent(

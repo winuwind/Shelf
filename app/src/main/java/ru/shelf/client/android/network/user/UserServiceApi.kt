@@ -67,6 +67,12 @@ data class UserPageDto(
     @SerializedName("next_cursor") val nextCursor: String? = null
 )
 
+data class RelationshipDto(
+    @SerializedName("is_friend") val isFriend: Boolean = false,
+    @SerializedName("blocked_by_me") val blockedByMe: Boolean = false,
+    @SerializedName("blocked_me") val blockedMe: Boolean = false
+)
+
 data class PublicProfileDto(
     @SerializedName("id") val id: String,
     @SerializedName("username") val username: String,
@@ -74,7 +80,8 @@ data class PublicProfileDto(
     @SerializedName("banner_url") val bannerUrl: String? = null,
     @SerializedName("is_private") val isPrivate: Boolean = false,
     @SerializedName("description") val description: String? = null,
-    @SerializedName("friends_count") val friendsCount: Int? = null
+    @SerializedName("friends_count") val friendsCount: Int? = null,
+    @SerializedName("relationship") val relationship: RelationshipDto? = null
 )
 
 data class FriendRequestDto(

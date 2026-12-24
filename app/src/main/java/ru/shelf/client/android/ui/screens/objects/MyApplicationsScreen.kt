@@ -22,7 +22,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ru.shelf.client.android.R
-import ru.shelf.client.android.ui.screens.objects.ApplicationDetail
+import ru.shelf.client.android.data.ApplicationDetail
 import ru.shelf.client.android.ui.viewModels.MyApplicationsViewModel
 
 @Composable

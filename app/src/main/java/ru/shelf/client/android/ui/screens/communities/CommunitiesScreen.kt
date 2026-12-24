@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -17,7 +18,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -28,7 +28,6 @@ import ru.shelf.client.android.data.User
 import ru.shelf.client.android.ui.components.BannerType
 import ru.shelf.client.android.ui.components.CommunityAvatarImage
 import ru.shelf.client.android.ui.components.FloatingNotificationBannerHost
-import ru.shelf.client.android.ui.theme.ShelfTheme
 import ru.shelf.client.android.ui.viewModels.CommunitiesViewModel
 
 enum class CommunitiesErrorType(val message: String) {
@@ -59,11 +58,13 @@ fun CommunitiesScreen(
         currentUserId = uiState.currentUserId,
         errorState = uiState.errorState,
         bannerNotification = uiState.bannerNotification,
+        isLoadingMore = uiState.isLoadingMore,
         onBackClick = onBackClick,
         onCommunityClick = onCommunityClick,
         onCreateCommunityClick = onCreateCommunityClick,
         onRetryErrorClick = { viewModel.retryError() },
-        onDismissBanner = { viewModel.dismissBanner() }
+        onDismissBanner = { viewModel.dismissBanner() },
+        onLoadMore = viewModel::loadNextPage
     )
 }
 
@@ -73,14 +74,32 @@ fun CommunitiesScreen(
     currentUserId: String = CURRENT_USER_ID,
     errorState: CommunitiesErrorType? = null,
     bannerNotification: String? = null,
+    isLoadingMore: Boolean = false,
     onBackClick: () -> Unit = {},
     onCommunityClick: (Community) -> Unit = {},
     onCreateCommunityClick: () -> Unit = {},
     onRetryErrorClick: () -> Unit = {},
-    onDismissBanner: () -> Unit = {}
+    onDismissBanner: () -> Unit = {},
+    onLoadMore: () -> Unit = {}
 ) {
     val isMe = user.id == currentUserId || user.isCurrentUser
     var activeBanner by remember(bannerNotification) { mutableStateOf(bannerNotification) }
+
+    val listState = rememberLazyListState()
+
+    val shouldLoadMore = remember {
+        derivedStateOf {
+            val totalItems = listState.layoutInfo.totalItemsCount
+            val lastVisibleItem = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            totalItems > 0 && lastVisibleItem >= totalItems - 3
+        }
+    }
+
+    LaunchedEffect(shouldLoadMore.value) {
+        if (shouldLoadMore.value) {
+            onLoadMore()
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -151,6 +170,7 @@ fun CommunitiesScreen(
                 }
                 else -> {
                     LazyColumn(
+                        state = listState,
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)
                     ) {
@@ -159,6 +179,22 @@ fun CommunitiesScreen(
                                 community = community,
                                 onClick = { onCommunityClick(community) }
                             )
+                        }
+
+                        if (isLoadingMore) {
+                            item {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 12.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    CircularProgressIndicator(
+                                        color = Color(0xFFDE6B3B),
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
+                            }
                         }
                     }
                 }

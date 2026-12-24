@@ -1,13 +1,13 @@
 package ru.shelf.client.android.ui.screens.collections
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -19,7 +19,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -32,16 +31,18 @@ import ru.shelf.client.android.data.Collection
 import ru.shelf.client.android.data.CollectionVisibility
 import ru.shelf.client.android.ui.components.BannerType
 import ru.shelf.client.android.ui.components.FloatingNotificationBannerHost
-import ru.shelf.client.android.ui.theme.ShelfTheme
 import ru.shelf.client.android.ui.viewModels.CollectionViewModel
+
 enum class CollectionErrorType(val message: String) {
     NOT_FOUND("Коллекция не найдена"),
     LOAD_FAILED("Не удалось загрузить коллекцию. Попробуйте позже")
 }
+
 @Composable
 fun CollectionScreen(
     collectionId: String,
     currentUserId: String = CURRENT_USER_ID,
+    savedStateHandle: androidx.lifecycle.SavedStateHandle? = null,
     viewModel: CollectionViewModel = viewModel(),
     bannerMessage: String? = null,
     onBackClick: () -> Unit = {},
@@ -59,15 +60,25 @@ fun CollectionScreen(
     val uiState by viewModel.uiState.collectAsState()
     val collection = uiState.collection
 
+    val handleBanner = savedStateHandle?.get<String>("banner_message")
+    val effectiveBanner = bannerMessage ?: handleBanner
+
+    LaunchedEffect(handleBanner) {
+        if (savedStateHandle != null && !handleBanner.isNullOrBlank()) {
+            savedStateHandle.remove<String>("banner_message")
+        }
+    }
+
     CollectionContent(
         collection = collection,
         ownerName = uiState.ownerName,
         query = uiState.query,
         isOwner = uiState.isOwner,
-        bannerMessage = bannerMessage,
+        bannerMessage = effectiveBanner,
         errorType = uiState.errorType,
         isDeleteDialogVisible = uiState.isDeleteDialogVisible,
         isDeleteFailed = uiState.isDeleteFailed,
+        isLoadingMore = uiState.isLoadingMore,
         onQueryChange = viewModel::onQueryChange,
         onBackClick = onBackClick,
         onOpenProfileClick = {
@@ -82,7 +93,8 @@ fun CollectionScreen(
             viewModel.confirmDelete(onCollectionDeleted)
         },
         onDeleteDismiss = viewModel::onDeleteDismiss,
-        onRetryClick = viewModel::retry
+        onRetryClick = viewModel::retry,
+        onLoadMore = viewModel::loadNextPage
     )
 }
 
@@ -96,6 +108,7 @@ fun CollectionContent(
     errorType: CollectionErrorType? = null,
     isDeleteDialogVisible: Boolean = false,
     isDeleteFailed: Boolean = false,
+    isLoadingMore: Boolean = false,
     onQueryChange: (String) -> Unit = {},
     onBackClick: () -> Unit = {},
     onOpenProfileClick: () -> Unit = {},
@@ -106,8 +119,25 @@ fun CollectionContent(
     onDeleteClick: () -> Unit = {},
     onDeleteConfirm: () -> Unit = {},
     onDeleteDismiss: () -> Unit = {},
-    onRetryClick: () -> Unit = {}
+    onRetryClick: () -> Unit = {},
+    onLoadMore: () -> Unit = {}
 ) {
+    val listState = rememberLazyListState()
+
+    val shouldLoadMore = remember {
+        derivedStateOf {
+            val totalItems = listState.layoutInfo.totalItemsCount
+            val lastVisibleItem = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            totalItems > 0 && lastVisibleItem >= totalItems - 3
+        }
+    }
+
+    LaunchedEffect(shouldLoadMore.value) {
+        if (shouldLoadMore.value) {
+            onLoadMore()
+        }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -133,6 +163,7 @@ fun CollectionContent(
                 )
             } else if (collection != null) {
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
                         horizontal = 20.dp,
@@ -164,6 +195,22 @@ fun CollectionContent(
                         query = query,
                         onObjectClick = onObjectClick
                     )
+
+                    if (isLoadingMore) {
+                        item {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 12.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CircularProgressIndicator(
+                                    color = Color(0xFFA54E32),
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+                        }
+                    }
 
                     if (isOwner) {
                         item {
@@ -365,16 +412,11 @@ fun LazyListScope.collectionObjectsContent(
     onObjectClick: (CatalogObject) -> Unit
 ) {
     val isSearching = query.isNotBlank()
-    val shownObjects = if (isSearching) {
-        objects.filter { it.title.contains(query.trim(), ignoreCase = true) }
-    } else {
-        objects
-    }
 
     if (isSearching) {
         item {
             Text(
-                text = "Найдено: ${shownObjects.size}",
+                text = "Найдено: ${objects.size}",
                 fontSize = 12.sp,
                 color = Color(0xFF84736B),
                 modifier = Modifier.padding(vertical = 8.dp)
@@ -382,7 +424,7 @@ fun LazyListScope.collectionObjectsContent(
         }
     }
 
-    if (shownObjects.isEmpty()) {
+    if (objects.isEmpty()) {
         item {
             CollectionMessageView(
                 iconRes = R.drawable.collection_no_objects_in,
@@ -394,7 +436,7 @@ fun LazyListScope.collectionObjectsContent(
             )
         }
     } else {
-        items(shownObjects) { catalogObject ->
+        items(objects) { catalogObject ->
             Box(modifier = Modifier.padding(bottom = 12.dp)) {
                 CollectionObjectCard(
                     catalogObject = catalogObject,
@@ -634,8 +676,8 @@ private fun collectionObjectProgressText(catalogObject: CatalogObject): String? 
 
     val unit = when (val unitProgress = catalogObject.category.unitProgress) {
         null -> ""
-        "стр." -> "страниц"
-        "мин." -> "минут"
+        "str." -> "страниц"
+        "min." -> "минут"
         else -> unitProgress
     }
     return "$limit $unit".trim()
@@ -869,18 +911,5 @@ private fun CollectionSecondaryButton(
             color = Color(0xFFA6541F),
             fontWeight = FontWeight.Bold
         )
-    }
-}
-
-@Composable
-private fun DialogPreviewScrim(content: @Composable () -> Unit) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color(0x99000000))
-            .padding(20.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        content()
     }
 }

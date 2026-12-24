@@ -10,7 +10,6 @@ import kotlinx.coroutines.launch
 import ru.shelf.client.android.data.CatalogObject
 import ru.shelf.client.android.data.Category
 import ru.shelf.client.android.network.NetworkClient
-import ru.shelf.client.android.network.catalog.CategoryDto
 
 data class CatalogUiState(
     val categories: List<String> = emptyList(),
@@ -19,6 +18,7 @@ data class CatalogUiState(
     val searchQuery: String = "",
     val objects: List<CatalogObject> = emptyList(),
     val currentPage: Int = 1,
+    val nextCursor: Long? = null,
     val isLoadingMore: Boolean = false,
     val isLastPage: Boolean = false,
     val isObjectNotFound: Boolean = false,
@@ -59,8 +59,7 @@ class CatalogViewModel : ViewModel() {
                         }
                     )
                 }
-            }
-            else{
+            } else {
                 _uiState.update {
                     it.copy(
                         errorMessage = "${response.code()}: ${response.message()}"
@@ -68,7 +67,6 @@ class CatalogViewModel : ViewModel() {
                 }
             }
         } catch (e: Exception) {
-            // Fallback
             _uiState.update {
                 it.copy(
                     errorMessage = e.message
@@ -82,6 +80,8 @@ class CatalogViewModel : ViewModel() {
             it.copy(
                 selectedCategory = category,
                 currentPage = 1,
+                nextCursor = null,
+                isLastPage = false,
                 isObjectNotFound = false
             )
         }
@@ -89,18 +89,26 @@ class CatalogViewModel : ViewModel() {
     }
 
     fun onSearchQueryChange(query: String) {
-        _uiState.update { it.copy(searchQuery = query, currentPage = 1, isObjectNotFound = false) }
+        _uiState.update {
+            it.copy(
+                searchQuery = query,
+                currentPage = 1,
+                nextCursor = null,
+                isLastPage = false,
+                isObjectNotFound = false
+            )
+        }
         loadObjects()
     }
 
     fun loadNextPage() {
         val state = _uiState.value
         if (state.isLoadingMore || state.isLastPage) return
+        val currentCursor = state.nextCursor ?: return
 
         viewModelScope.launch {
             _uiState.update { it.copy(isLoadingMore = true) }
             fetchFreshCategories()
-            val nextPage = state.currentPage + 1
             try {
                 val queryParam = state.searchQuery.ifBlank { null }
                 val selectedCatDto = state.categoriesList.find {
@@ -112,28 +120,33 @@ class CatalogViewModel : ViewModel() {
                 val response = NetworkClient.catalogServiceApi.getCatalogObjects(
                     query = queryParam,
                     categoryId = selectedCatDto?.id,
-                    page = nextPage
+                    limit = 20,
+                    cursor = currentCursor
                 )
                 if (response.isSuccessful && response.body() != null) {
-                    val remoteObjects = response.body()!!.map { dto ->
+                    val body = response.body()!!
+                    val remoteObjects = body.items.map { dto ->
                         val matchedCat = _uiState.value.categoriesList.find { it.id == dto.categoryId }
 
                         CatalogObject(
                             id = dto.id,
-                            category = matchedCat ?: Category(1, ""),
+                            category = matchedCat ?: Category(dto.categoryId, "Раздел ${dto.categoryId}"),
                             title = dto.title,
                             imageUrl = dto.imageUrl,
                             ratingsCount = dto.ratingSummary?.count ?: 0,
                             rating = dto.ratingSummary?.average
                         )
                     }
+
                     if (remoteObjects.isEmpty()) {
                         _uiState.update { it.copy(isLoadingMore = false, isLastPage = true) }
                     } else {
                         _uiState.update {
                             it.copy(
                                 objects = it.objects + remoteObjects,
-                                currentPage = nextPage,
+                                currentPage = it.currentPage + 1,
+                                nextCursor = body.nextCursor,
+                                isLastPage = body.nextCursor == null,
                                 isLoadingMore = false
                             )
                         }
@@ -141,7 +154,7 @@ class CatalogViewModel : ViewModel() {
                     return@launch
                 }
             } catch (e: Exception) {
-                // Fallback
+                // Fail
             }
             _uiState.update { it.copy(isLoadingMore = false, isLastPage = true) }
         }
@@ -173,14 +186,16 @@ class CatalogViewModel : ViewModel() {
                 val response = NetworkClient.catalogServiceApi.getCatalogObjects(
                     query = queryParam,
                     categoryId = selectedCatDto?.id,
-                    page = 1
+                    limit = 20,
+                    cursor = null
                 )
                 if (response.isSuccessful && response.body() != null) {
-                    val remoteObjects = response.body()!!.map { dto ->
+                    val body = response.body()!!
+                    val remoteObjects = body.items.map { dto ->
                         val matchedCat = _uiState.value.categoriesList.find { it.id == dto.categoryId }
                         CatalogObject(
                             id = dto.id,
-                            category = matchedCat ?: Category(1, ""),
+                            category = matchedCat ?: Category(dto.categoryId, "Раздел ${dto.categoryId}"),
                             title = dto.title,
                             imageUrl = dto.imageUrl,
                             rating = dto.ratingSummary?.average,
@@ -191,7 +206,8 @@ class CatalogViewModel : ViewModel() {
                         it.copy(
                             objects = remoteObjects,
                             currentPage = 1,
-                            isLastPage = remoteObjects.isEmpty(),
+                            nextCursor = body.nextCursor,
+                            isLastPage = body.nextCursor == null || remoteObjects.isEmpty(),
                             isObjectNotFound = false
                         )
                     }
@@ -199,7 +215,6 @@ class CatalogViewModel : ViewModel() {
                 }
                 _uiState.update { it.copy(errorMessage = "${response.code()}: ${response.message()}") }
             } catch (e: Exception) {
-                // Fallback to local filtering
                 _uiState.update { it.copy(errorMessage = e.message) }
             }
         }

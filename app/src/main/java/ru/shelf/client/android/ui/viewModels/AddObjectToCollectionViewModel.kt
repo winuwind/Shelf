@@ -2,6 +2,7 @@ package ru.shelf.client.android.ui.viewModels
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,7 +26,9 @@ data class AddObjectToCollectionUiState(
     val selectedIds: Set<Long> = emptySet(),
     val isSearchFailed: Boolean = false,
     val isAddFailed: Boolean = false,
-    val page: Int = 1
+    val isLoadingMore: Boolean = false,
+    val nextCursor: Long? = null,
+    val isLastPage: Boolean = false
 )
 
 class AddObjectToCollectionViewModel : ViewModel() {
@@ -36,6 +39,9 @@ class AddObjectToCollectionViewModel : ViewModel() {
     private var collectionId: Long? = null
 
     private val knownObjects = mutableMapOf<Long, CatalogObject>()
+    private var cachedCategories: List<Category>? = null
+
+    private var searchJob: Job? = null
 
     fun loadCollection(id: Long) {
         viewModelScope.launch {
@@ -45,54 +51,46 @@ class AddObjectToCollectionViewModel : ViewModel() {
 
             val collection = try {
                 val token = TokenManager.authHeader
-                if(token != null){
-                    val resCat = NetworkClient.catalogServiceApi.getCategories()
-                    val categories = if(resCat.isSuccessful && resCat.body() != null){
-                        val catDto = resCat.body()
-                        catDto!!.items.map { dto ->
-                            Category(
+                val categories = getCategories()
+
+                val res = NetworkClient.collectionServiceApi.getCollectionDetail(id, token)
+                if (res.isSuccessful && res.body() != null) {
+                    val colDto = res.body()!!
+                    Collection(
+                        id = colDto.id,
+                        name = colDto.name,
+                        objects = colDto.items.map { dto ->
+                            var status: String? = null
+                            var rating: Int? = null
+                            if (token != null) {
+                                try {
+                                    val resObj =
+                                        NetworkClient.collectionServiceApi.getUserObjectInteraction(
+                                            dto.id,
+                                            token
+                                        )
+                                    if (resObj.isSuccessful && resObj.body() != null) {
+                                        status = resObj.body()?.status
+                                        rating = resObj.body()?.rating
+                                    }
+                                } catch (e: Exception) {
+                                    // Ignore
+                                }
+                            }
+                            CatalogObject(
                                 id = dto.id,
-                                name = dto.name,
-                                listAvailableStatus = dto.capabilities?.allowedStatuses ?: emptyList()
+                                category = categories.find { it.id == dto.categoryId }
+                                    ?: Category(1, ""),
+                                title = dto.title,
+                                imageUrl = dto.imageUrl,
+                                myRating = rating,
+                                status = status,
+                                ratingsCount = dto.ratingSummary?.count ?: 0,
+                                rating = dto.ratingSummary?.average
                             )
                         }
-                    }
-                    else{
-                        emptyList()
-                    }
-
-                    val res = NetworkClient.collectionServiceApi.getCollectionDetail(id, token)
-                    if(res.isSuccessful && res.body() != null){
-                        val colDto = res.body()
-                        Collection(
-                            id = colDto?.id ?: id,
-                            name = colDto?.name ?: "Unknown",
-                            objects = colDto?.items?.map { dto ->
-                                val resObj = NetworkClient.collectionServiceApi.getUserObjectInteraction(dto.id, token)
-                                var status = "" ?: null
-                                var rating = 0 ?: null
-                                if(resObj.isSuccessful && resObj.body() != null){
-                                    status = resObj.body()?.status
-                                    rating = resObj.body()?.rating
-                                }
-                                CatalogObject(
-                                    id = dto.id,
-                                    category = categories.find { it.id == dto.categoryId } ?: Category(1, ""),
-                                    title = dto.title,
-                                    imageUrl = dto.imageUrl,
-                                    myRating = rating,
-                                    status = status,
-                                    ratingsCount = dto.ratingSummary?.count ?: 0,
-                                    rating = dto.ratingSummary?.average
-                                )
-                            } ?: emptyList()
-                        )
-                    }
-                    else{
-                        null
-                    }
-                }
-                else{
+                    )
+                } else {
                     null
                 }
             } catch (e: Exception) {
@@ -119,12 +117,31 @@ class AddObjectToCollectionViewModel : ViewModel() {
 
             search("")
         }
+    }
 
+    private suspend fun getCategories(): List<Category> {
+        cachedCategories?.let { return it }
+        return try {
+            val resCat = NetworkClient.catalogServiceApi.getCategories()
+            if (resCat.isSuccessful && resCat.body() != null) {
+                resCat.body()!!.items.map { dto ->
+                    Category(
+                        id = dto.id,
+                        name = dto.name,
+                        listAvailableStatus = dto.capabilities?.allowedStatuses ?: emptyList()
+                    )
+                }.also { cachedCategories = it }
+            } else {
+                emptyList()
+            }
+        } catch (e: Exception) {
+            emptyList()
+        }
     }
 
     fun onQueryChange(query: String) {
         _uiState.update {
-            it.copy(query = query, )
+            it.copy(query = query)
         }
         search(query)
     }
@@ -134,69 +151,174 @@ class AddObjectToCollectionViewModel : ViewModel() {
     }
 
     private fun search(query: String) {
-        viewModelScope.launch {
-            val found = try {
+        searchJob?.cancel()
+        searchJob = viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isSearchFailed = false,
+                    isLoadingMore = false,
+                    isLastPage = false,
+                    nextCursor = null
+                )
+            }
+
+            try {
                 val token = TokenManager.authHeader
-                if (token != null) {
-                    val resCat = NetworkClient.catalogServiceApi.getCategories()
-                    val categories = if (resCat.isSuccessful && resCat.body() != null) {
-                        val catDto = resCat.body()
-                        catDto!!.items.map { dto ->
-                            Category(
-                                id = dto.id,
-                                name = dto.name,
-                                listAvailableStatus = dto.capabilities?.allowedStatuses
-                                    ?: emptyList()
-                            )
+                val categories = getCategories()
+
+                val queryParam = query.trim().ifBlank { null }
+                val res = NetworkClient.catalogServiceApi.getCatalogObjects(
+                    query = queryParam,
+                    limit = 20,
+                    cursor = null
+                )
+
+                if (res.isSuccessful && res.body() != null) {
+                    val responseDto = res.body()!!
+                    val dtoList = responseDto.items
+                    val nextCursor = responseDto.nextCursor
+
+                    val foundObjects = dtoList.map { dto ->
+                        var status: String? = null
+                        var rating: Int? = null
+                        if (token != null) {
+                            try {
+                                val resObj =
+                                    NetworkClient.collectionServiceApi.getUserObjectInteraction(
+                                        dto.id,
+                                        token
+                                    )
+                                if (resObj.isSuccessful && resObj.body() != null) {
+                                    status = resObj.body()?.status
+                                    rating = resObj.body()?.rating
+                                }
+                            } catch (e: Exception) {
+                                // Ignore
+                            }
                         }
-                    } else {
-                        emptyList()
+                        CatalogObject(
+                            id = dto.id,
+                            category = categories.find { it.id == dto.categoryId } ?: Category(
+                                1,
+                                ""
+                            ),
+                            title = dto.title,
+                            imageUrl = dto.imageUrl,
+                            myRating = rating,
+                            status = status,
+                            ratingsCount = dto.ratingSummary?.count ?: 0,
+                            rating = dto.ratingSummary?.average
+                        )
                     }
 
-                    val res = NetworkClient.catalogServiceApi.getCatalogObjects(query = query)
-                    if(res.isSuccessful && res.body() != null){
-                        res.body()!!.map { dto ->
-                            val resObj = NetworkClient.collectionServiceApi.getUserObjectInteraction(dto.id, token)
-                            var status = "" ?: null
-                            var rating = 0 ?: null
-                            if(resObj.isSuccessful && resObj.body() != null){
-                                status = resObj.body()?.status
-                                rating = resObj.body()?.rating
-                            }
-                            CatalogObject(
-                                id = dto.id,
-                                category = categories.find { it.id == dto.categoryId } ?: Category(1, ""),
-                                title = dto.title,
-                                imageUrl = dto.imageUrl,
-                                myRating = rating,
-                                status = status,
-                                ratingsCount = dto.ratingSummary?.count ?: 0,
-                                rating = dto.ratingSummary?.average
-                            )
-                        }
+                    foundObjects.forEach { item ->
+                        knownObjects[item.id] = item
                     }
-                    else{
-                        emptyList()
+
+                    _uiState.update {
+                        it.copy(
+                            catalog = foundObjects,
+                            nextCursor = nextCursor,
+                            isLastPage = nextCursor == null || dtoList.isEmpty(),
+                            isSearchFailed = false
+                        )
                     }
                 } else {
-                    emptyList()
+                    _uiState.update {
+                        it.copy(
+                            catalog = emptyList(),
+                            isSearchFailed = false,
+                            isLastPage = true
+                        )
+                    }
                 }
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 _uiState.update {
                     it.copy(isSearchFailed = true)
                 }
                 return@launch
             }
+        }
+    }
 
-            found.forEach { item ->
-                knownObjects[item.id] = item
-            }
+    fun loadNextPage() {
+        val state = _uiState.value
+        if (state.isLoadingMore || state.isLastPage || state.isSearchFailed) return
+        val currentCursor = state.nextCursor ?: return
 
-            _uiState.update {
-                it.copy(
-                    catalog = found,
-                    isSearchFailed = false
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingMore = true) }
+
+            try {
+                val token = TokenManager.authHeader
+                val categories = getCategories()
+
+                val queryParam = state.query.trim().ifBlank { null }
+                val res = NetworkClient.catalogServiceApi.getCatalogObjects(
+                    query = queryParam,
+                    limit = 20,
+                    cursor = currentCursor
                 )
+
+                if (res.isSuccessful && res.body() != null) {
+                    val responseDto = res.body()!!
+                    val dtoList = responseDto.items
+                    val nextCursor = responseDto.nextCursor
+
+                    val newObjects = dtoList.map { dto ->
+                        var status: String? = null
+                        var rating: Int? = null
+                        if (token != null) {
+                            try {
+                                val resObj =
+                                    NetworkClient.collectionServiceApi.getUserObjectInteraction(
+                                        dto.id,
+                                        token
+                                    )
+                                if (resObj.isSuccessful && resObj.body() != null) {
+                                    status = resObj.body()?.status
+                                    rating = resObj.body()?.rating
+                                }
+                            } catch (e: Exception) {
+                                // Ignore
+                            }
+                        }
+                        CatalogObject(
+                            id = dto.id,
+                            category = categories.find { it.id == dto.categoryId } ?: Category(
+                                1,
+                                ""
+                            ),
+                            title = dto.title,
+                            imageUrl = dto.imageUrl,
+                            myRating = rating,
+                            status = status,
+                            ratingsCount = dto.ratingSummary?.count ?: 0,
+                            rating = dto.ratingSummary?.average
+                        )
+                    }
+
+                    newObjects.forEach { item ->
+                        knownObjects[item.id] = item
+                    }
+
+                    _uiState.update { current ->
+                        val existingIds = current.catalog.map { it.id }.toSet()
+                        val uniqueNew = newObjects.filter { it.id !in existingIds }
+                        current.copy(
+                            catalog = current.catalog + uniqueNew,
+                            nextCursor = nextCursor,
+                            isLastPage = nextCursor == null || dtoList.isEmpty(),
+                            isLoadingMore = false
+                        )
+                    }
+                } else {
+                    _uiState.update { it.copy(isLoadingMore = false, isLastPage = true) }
+                }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                _uiState.update { it.copy(isLoadingMore = false) }
             }
         }
     }
@@ -207,6 +329,7 @@ class AddObjectToCollectionViewModel : ViewModel() {
                 objectId in state.alreadyAddedIds -> state
                 objectId in state.selectedIds ->
                     state.copy(selectedIds = state.selectedIds - objectId)
+
                 else ->
                     state.copy(selectedIds = state.selectedIds + objectId)
             }
@@ -234,7 +357,7 @@ class AddObjectToCollectionViewModel : ViewModel() {
                             userBearerHeader = token,
                             body = CreateCollectionItemDto(objectId = numericObjId)
                         )
-                        if(res.isSuccessful){
+                        if (res.isSuccessful) {
                             _uiState.update {
                                 it.copy(
                                     selectedIds = it.selectedIds - numericObjId,
@@ -242,8 +365,7 @@ class AddObjectToCollectionViewModel : ViewModel() {
                                     isAddFailed = false
                                 )
                             }
-                        }
-                        else{
+                        } else {
                             _uiState.update {
                                 it.copy(
                                     isAddFailed = true
@@ -252,7 +374,7 @@ class AddObjectToCollectionViewModel : ViewModel() {
                             break
                         }
                     }
-                    if(!_uiState.value.isAddFailed){
+                    if (!_uiState.value.isAddFailed) {
                         onAdded()
                     }
                     return@launch
