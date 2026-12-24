@@ -26,6 +26,9 @@ import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.seconds
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ru.shelf.client.android.R
 import ru.shelf.client.android.data.CURRENT_USER_ID
@@ -70,6 +73,20 @@ fun ProfileScreen(
         }
     }
 
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.refreshCurrentProfile(onNavigateToNotFound)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
     ProfileContent(
         user = uiState.user,
         currentUserId = uiState.currentUserId,
@@ -78,9 +95,9 @@ fun ProfileScreen(
         onSettingsClick = onSettingsClick,
         onAddFriendClick = { viewModel.addFriend() },
         onRemoveFriendClick = { viewModel.removeFriend() },
-        onAcceptRequestClick = { viewModel.addFriend() },
-        onDeclineRequestClick = { viewModel.removeFriend() },
-        onCancelRequestClick = { viewModel.removeFriend() },
+        onAcceptRequestClick = { viewModel.acceptFriendRequest() },
+        onDeclineRequestClick = { viewModel.declineFriendRequest() },
+        onCancelRequestClick = { viewModel.cancelFriendRequest() },
         onUnblockClick = { viewModel.unblockUser() },
         onBlockUserClick = { viewModel.confirmBlockUser() },
         onSendMessageClick = onSendMessageClick,

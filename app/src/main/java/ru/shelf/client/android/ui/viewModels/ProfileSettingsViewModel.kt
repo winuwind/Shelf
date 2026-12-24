@@ -10,7 +10,6 @@ import kotlinx.coroutines.launch
 import ru.shelf.client.android.data.CURRENT_USER_ID
 import ru.shelf.client.android.data.CollectionVisibility
 import ru.shelf.client.android.data.ProfilePrivacySettings
-import ru.shelf.client.android.data.UsersRepository
 import ru.shelf.client.android.network.NetworkClient
 import ru.shelf.client.android.network.TokenManager
 
@@ -98,37 +97,6 @@ class ProfileSettingsViewModel : ViewModel() {
             } catch (e: Exception) {
                 // Fallback
             }
-
-            val user = UsersRepository.getById(CURRENT_USER_ID)
-            if (user == null) {
-                _uiState.update {
-                    it.copy(
-                        errorMessage = "Не удалось загрузить настройки профиля"
-                    )
-                }
-                return@launch
-            }
-
-            val privacy = privacySettings.getOrPut(user.id) {
-                ProfilePrivacySettings(
-                    profile = if (user.isPrivate) CollectionVisibility.FRIENDS_ONLY else CollectionVisibility.PUBLIC,
-                    description = if (user.isBioPrivate) CollectionVisibility.FRIENDS_ONLY else CollectionVisibility.PUBLIC,
-                    friends = if (user.isFriendsPrivate) CollectionVisibility.FRIENDS_ONLY else CollectionVisibility.PUBLIC,
-                    communities = if (user.isCommunitiesPrivate) CollectionVisibility.FRIENDS_ONLY else CollectionVisibility.PUBLIC
-                )
-            }
-
-            _uiState.update {
-                it.copy(
-                    displayName = user.name,
-                    about = user.bio,
-                    profilePrivacy = privacy.profile.toDisplayName(),
-                    descriptionPrivacy = privacy.description.toDisplayName(),
-                    friendsPrivacy = privacy.friends.toDisplayName(),
-                    communitiesPrivacy = privacy.communities.toDisplayName(),
-                    errorMessage = null
-                )
-            }
         }
     }
 
@@ -169,48 +137,10 @@ class ProfileSettingsViewModel : ViewModel() {
     }
 
     fun saveProfile(onSuccess: () -> Unit) {
-        val state = _uiState.value
-        val currentUser = UsersRepository.getById(CURRENT_USER_ID)
-
-        if (currentUser == null) {
-            _uiState.update {
-                it.copy(
-                    errorMessage = "Не удалось сохранить профиль. Попробуйте позже"
-                )
-            }
-            return
-        }
-
-        val privacy = ProfilePrivacySettings(
-            profile = state.profilePrivacy.toVisibility(),
-            description = state.descriptionPrivacy.toVisibility(),
-            friends = state.friendsPrivacy.toVisibility(),
-            communities = state.communitiesPrivacy.toVisibility()
-        )
-
-        val updatedUser = currentUser.copy(
-            name = state.displayName.trim(),
-            bio = state.about.trim(),
-            isPrivate = privacy.profile != CollectionVisibility.PUBLIC,
-            isBioPrivate = privacy.description != CollectionVisibility.PUBLIC,
-            isFriendsPrivate = privacy.friends != CollectionVisibility.PUBLIC,
-            isCommunitiesPrivate = privacy.communities != CollectionVisibility.PUBLIC
-        )
-
-        val isSaved = UsersRepository.updateUser(updatedUser)
-
-        if (isSaved) {
-            privacySettings[currentUser.id] = privacy
-            _uiState.update {
-                it.copy(errorMessage = null)
-            }
-            onSuccess()
-        } else {
-            _uiState.update {
-                it.copy(
-                    errorMessage = "Не удалось сохранить профиль. Попробуйте позже"
-                )
-            }
+        _uiState.update {
+            it.copy(
+                errorMessage = "Не удалось сохранить профиль. Попробуйте позже"
+            )
         }
     }
 }
