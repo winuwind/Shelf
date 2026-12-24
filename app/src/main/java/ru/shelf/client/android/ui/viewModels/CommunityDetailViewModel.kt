@@ -5,36 +5,17 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import ru.shelf.client.android.data.CommunitiesRepository
-import ru.shelf.client.android.data.CommunityFull
+import ru.shelf.client.android.data.CommunityDetailData
 import ru.shelf.client.android.data.Friend
-import ru.shelf.client.android.data.PublicationDataSource
 import ru.shelf.client.android.data.PublicationItem
-import ru.shelf.client.android.data.PublicationsRepository
+import ru.shelf.client.android.data.PublicationStatus
 import ru.shelf.client.android.data.WhoCanPublishOption
-import ru.shelf.client.android.data.hasMember
-import ru.shelf.client.android.data.isOwnedBy
+import ru.shelf.client.android.network.NetworkClient
+import ru.shelf.client.android.network.TokenManager
+import ru.shelf.client.android.network.community.PostResponseDto
 import ru.shelf.client.android.ui.components.BannerType
-
-data class CommunityDetailData(
-    val id: String = "",
-    val title: String = "",
-    val description: String = "",
-    val isPrivate: Boolean = false,
-    val whoCanPublish: WhoCanPublishOption = WhoCanPublishOption.ALL_MEMBERS,
-    val allowProposals: Boolean = true,
-    val membersCount: Int = 0,
-    val isOwner: Boolean = false,
-    val isMember: Boolean = false,
-    val isJoinPending: Boolean = false,
-    val rulesText: String = "",
-    val bannerUrl: String? = null,
-    val avatarUrl: String? = null,
-    val catalogCategories: List<String> = emptyList()
-)
 
 data class CommunityDetailUiState(
     val community: CommunityDetailData = CommunityDetailData(),
@@ -55,80 +36,114 @@ data class CommunityDetailUiState(
     val errorMessage: String? = null
 )
 
-class CommunityDetailViewModel(
-    private val publications: PublicationDataSource = PublicationsRepository
-) : ViewModel() {
+class CommunityDetailViewModel : ViewModel() {
     private val _uiState = MutableStateFlow(CommunityDetailUiState())
     val uiState: StateFlow<CommunityDetailUiState> = _uiState.asStateFlow()
 
     private var currentCommunityId: String = ""
     private var currentUserId: String? = null
 
-    init {
-        viewModelScope.launch {
-            combine(
-                CommunitiesRepository.communities,
-                publications.snapshots
-            ) { _, _ -> }.collect {
-                syncFromRepository()
-            }
-        }
-    }
-
     fun loadCommunity(id: String, userId: String?) {
         currentCommunityId = id
         currentUserId = userId
-        syncFromRepository()
-    }
 
-    private fun syncFromRepository() {
-        val found = CommunitiesRepository.getById(currentCommunityId)
-        if (found == null) {
+        _uiState.update { it.copy(isLoadingError = false, errorMessage = null) }
+
+        viewModelScope.launch {
+            try {
+                val token = TokenManager.authHeader
+                val resDetail = NetworkClient.communityServiceApi.getCommunityDetail(id, token)
+
+                if (resDetail.isSuccessful && resDetail.body() != null) {
+                    val dto = resDetail.body()!!
+
+                    val postingPolicy = dto.postingPolicy.lowercase()
+                    val whoCanPublish = if (postingPolicy == "owner_only") {
+                        WhoCanPublishOption.OWNER_ONLY
+                    } else {
+                        WhoCanPublishOption.ALL_MEMBERS
+                    }
+                    val allowProposals = postingPolicy != "owner_only"
+
+                    val isOwner = dto.myMembership == "owner" || (userId != null && dto.ownerId == userId)
+                    val isMember = dto.myMembership == "member" || dto.myMembership == "owner"
+
+                    val detailData = CommunityDetailData(
+                        id = dto.id,
+                        title = dto.name,
+                        description = "",
+                        isPrivate = dto.visibility.lowercase() == "private",
+                        whoCanPublish = whoCanPublish,
+                        allowProposals = allowProposals,
+                        membersCount = dto.memberCount,
+                        isOwner = isOwner,
+                        isMember = isMember,
+                        isJoinPending = false,
+                        rulesText = "",
+                        bannerUrl = null,
+                        avatarUrl = null,
+                        catalogCategories = emptyList()
+                    )
+
+                    var publicationsList: List<PublicationItem> = emptyList()
+                    val resPosts = NetworkClient.communityServiceApi.getCommunityPosts(
+                        communityId = id,
+                        limit = 20,
+                        cursor = null,
+                        userBearerHeader = token
+                    )
+                    if (resPosts.isSuccessful && resPosts.body() != null) {
+                        publicationsList = resPosts.body()!!.items.map { postDto ->
+                            mapPostDtoToPublicationItem(postDto)
+                        }
+                    }
+
+                    _uiState.update {
+                        it.copy(
+                            community = detailData,
+                            publications = publicationsList,
+                            myProposals = emptyList(),
+                            members = emptyList(),
+                            isNotFound = false,
+                            isLoadingError = false,
+                            errorMessage = null
+                        )
+                    }
+                    return@launch
+                } else if (resDetail.code() == 404) {
+                    _uiState.update {
+                        it.copy(
+                            isNotFound = true,
+                            isLoadingError = false
+                        )
+                    }
+                    return@launch
+                }
+            } catch (e: Exception) {
+                // Ignore
+            }
+
             _uiState.update {
                 it.copy(
-                    isNotFound = true,
-                    isLoadingError = false
+                    isLoadingError = true,
+                    errorMessage = "Не удалось загрузить данные сообщества"
                 )
             }
-            return
         }
-        applyCommunity(found)
     }
 
-    private fun applyCommunity(c: CommunityFull) {
-        val publishedList = publications.getPublishedForCommunity(c.id)
-        val sortedPubs = if (_uiState.value.publicationSort == "POPULAR") {
-            publishedList.sortedByDescending { it.likesCount }
-        } else {
-            publishedList
-        }
-        val myProposalsList = publications.getMyProposalsForCommunity(c.id, currentUserId)
-        _uiState.update {
-            it.copy(
-                community = CommunityDetailData(
-                    id = c.id,
-                    title = c.title,
-                    description = c.description,
-                    isPrivate = c.isPrivate,
-                    whoCanPublish = c.whoCanPublish,
-                    allowProposals = c.allowProposals,
-                    membersCount = c.membersCount,
-                    isOwner = c.isOwnedBy(currentUserId),
-                    isMember = c.hasMember(currentUserId),
-                    isJoinPending = c.isJoinPending,
-                    rulesText = c.rulesText,
-                    bannerUrl = c.bannerUrl,
-                    avatarUrl = c.avatarUrl,
-                    catalogCategories = c.catalogCategories
-                ),
-                publications = sortedPubs,
-                myProposals = myProposalsList,
-                members = c.members,
-                isNotFound = false,
-                isLoadingError = false,
-                errorMessage = null
-            )
-        }
+    private fun mapPostDtoToPublicationItem(postDto: PostResponseDto): PublicationItem {
+        return PublicationItem(
+            id = postDto.id,
+            communityId = postDto.communityId,
+            authorId = postDto.authorId,
+            date = postDto.createdAt,
+            text = postDto.text ?: "",
+            imageUrls = if (postDto.imageUrl != null) listOf(postDto.imageUrl) else emptyList(),
+            catalogObjectIds = if (postDto.catalogObject != null) listOf(postDto.catalogObject.id.toString()) else emptyList(),
+            commentsCount = postDto.commentCount,
+            status = PublicationStatus.PUBLISHED
+        )
     }
 
     fun selectTab(tab: Int) {
@@ -141,7 +156,7 @@ class CommunityDetailViewModel(
 
     fun selectPublicationSort(sort: String) {
         _uiState.update { it.copy(publicationSort = sort) }
-        syncFromRepository()
+        loadCommunity(currentCommunityId, currentUserId)
     }
 
     fun toggleSubscribedMenu() {
@@ -157,32 +172,69 @@ class CommunityDetailViewModel(
     }
 
     fun confirmJoin() {
-        val updated = CommunitiesRepository.joinOrRequest(currentCommunityId)
-        val isPrivate = updated?.isPrivate ?: _uiState.value.community.isPrivate
-        val title = updated?.title ?: _uiState.value.community.title
-        val bannerMsg = if (isPrivate) {
-            "Заявка на вступление отправлена"
-        } else {
-            "Вы подписались на сообщество «$title»"
-        }
-        _uiState.update {
-            it.copy(
-                isRulesDialogVisible = false,
-                bannerNotification = bannerMsg,
-                bannerType = BannerType.Success,
-                bannerKey = it.bannerKey + 1
-            )
+        viewModelScope.launch {
+            try {
+                val token = TokenManager.authHeader
+                if (token != null) {
+                    val res = NetworkClient.communityServiceApi.joinCommunity(currentCommunityId, token)
+                    if (res.isSuccessful) {
+                        val title = _uiState.value.community.title
+                        val bannerMsg = "Вы подписались на сообщество «$title»"
+                        _uiState.update {
+                            it.copy(
+                                isRulesDialogVisible = false,
+                                bannerNotification = bannerMsg,
+                                bannerType = BannerType.Success,
+                                bannerKey = it.bannerKey + 1
+                            )
+                        }
+                        loadCommunity(currentCommunityId, currentUserId)
+                        return@launch
+                    }
+                }
+            } catch (e: Exception) {
+                // Ignore
+            }
+
+            _uiState.update {
+                it.copy(
+                    bannerNotification = "Не удалось подписаться на сообщество",
+                    bannerType = BannerType.Failed,
+                    bannerKey = it.bannerKey + 1
+                )
+            }
         }
     }
 
     fun cancelJoinRequest() {
-        CommunitiesRepository.cancelJoinRequest(currentCommunityId)
-        _uiState.update {
-            it.copy(
-                bannerNotification = "Заявка на вступление отменена",
-                bannerType = BannerType.Success,
-                bannerKey = it.bannerKey + 1
-            )
+        viewModelScope.launch {
+            try {
+                val token = TokenManager.authHeader
+                if (token != null) {
+                    val res = NetworkClient.communityServiceApi.leaveCommunity(currentCommunityId, token)
+                    if (res.isSuccessful) {
+                        _uiState.update {
+                            it.copy(
+                                bannerNotification = "Заявка на вступление отменена",
+                                bannerType = BannerType.Success,
+                                bannerKey = it.bannerKey + 1
+                            )
+                        }
+                        loadCommunity(currentCommunityId, currentUserId)
+                        return@launch
+                    }
+                }
+            } catch (e: Exception) {
+                // Ignore
+            }
+
+            _uiState.update {
+                it.copy(
+                    bannerNotification = "Не удалось отменить заявку",
+                    bannerType = BannerType.Failed,
+                    bannerKey = it.bannerKey + 1
+                )
+            }
         }
     }
 
@@ -195,15 +247,37 @@ class CommunityDetailViewModel(
     }
 
     fun confirmUnsubscribe() {
-        val title = _uiState.value.community.title
-        CommunitiesRepository.unsubscribe(currentCommunityId)
-        _uiState.update {
-            it.copy(
-                isUnsubscribeDialogVisible = false,
-                bannerNotification = "Вы отписались от сообщества «$title»",
-                bannerType = BannerType.Success,
-                bannerKey = it.bannerKey + 1
-            )
+        viewModelScope.launch {
+            try {
+                val token = TokenManager.authHeader
+                if (token != null) {
+                    val res = NetworkClient.communityServiceApi.leaveCommunity(currentCommunityId, token)
+                    if (res.isSuccessful) {
+                        val title = _uiState.value.community.title
+                        _uiState.update {
+                            it.copy(
+                                isUnsubscribeDialogVisible = false,
+                                bannerNotification = "Вы отписались от сообщества «$title»",
+                                bannerType = BannerType.Success,
+                                bannerKey = it.bannerKey + 1
+                            )
+                        }
+                        loadCommunity(currentCommunityId, currentUserId)
+                        return@launch
+                    }
+                }
+            } catch (e: Exception) {
+                // Ignore
+            }
+
+            _uiState.update {
+                it.copy(
+                    isUnsubscribeDialogVisible = false,
+                    bannerNotification = "Не удалось отписаться от сообщества",
+                    bannerType = BannerType.Failed,
+                    bannerKey = it.bannerKey + 1
+                )
+            }
         }
     }
 
@@ -235,6 +309,6 @@ class CommunityDetailViewModel(
 
     fun retryLoading() {
         _uiState.update { it.copy(isLoadingError = false, errorMessage = null) }
-        syncFromRepository()
+        loadCommunity(currentCommunityId, currentUserId)
     }
 }

@@ -2,9 +2,9 @@ package ru.shelf.client.android.network.community
 
 import com.google.gson.annotations.SerializedName
 import okhttp3.MultipartBody
-import okhttp3.RequestBody
 import retrofit2.Response
 import retrofit2.http.*
+
 data class CreateCommunityRequestDto(
     @SerializedName("name") val name: String,
     @SerializedName("posting_policy") val postingPolicy: String = "all_members" // "all_members" | "owner_only"
@@ -105,6 +105,7 @@ data class CommunityErrorDto(
     @SerializedName("error") val error: CommunityErrorDetailDto,
     @SerializedName("request_id") val requestId: String? = null
 )
+
 interface CommunityServiceApi {
     @POST("communities")
     suspend fun createCommunity(
@@ -165,8 +166,8 @@ interface CommunityServiceApi {
         @Path("id") communityId: String,
         @Header("Authorization") userBearerHeader: String,
         @Header("Idempotency-Key") idempotencyKey: String,
-        @Part("text") text: RequestBody? = null,
-        @Part("catalog_object_id") catalogObjectId: RequestBody? = null,
+        @Query("text") text: String? = null,
+        @Query("catalog_object_id") catalogObjectId: String? = null,
         @Part image: MultipartBody.Part? = null
     ): Response<PostResponseDto>
 

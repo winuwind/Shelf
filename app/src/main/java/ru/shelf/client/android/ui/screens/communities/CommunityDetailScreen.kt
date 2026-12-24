@@ -39,7 +39,7 @@ import ru.shelf.client.android.ui.components.CommunityBannerImage
 import ru.shelf.client.android.ui.components.FloatingNotificationBannerHost
 import ru.shelf.client.android.ui.components.PublicationCard
 import ru.shelf.client.android.ui.theme.ShelfTheme
-import ru.shelf.client.android.ui.viewModels.CommunityDetailData
+import ru.shelf.client.android.data.CommunityDetailData
 import ru.shelf.client.android.ui.viewModels.CommunityDetailViewModel
 
 @Composable
