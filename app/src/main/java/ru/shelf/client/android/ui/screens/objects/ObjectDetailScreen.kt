@@ -135,7 +135,7 @@ fun ObjectDetailContent(
     userStatus: String?,
     userProgress: Int?,
     userRating: Int?,
-    selectedCollectionId: String?,
+    selectedCollectionId: Long?,
     reviews: List<Review>,
     ratings: List<Rating>,
     bannerNotification: String?,
@@ -182,7 +182,7 @@ fun ObjectDetailContent(
     onDraftReviewTextChange: (String) -> Unit,
     onConfirmAddReview: () -> Unit,
     onConfirmEditReview: () -> Unit,
-    onToggleCollectionSelection: (String) -> Unit,
+    onToggleCollectionSelection: (Long) -> Unit,
     onConfirmCollectionSelection: () -> Unit,
     onNumberException: () -> Unit,
     onCreateCollectionClick: () -> Unit
@@ -1465,7 +1465,7 @@ fun ObjectDetailContent(
 fun CollectionItem(
     collection: Collection,
     isSelected: Boolean,
-    onSelect: (String) -> Unit
+    onSelect: (Long) -> Unit
 ) {
     val backgroundColor = if (isSelected) Color(0xFFFFF1E8) else Color.White
     val borderColor = if (isSelected) Color(0xFFDE6B3B) else Color(0xFFEEDFD6)
@@ -2259,7 +2259,7 @@ fun Preview_AddCollectionItem() {
         ) {
 
             CollectionItem(
-                collection = Collection("1", "Книги", visibility = CollectionVisibility.PUBLIC),
+                collection = Collection(1L, "Книги", visibility = CollectionVisibility.PUBLIC),
                 isSelected = true,
                 onSelect = {},
             )
