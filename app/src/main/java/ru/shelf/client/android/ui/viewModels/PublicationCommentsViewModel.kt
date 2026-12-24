@@ -1,15 +1,20 @@
 package ru.shelf.client.android.ui.viewModels
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import ru.shelf.client.android.data.CommentSubmissionResult
 import ru.shelf.client.android.data.PublicationComment
 import ru.shelf.client.android.data.PublicationDataSource
 import ru.shelf.client.android.data.PublicationReaction
 import ru.shelf.client.android.data.PublicationsRepository
+import ru.shelf.client.android.network.NetworkClient
+import ru.shelf.client.android.network.TokenManager
+import ru.shelf.client.android.network.community.CreateCommentRequestDto
 
 data class CommentEditUiState(
     val original: PublicationComment,
@@ -18,6 +23,8 @@ data class CommentEditUiState(
 )
 
 data class PublicationCommentsUiState(
+    val comments: List<PublicationComment> = emptyList(),
+    val isLoading: Boolean = false,
     val draft: String = "",
     val replyTo: PublicationComment? = null,
     val replyDraft: String = "",
@@ -41,6 +48,44 @@ class PublicationCommentsViewModel(
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(PublicationCommentsUiState())
     val uiState = _uiState.asStateFlow()
+
+    fun loadComments(publicationId: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true) }
+            try {
+                val token = TokenManager.authHeader
+                val response = NetworkClient.communityServiceApi.getPostComments(
+                    postId = publicationId,
+                    limit = 100,
+                    userBearerHeader = token
+                )
+                if (response.isSuccessful && response.body() != null) {
+                    val items = response.body()!!.items.map { dto ->
+                        val timestamp = try {
+                            java.time.Instant.parse(dto.createdAt).toEpochMilli()
+                        } catch (e: Exception) {
+                            System.currentTimeMillis()
+                        }
+                        PublicationComment(
+                            id = dto.id,
+                            authorId = dto.authorId,
+                            text = dto.text,
+                            createdAt = timestamp
+                        )
+                    }
+                    _uiState.update { it.copy(comments = items, isLoading = false) }
+                    return@launch
+                }
+            } catch (e: Exception) {
+                // Ignore
+            }
+            _uiState.update { it.copy(isLoading = false) }
+        }
+    }
+
+    fun setComments(comments: List<PublicationComment>) {
+        _uiState.update { it.copy(comments = comments) }
+    }
 
     fun changeDraft(value: String) {
         _uiState.update { it.copy(draft = value, submissionFeedback = null) }
@@ -113,34 +158,92 @@ class PublicationCommentsViewModel(
         val text = draft.trim()
         if (text.isEmpty() || PublicationComment.validateText(draft) != null) return
 
-        val comment = PublicationComment(
-            id = UUID.randomUUID().toString(),
-            authorId = userId,
-            text = text,
-            createdAt = System.currentTimeMillis(),
-            replyToAuthorId = parent?.authorId,
-            parentCommentId = parent?.id
-        )
-        val result = publications.submitComment(publicationId, comment)
-        _uiState.update { state ->
-            when {
-                parent == null && result == CommentSubmissionResult.Sent -> state.copy(
-                    draft = "",
-                    lastSubmittedCommentId = comment.id,
-                    submissionFeedback = result,
-                    bannerMessage = "Комментарий отправлен",
-                    bannerKey = state.bannerKey + 1
-                )
-                parent == null -> state.copy(submissionFeedback = result)
-                result == CommentSubmissionResult.Sent -> state.copy(
-                    replyTo = null,
-                    replyDraft = "",
-                    replyFeedback = null,
-                    lastSubmittedCommentId = comment.id,
-                    bannerMessage = "Комментарий отправлен",
-                    bannerKey = state.bannerKey + 1
-                )
-                else -> state.copy(replyFeedback = result)
+        viewModelScope.launch {
+            val token = TokenManager.authHeader
+            if (token != null) {
+                try {
+                    val res = NetworkClient.communityServiceApi.createComment(
+                        postId = publicationId,
+                        userBearerHeader = token,
+                        body = CreateCommentRequestDto(text = text)
+                    )
+                    if (res.isSuccessful && res.body() != null) {
+                        val dto = res.body()!!
+                        val timestamp = try {
+                            java.time.Instant.parse(dto.createdAt).toEpochMilli()
+                        } catch (e: Exception) {
+                            System.currentTimeMillis()
+                        }
+                        val newComment = PublicationComment(
+                            id = dto.id,
+                            authorId = dto.authorId,
+                            text = dto.text,
+                            createdAt = timestamp,
+                            replyToAuthorId = parent?.authorId,
+                            parentCommentId = parent?.id
+                        )
+                        publications.submitComment(publicationId, newComment)
+                        _uiState.update { state ->
+                            val updatedComments = state.comments + newComment
+                            if (parent == null) {
+                                state.copy(
+                                    comments = updatedComments,
+                                    draft = "",
+                                    lastSubmittedCommentId = newComment.id,
+                                    submissionFeedback = CommentSubmissionResult.Sent,
+                                    bannerMessage = "Комментарий отправлен",
+                                    bannerKey = state.bannerKey + 1
+                                )
+                            } else {
+                                state.copy(
+                                    comments = updatedComments,
+                                    replyTo = null,
+                                    replyDraft = "",
+                                    replyFeedback = null,
+                                    lastSubmittedCommentId = newComment.id,
+                                    bannerMessage = "Комментарий отправлен",
+                                    bannerKey = state.bannerKey + 1
+                                )
+                            }
+                        }
+                        return@launch
+                    }
+                } catch (e: Exception) {
+                    // Ignore
+                }
+            }
+
+            val comment = PublicationComment(
+                id = UUID.randomUUID().toString(),
+                authorId = userId,
+                text = text,
+                createdAt = System.currentTimeMillis(),
+                replyToAuthorId = parent?.authorId,
+                parentCommentId = parent?.id
+            )
+            val result = publications.submitComment(publicationId, comment)
+            _uiState.update { state ->
+                when {
+                    parent == null && result == CommentSubmissionResult.Sent -> state.copy(
+                        comments = state.comments + comment,
+                        draft = "",
+                        lastSubmittedCommentId = comment.id,
+                        submissionFeedback = result,
+                        bannerMessage = "Комментарий отправлен",
+                        bannerKey = state.bannerKey + 1
+                    )
+                    parent == null -> state.copy(submissionFeedback = result)
+                    result == CommentSubmissionResult.Sent -> state.copy(
+                        comments = state.comments + comment,
+                        replyTo = null,
+                        replyDraft = "",
+                        replyFeedback = null,
+                        lastSubmittedCommentId = comment.id,
+                        bannerMessage = "Комментарий отправлен",
+                        bannerKey = state.bannerKey + 1
+                    )
+                    else -> state.copy(replyFeedback = result)
+                }
             }
         }
     }
@@ -155,12 +258,43 @@ class PublicationCommentsViewModel(
     }
 
     fun delete(publicationId: String, commentId: String, userId: String) {
-        publications.deleteComment(publicationId, commentId, userId)
-        _uiState.update {
-            it.copy(bannerMessage = "Комментарий удалён", bannerKey = it.bannerKey + 1)
+        viewModelScope.launch {
+            val token = TokenManager.authHeader
+            if (token != null) {
+                try {
+                    val res = NetworkClient.communityServiceApi.deleteComment(
+                        commentId = commentId,
+                        userBearerHeader = token
+                    )
+                    if (res.isSuccessful) {
+                        publications.deleteComment(publicationId, commentId, userId)
+                        _uiState.update { state ->
+                            state.copy(
+                                comments = state.comments.filterNot { it.id == commentId },
+                                bannerMessage = "Комментарий удалён",
+                                bannerKey = state.bannerKey + 1
+                            )
+                        }
+                        if (_uiState.value.replyTo?.id == commentId) replyTo(null)
+                        if (_uiState.value.edit?.original?.id == commentId) editComment(null)
+                        return@launch
+                    }
+                } catch (e: Exception) {
+                    // Ignore
+                }
+            }
+
+            publications.deleteComment(publicationId, commentId, userId)
+            _uiState.update { state ->
+                state.copy(
+                    comments = state.comments.filterNot { it.id == commentId },
+                    bannerMessage = "Комментарий удалён",
+                    bannerKey = state.bannerKey + 1
+                )
+            }
+            if (_uiState.value.replyTo?.id == commentId) replyTo(null)
+            if (_uiState.value.edit?.original?.id == commentId) editComment(null)
         }
-        if (_uiState.value.replyTo?.id == commentId) replyTo(null)
-        if (_uiState.value.edit?.original?.id == commentId) editComment(null)
     }
 
     companion object {

@@ -92,13 +92,12 @@ class RegistrationViewModel : ViewModel() {
                         else -> "Ошибка регистрации (${response.code()})"
                     }
                     _uiState.update { it.copy(isLoading = false, errorMessage = errorMsg) }
-//                    onError()
                 }
             } catch (e: Exception) {
                 // Fallback for offline mode / dev preview
-                _uiState.update { it.copy(isLoading = false) }
-                onSuccess()
             }
+            _uiState.update { it.copy(isLoading = false) }
+            onError()
         }
     }
 }

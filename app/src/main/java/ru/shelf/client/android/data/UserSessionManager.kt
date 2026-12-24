@@ -165,6 +165,11 @@ fun OwnProfileDto.toUser(): User {
 }
 
 fun PublicProfileDto.toUser(): User {
+    val reqStatus = when (this.relationship?.friendRequestDirection) {
+        "outgoing" -> FriendRequestStatus.OUTGOING
+        "incoming" -> FriendRequestStatus.INCOMING
+        else -> FriendRequestStatus.NONE
+    }
     return User(
         id = this.id,
         name = this.username,
@@ -173,6 +178,10 @@ fun PublicProfileDto.toUser(): User {
         coverUrl = this.bannerUrl,
         isPrivate = this.isPrivate,
         friendsCount = this.friendsCount ?: 0,
-        isCurrentUser = (this.id == CURRENT_USER_ID)
+        isCurrentUser = (this.id == CURRENT_USER_ID),
+        isFriend = this.relationship?.isFriend == true,
+        isBlockedByMe = this.relationship?.blockedByMe == true,
+        isBlockedMe = this.relationship?.blockedMe == true,
+        friendRequestStatus = reqStatus
     )
 }

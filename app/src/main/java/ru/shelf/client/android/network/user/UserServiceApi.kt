@@ -70,7 +70,9 @@ data class UserPageDto(
 data class RelationshipDto(
     @SerializedName("is_friend") val isFriend: Boolean = false,
     @SerializedName("blocked_by_me") val blockedByMe: Boolean = false,
-    @SerializedName("blocked_me") val blockedMe: Boolean = false
+    @SerializedName("blocked_me") val blockedMe: Boolean = false,
+    @SerializedName("friend_request_id") val friendRequestId: String? = null,
+    @SerializedName("friend_request_direction") val friendRequestDirection: String? = null
 )
 
 data class PublicProfileDto(

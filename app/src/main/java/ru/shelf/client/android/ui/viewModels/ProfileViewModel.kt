@@ -46,10 +46,13 @@ class ProfileViewModel : ViewModel() {
         _uiState.update { it.copy(currentUserId = myId, isLoading = true) }
 
         viewModelScope.launch {
-            val token = TokenManager.authHeader
+            val isAuthorized = UserSessionManager.isAuthorizedState.value
+            val token = if (isAuthorized) TokenManager.authHeader else null
             val isOwn = (userId == myId || userId == CURRENT_USER_ID)
 
             var userObj: User? = null
+            activeIncomingRequestId = null
+            activeOutgoingRequestId = null
 
             try {
                 if (isOwn) {
@@ -68,11 +71,14 @@ class ProfileViewModel : ViewModel() {
                     }
                     if (response.isSuccessful && response.body() != null) {
                         val pub = response.body()!!
-                        userObj = pub.toUser().copy(
-                            isFriend = pub.relationship?.isFriend == true,
-                            isBlockedByMe = pub.relationship?.blockedByMe == true,
-                            isBlockedMe = pub.relationship?.blockedMe == true
-                        )
+                        userObj = pub.toUser()
+                        val rel = pub.relationship
+                        if (rel != null) {
+                            when (rel.friendRequestDirection) {
+                                "incoming" -> activeIncomingRequestId = rel.friendRequestId
+                                "outgoing" -> activeOutgoingRequestId = rel.friendRequestId
+                            }
+                        }
                     }
                 }
             } catch (e: Exception) {
@@ -150,34 +156,6 @@ class ProfileViewModel : ViewModel() {
                 }
             } catch (e: Exception) {
                 // Ignore
-            }
-
-            // Check friend request status for non-own, non-friend, non-blocked users
-            activeIncomingRequestId = null
-            activeOutgoingRequestId = null
-            if (!isOwn && !userObj.isBlockedByMe && !userObj.isFriend && token != null) {
-                try {
-                    val incomingRes = NetworkClient.userServiceApi.listFriendRequests(direction = "incoming", limit = 10000, authHeader = token)
-                    if (incomingRes.isSuccessful && incomingRes.body() != null) {
-                        val match = incomingRes.body()!!.items.find { it.user.id == userId }
-                        if (match != null) {
-                            activeIncomingRequestId = match.id
-                            userObj = userObj.copy(friendRequestStatus = FriendRequestStatus.INCOMING)
-                        }
-                    }
-                    if (userObj.friendRequestStatus == FriendRequestStatus.NONE) {
-                        val outgoingRes = NetworkClient.userServiceApi.listFriendRequests(direction = "outgoing", limit = 10000, authHeader = token)
-                        if (outgoingRes.isSuccessful && outgoingRes.body() != null) {
-                            val match = outgoingRes.body()!!.items.find { it.user.id == userId }
-                            if (match != null) {
-                                activeOutgoingRequestId = match.id
-                                userObj = userObj.copy(friendRequestStatus = FriendRequestStatus.OUTGOING)
-                            }
-                        }
-                    }
-                } catch (e: Exception) {
-                    // Ignore
-                }
             }
 
             _uiState.update { it.copy(user = userObj!!, isLoading = false) }

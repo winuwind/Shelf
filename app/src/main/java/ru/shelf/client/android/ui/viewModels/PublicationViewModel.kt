@@ -10,15 +10,18 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import ru.shelf.client.android.data.CatalogObject
 import ru.shelf.client.android.data.Collection
-import ru.shelf.client.android.data.CollectionsRepository
 import ru.shelf.client.android.data.CommunitiesRepository
+import ru.shelf.client.android.data.PublicationComment
 import ru.shelf.client.android.data.PublicationDataSource
 import ru.shelf.client.android.data.PublicationItem
 import ru.shelf.client.android.data.PublicationReaction
+import ru.shelf.client.android.data.PublicationStatus
 import ru.shelf.client.android.data.PublicationsRepository
-import ru.shelf.client.android.data.UsersRepository
 import ru.shelf.client.android.data.isOwnedBy
-import ru.shelf.client.android.data.mockCatalogObjects
+import ru.shelf.client.android.network.NetworkClient
+import ru.shelf.client.android.network.TokenManager
+import ru.shelf.client.android.network.community.CommentResponseDto
+import ru.shelf.client.android.network.community.PostResponseDto
 
 sealed interface AttachedCatalogObjectUi {
     data class Available(val catalogObject: CatalogObject) : AttachedCatalogObjectUi
@@ -62,31 +65,8 @@ fun buildPublicationCardUiState(
         )
     }
     val community = CommunitiesRepository.getById(publication.communityId)
-    val author = UsersRepository.getById(publication.authorId)
     val isAuthor = !currentUserId.isNullOrBlank() && publication.authorId == currentUserId
     val isCommunityOwner = community?.isOwnedBy(currentUserId) == true
-
-    val objects = publication.catalogObjectIds
-        .take(PublicationItem.MAX_CATALOG_OBJECTS)
-        .map { objId ->
-            val found = mockCatalogObjects.find { it.id == objId }
-            if (found != null) AttachedCatalogObjectUi.Available(found)
-            else AttachedCatalogObjectUi.Unavailable(objId)
-        }
-
-    val collections = publication.collectionIds
-        .take(PublicationItem.MAX_COLLECTIONS)
-        .map { colId ->
-            val found = CollectionsRepository.getById(colId)
-            if (found != null && CollectionsRepository.canView(found, currentUserId)) {
-                AttachedCollectionUi.Available(
-                    collection = found,
-                    ownerName = UsersRepository.getById(found.ownerId)?.name
-                )
-            } else {
-                AttachedCollectionUi.Unavailable(colId)
-            }
-        }
 
     return PublicationCardUiState(
         publication = publication,
@@ -94,12 +74,12 @@ fun buildPublicationCardUiState(
         communityIsPrivate = community?.isPrivate ?: false,
         communityAvatarUrl = community?.avatarUrl,
         isCommunityOwner = isCommunityOwner,
-        authorName = author?.name ?: "Пользователь",
-        authorAvatarUrl = author?.avatarUrl,
+        authorName = "Пользователь",
+        authorAvatarUrl = null,
         isAuthor = isAuthor,
         userReaction = reaction,
-        attachedObjects = objects,
-        attachedCollections = collections,
+        attachedObjects = emptyList(),
+        attachedCollections = emptyList(),
         isLoading = false
     )
 }
@@ -138,17 +118,95 @@ class PublicationViewModel(
 
     private fun refreshState() {
         val id = targetPublicationId ?: return
-        val snapshot = publications.snapshots.value
-        val pub = snapshot.publications.find { it.id == id }
-        val next = buildPublicationCardUiState(pub, targetCurrentUserId, snapshot.reactionFor(id, targetCurrentUserId))
-        _uiState.update { prev ->
-            next.copy(
-                actionFeedbackMessage = prev.actionFeedbackMessage,
-                isActionError = prev.isActionError,
-                reactionSaveFailed = prev.reactionSaveFailed,
-                isDeleteDialogVisible = prev.isDeleteDialogVisible
-            )
+        val currentUserId = targetCurrentUserId
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true) }
+            val token = TokenManager.authHeader
+            try {
+                val res = NetworkClient.communityServiceApi.getPostDetail(
+                    postId = id,
+                    userBearerHeader = token
+                )
+                if (res.isSuccessful && res.body() != null) {
+                    val dto = res.body()!!
+                    var loadedComments: List<PublicationComment> = emptyList()
+                    if (dto.commentCount > 0) {
+                        try {
+                            val resComments = NetworkClient.communityServiceApi.getPostComments(
+                                postId = id,
+                                limit = 100,
+                                userBearerHeader = token
+                            )
+                            if (resComments.isSuccessful && resComments.body() != null) {
+                                loadedComments = resComments.body()!!.items.map { mapCommentDtoToPublicationComment(it) }
+                            }
+                        } catch (e: Exception) {
+                            // Ignore
+                        }
+                    }
+                    val pubItem = mapPostDtoToPublicationItem(dto, loadedComments)
+                    val next = buildPublicationCardUiState(pubItem, currentUserId)
+                    _uiState.update { prev ->
+                        next.copy(
+                            actionFeedbackMessage = prev.actionFeedbackMessage,
+                            isActionError = prev.isActionError,
+                            reactionSaveFailed = prev.reactionSaveFailed,
+                            isDeleteDialogVisible = prev.isDeleteDialogVisible,
+                            isLoading = false
+                        )
+                    }
+                    return@launch
+                }
+            } catch (e: Exception) {
+                // Ignore
+            }
+
+            val snapshot = publications.snapshots.value
+            val pub = snapshot.publications.find { it.id == id }
+            val next = buildPublicationCardUiState(pub, currentUserId, snapshot.reactionFor(id, currentUserId))
+            _uiState.update { prev ->
+                next.copy(
+                    actionFeedbackMessage = prev.actionFeedbackMessage,
+                    isActionError = prev.isActionError,
+                    reactionSaveFailed = prev.reactionSaveFailed,
+                    isDeleteDialogVisible = prev.isDeleteDialogVisible,
+                    isLoading = false
+                )
+            }
         }
+    }
+
+    private fun mapCommentDtoToPublicationComment(dto: CommentResponseDto): PublicationComment {
+        val timestamp = try {
+            java.time.Instant.parse(dto.createdAt).toEpochMilli()
+        } catch (e: Exception) {
+            System.currentTimeMillis()
+        }
+        return PublicationComment(
+            id = dto.id,
+            authorId = dto.authorId,
+            text = dto.text,
+            createdAt = timestamp
+        )
+    }
+
+    private fun mapPostDtoToPublicationItem(
+        dto: PostResponseDto,
+        comments: List<PublicationComment> = emptyList()
+    ): PublicationItem {
+        return PublicationItem(
+            id = dto.id,
+            communityId = dto.communityId,
+            authorId = dto.authorId,
+            date = dto.createdAt,
+            text = dto.text ?: "",
+            imageUrls = if (dto.imageUrl != null) listOf(dto.imageUrl) else emptyList(),
+            catalogObjectIds = if (dto.catalogObject != null) listOf(dto.catalogObject.id.toString()) else emptyList(),
+            commentsCount = dto.commentCount,
+            comments = comments,
+            status = PublicationStatus.PUBLISHED
+        )
     }
 
     fun toggleLike() = saveReaction(PublicationReaction.LIKE)

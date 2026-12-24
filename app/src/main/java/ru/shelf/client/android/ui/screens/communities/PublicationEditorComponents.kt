@@ -144,13 +144,12 @@ fun CollectionSelectorCard(
                 ) {
                     collections.forEach { col ->
                         val isSelected = attachedCollections.any { it.id == col.id }
-                        val ownerName = TODO("Почему не вьюмодель а функция?")
 
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {
-                                    if (isSelected) onRemoveCollection(col.id)
+                                    if (isSelected) onRemoveCollection(col.id.toString())
                                     else onAttachCollection(col)
                                 }
                                 .padding(vertical = 4.dp),
@@ -189,7 +188,7 @@ fun CollectionSelectorCard(
                                     color = Color(0xFF352A26)
                                 )
                                 Text(
-                                    text = "Моя коллекция $ownerName",
+                                    text = "Моя коллекция",
                                     fontSize = 10.sp,
                                     color = Color(0xFF84736B)
                                 )

@@ -91,6 +91,11 @@ fun DetailPublicationScreen(
     } else {
         viewModel<PublicationCommentsViewModel>(key = "comments_$publicationId")
     }
+    LaunchedEffect(publicationId) {
+        if (!isPreview) {
+            commentsViewModel.loadComments(publicationId)
+        }
+    }
     val commentState by commentsViewModel.uiState.collectAsState()
     var showComments by rememberSaveable(publicationId) { mutableStateOf(currentUserId == null) }
     var scrollToComments by remember(publicationId) { mutableStateOf(false) }
@@ -125,6 +130,8 @@ fun DetailPublicationScreen(
         if (state is DetailPublicationState.Available) {
             val publication = state.publication
             val canShowComments = publication.status == PublicationStatus.PUBLISHED
+            val commentsToDisplay = if (commentState.comments.isNotEmpty()) commentState.comments else publication.comments
+
             PublicationCard(
                 publicationId = publicationId,
                 currentUserId = currentUserId,
@@ -180,7 +187,7 @@ fun DetailPublicationScreen(
                     }
                 }
                 PublicationComments(
-                    comments = publication.comments,
+                    comments = commentsToDisplay,
                     publicationAuthorId = publication.authorId.takeUnless { publication.isAnonymous },
                     currentUserId = currentUserId,
                     state = commentState,

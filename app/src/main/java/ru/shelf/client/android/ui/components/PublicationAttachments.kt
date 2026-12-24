@@ -79,7 +79,7 @@ internal fun AttachedCatalogObjectCard(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
                     .clickable {
-                        if (remainingCount > 0) onExpandClick() else onObjectClick(obj.id)
+                        if (remainingCount > 0) onExpandClick() else onObjectClick(obj.id.toString())
                     }
             ) {
                 Row(
@@ -208,7 +208,7 @@ internal fun AttachedCollectionCard(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
                     .clickable {
-                        if (remainingCount > 0) onExpandClick() else onCollectionClick(collection.id)
+                        if (remainingCount > 0) onExpandClick() else onCollectionClick(collection.id.toString())
                     }
             ) {
                 Row(

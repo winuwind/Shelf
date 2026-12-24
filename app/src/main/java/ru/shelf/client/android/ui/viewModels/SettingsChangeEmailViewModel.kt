@@ -5,7 +5,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import ru.shelf.client.android.data.SecuritySettingsRepository
 
 data class SettingsChangeEmailUiState(
     val newEmail: String = "",
@@ -31,39 +30,6 @@ class SettingsChangeEmailViewModel : ViewModel() {
     }
 
     fun saveEmail(onResult: (Boolean) -> Unit) {
-        val state = _uiState.value
-        val newEmail = state.newEmail.trim()
 
-        if (newEmail.isBlank() || state.currentPassword.isBlank()) {
-            _uiState.update {
-                it.copy(errorMessage = "Заполните все поля")
-            }
-            onResult(false)
-            return
-        }
-
-        if (!android.util.Patterns.EMAIL_ADDRESS.matcher(newEmail).matches()) {
-            _uiState.update {
-                it.copy(errorMessage = "Введите корректный адрес электронной почты")
-            }
-            onResult(false)
-            return
-        }
-
-        val isSaved = SecuritySettingsRepository.requestEmailChange(newEmail)
-
-        if (isSaved) {
-            _uiState.update {
-                it.copy(errorMessage = null)
-            }
-        } else {
-            _uiState.update {
-                it.copy(
-                    errorMessage = "Не удалось отправить письмо. Попробуйте позже"
-                )
-            }
-        }
-
-        onResult(isSaved)
     }
 }

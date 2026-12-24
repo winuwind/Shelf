@@ -48,6 +48,7 @@ fun SearchScreen(
         onClearQuery = { viewModel.clearSearchQuery() },
         onRetry = { viewModel.retrySearch() },
         onLoadMoreUsers = { viewModel.loadMoreUsers() },
+        onLoadMoreCommunities = { viewModel.loadMoreCommunities() },
         onNavigateToUser = onNavigateToUser,
         onNavigateToCommunity = onNavigateToCommunity,
         onNavigateToCatalog = onNavigateToCatalog
@@ -62,6 +63,7 @@ fun SearchContent(
     onClearQuery: () -> Unit,
     onRetry: () -> Unit,
     onLoadMoreUsers: () -> Unit = {},
+    onLoadMoreCommunities: () -> Unit = {},
     onNavigateToUser: (String) -> Unit,
     onNavigateToCommunity: (String) -> Unit,
     onNavigateToCatalog: () -> Unit = {}
@@ -186,6 +188,14 @@ fun SearchContent(
             !uiState.isSearchStarted -> {
                 SearchInitialStateView(selectedTab = uiState.selectedTab)
             }
+            uiState.isLoading -> {
+                Box(
+                    modifier = Modifier.fillMaxSize().padding(top = 48.dp),
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    CircularProgressIndicator(color = Color(0xFFA54E32))
+                }
+            }
             uiState.isResultsEmpty -> {
                 SearchEmptyResultsView(selectedTab = uiState.selectedTab)
             }
@@ -211,16 +221,49 @@ fun SearchContent(
                     items(uiState.usersResult) { user ->
                         SearchUserCard(user = user, onClick = { onNavigateToUser(user.id) })
                     }
+                    if (uiState.isLoadingMoreUsers) {
+                        item {
+                            Box(
+                                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CircularProgressIndicator(color = Color(0xFFA54E32), modifier = Modifier.size(24.dp))
+                            }
+                        }
+                    }
                 }
             }
             uiState.selectedTab == SearchTab.COMMUNITIES -> {
+                val listState = rememberLazyListState()
+                val shouldLoadMore = remember {
+                    derivedStateOf {
+                        val totalItems = listState.layoutInfo.totalItemsCount
+                        val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+                        totalItems > 0 && lastVisible >= totalItems - 3
+                    }
+                }
+                LaunchedEffect(shouldLoadMore.value) {
+                    if (shouldLoadMore.value) onLoadMoreCommunities()
+                }
+
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     items(uiState.communitiesResult) { community ->
                         SearchCommunityCard(community = community, onClick = { onNavigateToCommunity(community.id) })
+                    }
+                    if (uiState.isLoadingMoreCommunities) {
+                        item {
+                            Box(
+                                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CircularProgressIndicator(color = Color(0xFFA54E32), modifier = Modifier.size(24.dp))
+                            }
+                        }
                     }
                 }
             }
