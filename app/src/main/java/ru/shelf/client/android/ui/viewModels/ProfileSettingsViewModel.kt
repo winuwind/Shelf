@@ -92,6 +92,8 @@ class ProfileSettingsViewModel : ViewModel() {
                             )
                         }
                         return@launch
+                    } else if (response.code() == 404 || response.code() == 401) {
+                        ru.shelf.client.android.data.UserSessionManager.logout()
                     }
                 }
             } catch (e: Exception) {

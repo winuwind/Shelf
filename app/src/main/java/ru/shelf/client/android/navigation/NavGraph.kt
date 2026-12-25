@@ -127,12 +127,24 @@ fun AppNavGraph(
                         } else {
                             lastSelectedTabRoute = item.route
                             pendingTargetRoute = null
-                            navController.navigate(item.route) {
-                                popUpTo(navController.graph.findStartDestination().id) {
-                                    saveState = true
+                            if(item.route == Routes.Profile.route){
+                                navController.navigate(Routes.Profile.createRoute("")) {
+                                    popUpTo(navController.graph.findStartDestination().id) {
+                                        saveState = true
+                                    }
+                                    launchSingleTop = true
+                                    restoreState = true
                                 }
-                                launchSingleTop = true
-                                restoreState = true
+                            }
+                            else {
+
+                                navController.navigate(item.route) {
+                                    popUpTo(navController.graph.findStartDestination().id) {
+                                        saveState = true
+                                    }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
                             }
                         }
                     }
@@ -197,7 +209,7 @@ fun AppNavGraph(
 
                 composable(Routes.Catalog.route) {
                     ru.shelf.client.android.ui.screens.objects.CatalogScreen(
-                        previousScreenName = "Лента",
+                        previousScreenName = "Назад",
                         onBackClick = { navController.popBackStack() },
                         onNavigateToObject = { objectId ->
                             navController.navigate(Routes.ObjectDetail.createRoute(objectId))
@@ -212,20 +224,21 @@ fun AppNavGraph(
                 }
 
                 composable(Routes.SuggestObject.route) { backStackEntry ->
-                    val selectedCategory = backStackEntry.savedStateHandle.get<String>("selectedCategory")
-                    if(selectedCategory != null) {
-                        SuggestObjectScreen(
-                            initialCategory = selectedCategory,
-                            onBackClick = { navController.popBackStack() },
-                            onSubmitClick = { title, category, desc, hasImage ->
-                                //TODO: Создать заявки, надо вынести во viewmodel
-                            },
-                            onSelectCategoryClick = { navController.navigate(Routes.CategorySelection.route) }
-                        )
-                    }
-                    else{
-                        navController.popBackStack()
-                    }
+                    val selectedCategory = backStackEntry.savedStateHandle.get<String>("selectedCategory") ?: ""
+                    SuggestObjectScreen(
+                        initialCategory = selectedCategory,
+                        onBackClick = {
+                            navController.popBackStack(Routes.SuggestObject.route, inclusive = true)
+                        },
+                        onSubmitSuccess = {
+                            navController.navigate(Routes.MyApplications.route) {
+                                popUpTo(Routes.SuggestObject.route) { inclusive = true }
+                            }
+                        },
+                        onSelectCategoryClick = {
+                            navController.navigate(Routes.CategorySelection.route)
+                        }
+                    )
                 }
 
                 composable(Routes.CategorySelection.route) {

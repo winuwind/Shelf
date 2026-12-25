@@ -53,7 +53,6 @@ val DisabledBg = Color(0xFFF0E8E2)
 @Composable
 fun ProfileScreen(
     userId: String = CURRENT_USER_ID,
-    user: User? = null,
     viewModel: ProfileViewModel = viewModel(),
     onBackClick: () -> Unit = {},
     onSettingsClick: () -> Unit = {},
@@ -65,12 +64,8 @@ fun ProfileScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
-    LaunchedEffect(userId, user) {
-        if (user != null) {
-            viewModel.setUser(user)
-        } else {
-            viewModel.loadUserById(userId, onNavigateToNotFound)
-        }
+    LaunchedEffect(userId) {
+        viewModel.loadUserById(userId, onNavigateToNotFound)
     }
 
     val lifecycleOwner = LocalLifecycleOwner.current

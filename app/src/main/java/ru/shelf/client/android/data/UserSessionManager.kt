@@ -72,6 +72,9 @@ object UserSessionManager {
                         val updatedUser = own.toUser()
                         setSession(updatedUser, isAuthorized = true)
                         return@launch
+                    } else if (response.code() == 404) {
+                        logout()
+                        return@launch
                     } else if (response.code() == 401) {
                         val refreshToken = TokenManager.refreshToken
                         if (!refreshToken.isNullOrBlank()) {
@@ -86,12 +89,15 @@ object UserSessionManager {
                                 if (newProfileRes.isSuccessful && newProfileRes.body() != null) {
                                     setSession(newProfileRes.body()!!.toUser(), isAuthorized = true)
                                     return@launch
+                                } else if (newProfileRes.code() == 404 || newProfileRes.code() == 401) {
+                                    logout()
+                                    return@launch
                                 }
                             }
                         }
                     }
                 } catch (e: Exception) {
-                    return@launch
+                    // Ignore
                 }
             }
 
@@ -111,7 +117,7 @@ object UserSessionManager {
                         return@launch
                     }
                 } catch (e: Exception) {
-                    return@launch
+                    // Ignore
                 }
             }
 

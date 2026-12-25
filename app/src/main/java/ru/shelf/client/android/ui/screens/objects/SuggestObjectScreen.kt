@@ -37,38 +37,41 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import ru.shelf.client.android.R
+import ru.shelf.client.android.ui.viewModels.SuggestObjectViewModel
 import java.util.Locale
 
 @Composable
-fun SuggestObjectScreen( //TODO: нет viewmodel
+fun SuggestObjectScreen(
     initialCategory: String = "",
+    viewModel: SuggestObjectViewModel = viewModel(),
     onBackClick: () -> Unit = {},
-    onSubmitClick: (title: String, category: String, desc: String, hasImage: Boolean) -> Unit = { _, _, _, _ -> },
+    onSubmitSuccess: () -> Unit = {},
     onSelectCategoryClick: () -> Unit = {}
 ) {
-    var objectName by rememberSaveable { mutableStateOf("") }
-    var selectedCategory by rememberSaveable { mutableStateOf(initialCategory) }
-    var otherCategoryName by rememberSaveable { mutableStateOf("") }
-    var objectDescription by rememberSaveable { mutableStateOf("") }
+    val uiState by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
 
     LaunchedEffect(initialCategory) {
         if (initialCategory.isNotEmpty()) {
-            selectedCategory = initialCategory
+            viewModel.onCategoryChange(initialCategory)
         }
     }
-    
-    var imageUriString by rememberSaveable { mutableStateOf<String?>(null) }
-    val imageUri = imageUriString?.let { Uri.parse(it) }
 
-    var showErrors by rememberSaveable { mutableStateOf(false) }
-    
+    LaunchedEffect(uiState.isSubmitted) {
+        if (uiState.isSubmitted) {
+            onSubmitSuccess()
+        }
+    }
+
+    val imageUri = uiState.imageUri
     var fileName by rememberSaveable { mutableStateOf("") }
     var fileSize by rememberSaveable { mutableStateOf("") }
-    val context = LocalContext.current
-    
+
     LaunchedEffect(imageUri) {
         imageUri?.let { uri ->
             val info = getFileInfo(context, uri)
@@ -76,17 +79,23 @@ fun SuggestObjectScreen( //TODO: нет viewmodel
             fileSize = info.second
         }
     }
-    
+
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia(),
-        onResult = { uri -> 
+        onResult = { uri ->
             if (uri != null) {
-                imageUriString = uri.toString()
+                viewModel.onImageSelected(uri)
             }
         }
     )
 
     val scrollState = rememberScrollState()
+
+    val objectName = uiState.objectName
+    val selectedCategory = uiState.selectedCategory
+    val otherCategoryName = uiState.otherCategoryName
+    val objectDescription = uiState.objectDescription
+    val showErrors = uiState.showErrors
 
     Column(
         modifier = Modifier
@@ -180,10 +189,7 @@ fun SuggestObjectScreen( //TODO: нет viewmodel
             title = "Название объекта",
             isRequired = true,
             value = objectName,
-            onValueChange = { 
-                objectName = it 
-                if (showErrors && it.isNotBlank()) showErrors = false
-            },
+            onValueChange = viewModel::onObjectNameChange,
             placeholder = "Введите название объекта",
             maxLength = 200,
             hasError = isNameEmptyError,
@@ -211,10 +217,7 @@ fun SuggestObjectScreen( //TODO: нет viewmodel
                 title = "Название нового раздела",
                 isRequired = true,
                 value = otherCategoryName,
-                onValueChange = { 
-                    otherCategoryName = it 
-                    if (showErrors && it.isNotBlank()) showErrors = false
-                },
+                onValueChange = viewModel::onOtherCategoryNameChange,
                 placeholder = "Введите название нового раздела",
                 maxLength = 100,
                 hasError = isOtherCategoryEmptyError,
@@ -230,7 +233,7 @@ fun SuggestObjectScreen( //TODO: нет viewmodel
             title = "Описание объекта",
             isRequired = false,
             value = objectDescription,
-            onValueChange = { objectDescription = it },
+            onValueChange = viewModel::onDescriptionChange,
             placeholder = "Расскажите об объекте",
             maxLength = 5000,
             minHeight = 120.dp,
@@ -338,35 +341,42 @@ fun SuggestObjectScreen( //TODO: нет viewmodel
         Spacer(modifier = Modifier.height(32.dp))
 
 
+        if (uiState.errorMessage != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color(0xFFFFF0EE), shape = RoundedCornerShape(12.dp))
+                    .padding(14.dp)
+            ) {
+                Text(
+                    text = uiState.errorMessage!!,
+                    fontSize = 14.sp,
+                    color = Color(0xFFB43D32),
+                    lineHeight = 20.sp
+                )
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+        }
+
         Button(
-            onClick = {
-                val isCategoryOther = selectedCategory == "Другой раздел"
-                val isOtherCategoryInvalid = isCategoryOther && otherCategoryName.isBlank()
-                
-                val isNameExceeded = objectName.length > 200
-                val isOtherNameExceeded = otherCategoryName.length > 100
-                val isDescExceeded = objectDescription.length > 5000
-                
-                if (objectName.isBlank() || selectedCategory.isBlank() || isOtherCategoryInvalid || isNameExceeded || isOtherNameExceeded || isDescExceeded) {
-                    showErrors = true
-                } else {
-                    showErrors = false
-                    val finalCategory = if (isCategoryOther) otherCategoryName else selectedCategory
-                    onSubmitClick(objectName, finalCategory, objectDescription, imageUri != null)
-                }
-            },
+            onClick = { viewModel.submit(context) },
+            enabled = !uiState.isLoading,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFA6541F)),
             shape = RoundedCornerShape(12.dp)
         ) {
-            Text(
-                text = "Отправить на модерацию",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = Color.White
-            )
+            if (uiState.isLoading) {
+                CircularProgressIndicator(color = Color.White, modifier = Modifier.size(24.dp))
+            } else {
+                Text(
+                    text = "Отправить на модерацию",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(12.dp))

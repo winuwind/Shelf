@@ -48,7 +48,7 @@ class ProfileViewModel : ViewModel() {
         viewModelScope.launch {
             val isAuthorized = UserSessionManager.isAuthorizedState.value
             val token = if (isAuthorized) TokenManager.authHeader else null
-            val isOwn = (userId == myId || userId == CURRENT_USER_ID)
+            val isOwn = (userId == myId || userId == CURRENT_USER_ID || userId == "")
 
             var userObj: User? = null
             activeIncomingRequestId = null
@@ -56,11 +56,17 @@ class ProfileViewModel : ViewModel() {
 
             try {
                 if (isOwn) {
-                    val response = NetworkClient.userServiceApi.getOwnProfile(token ?: "")
+                    val ownToken = token ?: TokenManager.authHeader ?: ""
+                    val response = NetworkClient.userServiceApi.getOwnProfile(ownToken)
                     if (response.isSuccessful && response.body() != null) {
                         val own = response.body()!!
                         UserSessionManager.updateFromOwnProfile(own)
                         userObj = own.toUser()
+                    } else if (response.code() == 404 || response.code() == 401) {
+                        UserSessionManager.logout()
+                        _uiState.update { it.copy(isLoading = false) }
+                        onNavigateToNotFound()
+                        return@launch
                     }
                 } else {
                     val response = NetworkClient.userServiceApi.getUserProfile(userId, token)

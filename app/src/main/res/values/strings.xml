@@ -13,10 +13,10 @@
         <item>Вы можете воспользоваться функцией &lt;a href="restore_access"&gt;«Восстановить»&lt;/a&gt; на экране входа, указав e-mail от вашей учетной записи.</item>
     </string-array>
 
-    <string name="user_service_base_url">http://10.117.189.144:8080/api/v1/</string>
-    <string name="moderation_service_base_url">http://10.117.189.144:8080/api/v1/</string>
-    <string name="catalog_service_base_url">http://10.117.189.144:8080/api/v1/</string>
-    <string name="collection_service_base_url">http://10.117.189.144:8080/api/v1/</string>
-    <string name="community_service_base_url">http://10.117.189.144:8080/api/v1/</string>
+    <string name="user_service_base_url">http://84.237.53.145:8080/api/v1/</string>
+    <string name="moderation_service_base_url">http://84.237.53.145:8080/api/v1/</string>
+    <string name="catalog_service_base_url">http://84.237.53.145:8080/api/v1/</string>
+    <string name="collection_service_base_url">http://84.237.53.145:8080/api/v1/</string>
+    <string name="community_service_base_url">http://84.237.53.145:8080/api/v1/</string>
     <string name="internal_service_secret">CATALOG_SERVICE_TOKEN</string>
 </resources>
