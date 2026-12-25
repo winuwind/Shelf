@@ -7,12 +7,14 @@ import retrofit2.http.*
 
 data class CreateCommunityRequestDto(
     @SerializedName("name") val name: String,
-    @SerializedName("posting_policy") val postingPolicy: String = "all_members" // "all_members" | "owner_only"
+    @SerializedName("posting_policy") val postingPolicy: String = "all_members", // "all_members" | "owner_only"
+    @SerializedName("rules") val rules: String? = null
 )
 
 data class UpdateCommunityRequestDto(
     @SerializedName("name") val name: String? = null,
-    @SerializedName("posting_policy") val postingPolicy: String? = null
+    @SerializedName("posting_policy") val postingPolicy: String? = null,
+    @SerializedName("rules") val rules: String? = null
 )
 
 data class CommunityResponseDto(
@@ -21,6 +23,7 @@ data class CommunityResponseDto(
     @SerializedName("owner_id") val ownerId: String,
     @SerializedName("visibility") val visibility: String = "public",
     @SerializedName("posting_policy") val postingPolicy: String = "all_members",
+    @SerializedName("rules") val rules: String? = null,
     @SerializedName("member_count") val memberCount: Int = 0,
     @SerializedName("my_membership") val myMembership: String? = null // "owner" | "member" | null
 )
@@ -43,9 +46,15 @@ data class JoinCommunityResponseDto(
     @SerializedName("joined") val joined: Boolean = true
 )
 
+data class CommunityMemberResponseDto(
+    @SerializedName("user_id") val userId: String,
+    @SerializedName("role") val role: String,
+    @SerializedName("joined_at") val joinedAt: String
+)
+
 data class PostRatingSummaryDto(
     @SerializedName("average") val average: Float? = null,
-    @SerializedName("count") val count: Int = 0
+    @SerializedName("count") val count: Long = 0
 )
 
 data class PostCatalogObjectDto(
@@ -151,6 +160,12 @@ interface CommunityServiceApi {
         @Path("id") communityId: String,
         @Header("Authorization") userBearerHeader: String
     ): Response<Unit>
+
+    @GET("communities/{id}/members")
+    suspend fun getCommunityMembers(
+        @Path("id") communityId: String,
+        @Header("Authorization") userBearerHeader: String? = null
+    ): Response<List<CommunityMemberResponseDto>>
 
     @GET("users/{id}/communities")
     suspend fun getUserCommunities(

@@ -107,6 +107,7 @@ class CommunityManagementViewModel : ViewModel() {
 
     private var baselineTitle: String = ""
     private var baselinePostingPolicy: String = "all_members"
+    private var baselineRules: String = ""
 
     fun loadCommunity(communityId: String, userId: String?) {
         currentCommunityId = communityId
@@ -126,9 +127,11 @@ class CommunityManagementViewModel : ViewModel() {
                         WhoCanPublishOption.ALL_MEMBERS
                     }
                     val isPrivate = dto.visibility.lowercase() == "private"
+                    val rulesStr = dto.rules ?: ""
 
                     baselineTitle = dto.name
                     baselinePostingPolicy = postingPolicy
+                    baselineRules = rulesStr
 
                     _uiState.update { state ->
                         state.copy(
@@ -145,7 +148,7 @@ class CommunityManagementViewModel : ViewModel() {
                             anonymousOption = AnonymousOption.DISALLOWED,
                             selectedCategories = emptyList(),
                             availableCategories = emptyList(),
-                            rulesInput = "",
+                            rulesInput = rulesStr,
                             avatarUrl = null,
                             bannerUrl = null,
                             joinRequests = emptyList(),
@@ -162,7 +165,9 @@ class CommunityManagementViewModel : ViewModel() {
 
     private fun computeHasChanges(state: CommunityManagementUiState): Boolean {
         val currentPostingPolicy = if (state.whoCanPublish == WhoCanPublishOption.OWNER_ONLY) "owner_only" else "all_members"
-        return state.titleInput != baselineTitle || currentPostingPolicy != baselinePostingPolicy
+        return state.titleInput != baselineTitle ||
+               currentPostingPolicy != baselinePostingPolicy ||
+               state.rulesInput != baselineRules
     }
 
     fun selectSection(section: ManagementSection) {
@@ -321,13 +326,15 @@ class CommunityManagementViewModel : ViewModel() {
                     val postingPolicy = if (s.whoCanPublish == WhoCanPublishOption.OWNER_ONLY) "owner_only" else "all_members"
                     val req = UpdateCommunityRequestDto(
                         name = s.titleInput,
-                        postingPolicy = postingPolicy
+                        postingPolicy = postingPolicy,
+                        rules = s.rulesInput.trim().ifBlank { null }
                     )
                     val res = NetworkClient.communityServiceApi.updateCommunity(currentCommunityId, token, req)
                     if (res.isSuccessful && res.body() != null) {
                         val dto = res.body()!!
                         baselineTitle = dto.name
                         baselinePostingPolicy = dto.postingPolicy.lowercase()
+                        baselineRules = dto.rules ?: ""
 
                         _uiState.update { state ->
                             state.copy(
@@ -335,6 +342,7 @@ class CommunityManagementViewModel : ViewModel() {
                                 savedIsPrivate = dto.visibility.lowercase() == "private",
                                 savedMembersCount = dto.memberCount,
                                 titleInput = dto.name,
+                                rulesInput = dto.rules ?: "",
                                 hasChanges = false,
                                 bannerNotification = "Изменения успешно сохранены",
                                 bannerType = BannerType.Success,

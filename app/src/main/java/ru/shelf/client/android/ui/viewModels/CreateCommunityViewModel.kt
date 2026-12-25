@@ -210,7 +210,8 @@ class CreateCommunityViewModel : ViewModel() {
                     val postingPolicy = if (s.whoCanPublish == WhoCanPublishOption.OWNER_ONLY) "owner_only" else "all_members"
                     val req = CreateCommunityRequestDto(
                         name = s.title.trim(),
-                        postingPolicy = postingPolicy
+                        postingPolicy = postingPolicy,
+                        rules = s.rulesText.trim().ifBlank { null }
                     )
                     val response = NetworkClient.communityServiceApi.createCommunity(token, req)
 

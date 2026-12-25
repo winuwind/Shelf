@@ -69,7 +69,26 @@ class CommunityDetailViewModel : ViewModel() {
                     val allowProposals = postingPolicy != "owner_only"
 
                     val isOwner = dto.myMembership == "owner" || (userId != null && dto.ownerId == userId)
-                    val isMember = dto.myMembership == "member" || dto.myMembership == "owner"
+                    val isMember = dto.myMembership == "member" || dto.myMembership == "owner" || isOwner
+
+                    var membersList: List<Friend> = emptyList()
+                    try {
+                        val resMembers = NetworkClient.communityServiceApi.getCommunityMembers(id, token)
+                        if (resMembers.isSuccessful && resMembers.body() != null) {
+                            membersList = resMembers.body()!!.map { memberDto ->
+                                Friend(
+                                    id = memberDto.userId,
+                                    name = if (memberDto.userId == userId) "Вы" else "Участник ${memberDto.userId.take(4)}",
+                                    initial = "У",
+                                    avatarUrl = null
+                                )
+                            }
+                        }
+                    } catch (e: Exception) {
+                        // Ignore
+                    }
+
+                    val finalMembersCount = if (dto.memberCount > 0) dto.memberCount else membersList.size
 
                     val detailData = CommunityDetailData(
                         id = dto.id,
@@ -78,11 +97,11 @@ class CommunityDetailViewModel : ViewModel() {
                         isPrivate = dto.visibility.lowercase() == "private",
                         whoCanPublish = whoCanPublish,
                         allowProposals = allowProposals,
-                        membersCount = dto.memberCount,
+                        membersCount = finalMembersCount,
                         isOwner = isOwner,
                         isMember = isMember,
                         isJoinPending = false,
-                        rulesText = "",
+                        rulesText = dto.rules ?: "",
                         bannerUrl = null,
                         avatarUrl = null,
                         catalogCategories = emptyList()
@@ -109,7 +128,6 @@ class CommunityDetailViewModel : ViewModel() {
                             community = detailData,
                             publications = publicationsList,
                             myProposals = emptyList(),
-                            members = emptyList(),
                             isNotFound = false,
                             isLoadingError = false,
                             errorMessage = null,
@@ -118,6 +136,7 @@ class CommunityDetailViewModel : ViewModel() {
                             isLoadingMorePosts = false
                         )
                     }
+                    loadMembers()
                     return@launch
                 } else if (resDetail.code() == 404) {
                     _uiState.update {
@@ -199,6 +218,54 @@ class CommunityDetailViewModel : ViewModel() {
 
     fun selectTab(tab: Int) {
         _uiState.update { it.copy(activeTab = tab) }
+        if (tab == 2) {
+            loadMembers()
+        }
+    }
+
+    fun loadMembers() {
+        val communityId = currentCommunityId.ifBlank { return }
+        val userId = currentUserId
+
+        viewModelScope.launch {
+            try {
+                val token = TokenManager.authHeader
+                val resMembers = NetworkClient.communityServiceApi.getCommunityMembers(communityId, token)
+                if (resMembers.isSuccessful && resMembers.body() != null) {
+                    val memberDtos = resMembers.body()!!
+                    val membersList = memberDtos.map { memberDto ->
+                        var name = "Пользователь"
+                        var avatarUrl: String? = null
+                        try {
+                            val userRes = NetworkClient.userServiceApi.getUserProfile(memberDto.userId, token)
+                            if (userRes.isSuccessful && userRes.body() != null) {
+                                val userDto = userRes.body()!!
+                                name = userDto.username
+                                avatarUrl = userDto.avatarUrl
+                            }
+                        } catch (e: Exception) {
+                            // Ignore
+                        }
+                        Friend(
+                            id = memberDto.userId,
+                            name = name,
+                            initial = name.take(1).uppercase(),
+                            avatarUrl = avatarUrl
+                        )
+                    }
+
+                    _uiState.update { current ->
+                        val updatedCount = if (current.community.membersCount > 0) current.community.membersCount else membersList.size
+                        current.copy(
+                            members = membersList,
+                            community = current.community.copy(membersCount = updatedCount)
+                        )
+                    }
+                }
+            } catch (e: Exception) {
+                // Ignore
+            }
+        }
     }
 
     fun selectPublicationSubTab(tab: Int) {
